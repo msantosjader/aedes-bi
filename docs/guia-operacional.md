@@ -37,14 +37,14 @@ Em Administração → Importar, escolha o território, as fontes e o período. 
 
 | Fonte | Etapas planejadas |
 |---|---|
-| Chuva | Coleta APAC dividida por ano, QC e superfície. O QC e a superfície recalculam o histórico disponível do município. |
+| Chuva | Blocos anuais entram na fila APAC, do mais recente para o mais antigo. Após cada coleta estadual, QC e superfície recalculam o histórico disponível dos municípios do bloco. |
 | Clima | Histórico Open-Meteo até ontem, em blocos anuais, seguido da previsão de 16 dias. Cada coleta chama a publicação de clima. |
 | Compesa | Áreas, calendário por ano com margem de 14 dias e limite de 21 dias à frente, e relatório mensal por ano. O calendário atualiza horas diárias e conferência. |
 | InfoDengue | Coleta separada de dengue, chikungunya e zika, com publicação após cada doença. Na abrangência estadual, atualiza a referência de municípios de PE. |
 
 O período escolhido controla as coletas, com as exceções de previsão e margens acima. Confira mensagens e contagens por etapa. Coletas sem linhas podem terminar com aviso. Uma coleta InfoDengue pode registrar falhas parciais por município no resultado do adaptador.
 
-A fila histórica usa blocos por fonte, municípios e período. A fila de clima cria e consome primeiro os períodos mais recentes; em caso de empate, respeita a ordem de entrada. Ela aguarda a atualização diária e o saldo disponível da API. A estrutura aceita as demais fontes, mas APAC, Compesa e InfoDengue só passam a usar a fila nas respectivas tarefas de integração.
+A fila histórica usa blocos por fonte, municípios e período. As filas de clima e APAC criam e consomem primeiro os períodos mais recentes; em caso de empate, respeitam a ordem de entrada. A fila de clima aguarda a atualização diária e o saldo disponível da API. A da APAC aguarda a diária de chuva concluída, usa uma exportação estadual por bloco e processa no máximo um bloco por execução horária. Uma falha depois da coleta retoma no QC sem baixar o bloco novamente. A APAC diária e a fila compartilham uma trava. Após a implantação, a fila APAC aguarda a primeira diária concluída para começar. Compesa e InfoDengue ainda serão integradas à fila em tarefas próprias.
 
 ## Chuva e controle de qualidade
 
@@ -131,6 +131,7 @@ Os horários usam America/Recife e dependem do Prefect e dos workers estarem ati
 | Qualidade | diariamente às 11h |
 | Clima Open-Meteo (observado e previsão) | diariamente às 09h |
 | Fila do histórico de clima | a cada hora, no minuto 40, depois da execução diária |
+| Fila do histórico APAC | a cada hora, no minuto 50, depois da execução diária |
 | InfoDengue | diariamente às 10h |
 | Importação histórica e etapas sob demanda | sem horário fixo |
 
