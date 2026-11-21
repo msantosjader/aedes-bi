@@ -49,6 +49,7 @@ func main() {
 	m.HandleFunc("GET /api/v1/cidade", a.cidade)
 	m.HandleFunc("GET /api/v1/epi", a.epi)
 	m.HandleFunc("GET /api/v1/arboviroses/mapa", a.arbovirosesMapa)
+	m.HandleFunc("GET /api/v1/abastecimento/janela", a.abastecimentoJanela)
 	m.HandleFunc("GET /api/v1/qualidade", a.qualidade)
 	m.HandleFunc("GET /api/v1/serie/{tipo}/{id}", a.serie)
 	m.HandleFunc("GET /geo/{nome}", a.geo)
