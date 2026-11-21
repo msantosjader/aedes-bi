@@ -65,7 +65,7 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Nenhuma carga de Pernambuco ou de leituras de ovos deve começar sem pedido explícito.
 
-**Próximo passo:** O09, criar o modelo de EDL. As tarefas O01 a O08 e O38 estão concluídas.
+**Próximo passo:** O39, criar a estrutura de procedência e processamento. As tarefas O01 a O09 e O38 estão concluídas.
 
 ## 4. Regras de dados
 
@@ -199,6 +199,22 @@ Fórmulas das [Diretrizes Nacionais de 2025](https://bvsms.saude.gov.br/bvs/publ
 - Datas fora de ordem não são bloqueadas no banco, porque existem no histórico. O ETL as registra como alerta.
 - `vig.palheta_indicador` é a base única de IPO, IDO e IDV.
 
+### EDLs
+
+| Tabela | O que representa |
+|---|---|
+| `vig.edl_ponto` | O local atendido, como ponto estratégico ou unidade de saúde, com categoria e quantidades |
+| `vig.edl_instalacao` | O período do ponto em um endereço, com as mesmas regras de correção e mudança das ovitrampas |
+| `vig.edl_unidade` | Cada estação física do ponto e sua situação |
+| `vig.edl_manutencao` | A visita mensal, com nível de água, troca da tela e ocorrências do Quadro 5 das Diretrizes Nacionais |
+
+- O total oficial do projeto é o **resumo da planilha: 379 locais e 1.431 unidades**.
+- Datas de instalação e retirada ausentes não são estimadas.
+- A manutenção vence em 30 dias. **Sem registro aparece como “sem registro”, nunca como atraso.**
+- Imóvel fechado não conta como manutenção realizada.
+- O responsável pelo imóvel não é guardado nas tabelas finais, por minimização de dados pessoais.
+- Na leitura preliminar, o detalhe bate com o resumo nos DS II, III e VI. Nos demais há linhas sem numeração ou sem quantidade, que a O16 deve conciliar.
+
 ### Pessoas
 
 - A **matrícula** identifica a pessoa. Mesmo nome com matrículas diferentes continua como pessoas diferentes.
@@ -329,7 +345,7 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 | O06 | Criar pessoas com matrícula e nome | `feat/pessoas-matricula` | Concluída: estrutura na migração 037 e normalizador testado. Nomes entram pelo ETL |
 | O07 | Criar ciclos e calendários | `feat/ciclos-calendario` | Concluída: 72 ciclos de 2024 a 2026, contínuos, com a origem de cada data |
 | O08 | Criar palheta, visita e leitura | `feat/modelo-palheta` | Concluída: migração 039, sem duplicidade, com leituras versionadas e regra de examinada testada |
-| O09 | Criar o modelo de EDL | `feat/modelo-edl` | Ponto, instalação, unidade e manutenção separados |
+| O09 | Criar o modelo de EDL | `feat/modelo-edl` | Concluída: migração 040, com ponto, instalação, unidade e manutenção separados |
 | O38 | Criar locais versionados de ovitrampas e EDLs | `feat/cadastro-ovitrampas` | Concluída junto com a O05: correção e mudança de local testadas, sem perder versões |
 | O39 | Criar a estrutura de procedência e processamento | `feat/procedencia` | Todo registro final leva à origem, à regra e à execução |
 
@@ -345,7 +361,7 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 | O14 | Conciliar com os consolidados | `analise/gevacz-conciliacao` | Diferenças explicadas por bairro e ciclo |
 | O41 | Orquestrar o ETL completo no Prefect | `feat/gevacz-etl` | Executa sozinho do RustFS às tabelas, com simulação, idempotência, pendências e decisões manuais preservadas |
 | O15 | **Carregar as leituras pelo ETL, com autorização** | `feat/gevacz-carga` | 130.168 leituras com origem rastreável e carga idempotente |
-| O16 | Importar as EDLs | `feat/gevacz-edls` | 1.431 unidades da planilha em seus locais, sem inventar datas de instalação ou retirada |
+| O16 | Importar as EDLs | `feat/gevacz-edls` | Detalhe conciliado com o resumo da planilha (379 locais e 1.431 unidades) por DS, sem inventar datas de instalação ou retirada |
 
 ### Fase 3. Processamento
 
