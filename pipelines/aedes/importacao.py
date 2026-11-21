@@ -70,7 +70,7 @@ def _rodar(fonte: str, desc: str, a: date, b: date, prog, municipio: str, abrang
         if desc == "Municípios de Pernambuco":
             return referencias.atualizar_municipios("26")
         alvo = referencias.municipios_uf("PE") if abrangencia == "uf" else [municipio]
-        return infodengue.coletar(desc.split(": ")[1], a, b, alvo, prog)
+        return infodengue.coletar_e_publicar(desc.split(": ")[1], a, b, alvo, prog)
     raise ValueError(f"fonte desconhecida: {fonte}")
 
 

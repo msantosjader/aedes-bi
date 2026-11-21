@@ -37,7 +37,7 @@ def t_observado(dias: int) -> dict:
 
 @task(name="infodengue-coletar", retries=3, retry_delay_seconds=600)
 def t_infodengue(doenca: str, semanas: int) -> dict:
-    return infodengue.coletar(doenca, hoje() - timedelta(weeks=semanas), hoje())
+    return infodengue.coletar_e_publicar(doenca, hoje() - timedelta(weeks=semanas), hoje())
 
 
 @task(name="qc-chuva", retries=1, retry_delay_seconds=120)

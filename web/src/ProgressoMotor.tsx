@@ -1,7 +1,13 @@
 import { num } from "./api";
 
-export const nomeMotor = (m: string, etapa?: string) => (m === "spark" ? "PySpark" : etapa === "chuva_qc" ? "Python" : "Postgres");
-export const nomeEtapa = (e?: string) => (e === "chuva_qc" ? "QC da chuva" : "Superfície de chuva");
+const etapasPython = new Set(["chuva_qc", "infodengue_gold"]);
+const nomesEtapa: Record<string, string> = {
+  chuva_qc: "QC da chuva",
+  infodengue_gold: "Consolidado do InfoDengue",
+};
+
+export const nomeMotor = (m: string, etapa = "") => (m === "spark" ? "PySpark" : etapasPython.has(etapa) ? "Python" : "Postgres");
+export const nomeEtapa = (e = "") => nomesEtapa[e] ?? "Superfície de chuva";
 
 export default function ProgressoMotor({ exec }: { exec: any }) {
   if (!exec) return null;
