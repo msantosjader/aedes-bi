@@ -1,27 +1,40 @@
-# Planejamento: Pernambuco, fila de histórico, chuva e Redis
+# Planejamento completo: Pernambuco, fila de histórico, chuva e Redis
 
-Situação em 21/11/2026. Este documento **não representa código pronto**. Cada implementação abaixo só começa depois de aprovada.
+Situação em 21/11/2026. Este é o plano vigente da expansão. Cada tarefa tem uma branch própria, com commits semânticos, merge `--no-ff` na `main` e exclusão da branch ao final.
 
 ## 1. Objetivo
 
 - Atualizar **Pernambuco inteiro uma vez por dia** nas quatro fontes.
 - Colocar o **histórico em fila** nas quatro fontes, sempre depois da execução diária.
 - Preencher a chuva de todos os hexágonos com estações, interpolação e Open-Meteo.
-- Manter o painel rápido com o volume estadual.
+- Manter o painel rápido com o volume estadual, usando Redis quando a medição justificar.
 
-## 2. Ponto de partida
+## 2. Regras de trabalho
+
+- Uma tarefa por branch. Só iniciar a seguinte depois de cumprir o critério de pronto.
+- Recife é a referência: toda tarefa compara os dados de Recife antes e depois. Uma mudança só é aceita se for intencional e documentada.
+- Etapas com dois motores precisam gerar resultado idêntico em Postgres e PySpark.
+- Publicar um território nunca altera outro.
+- Falha em uma fonte não interrompe as demais.
+- `base/`, `.env` e segredos nunca entram no Git.
+- A carga completa de Pernambuco só começa com autorização explícita.
+
+## 3. Situação atual
 
 | Tema | Situação |
 |---|---|
-| Seleção territorial | Pronta na `main` |
-| Municípios com histórico de teste | Recife, Olinda e Petrolina |
-| InfoDengue | 185 municípios |
+| Seleção territorial | Concluída |
+| Clima 1x por dia e fila de histórico | Concluído e validado |
+| Municípios com dados de teste | Recife, Olinda e Petrolina |
+| InfoDengue | 185 municípios, até a SE 45/2026 |
 | Estações automáticas ativas em PE | 319, em outubro de 2026 |
 | Hexágonos de 500 m em PE | 152.156 |
-| Redis | Não instalado no projeto |
-| Clima 1x por dia e fila | Aplicado no ambiente local, **sem commit e sem validação final** |
+| Método novo da chuva | Em avaliação, **não publicado** |
+| Redis | Planejado, não instalado |
 
-## 3. Fluxo-alvo
+**InfoDengue:** a API não devolve estimativa de semanas futuras. A consulta de Recife até a SE 52/2026 retornou só até a SE 45, e a de 2027 veio vazia. O painel já mostra a última semana disponível.
+
+## 4. Fluxo-alvo
 
 ```text
 ATUALIZAÇÃO DIÁRIA (prioridade)
@@ -29,43 +42,26 @@ APAC -> QC -> superfície de chuva
 Open-Meteo -> clima diário
 Compesa -> abastecimento
 InfoDengue -> consolidado
-Qualidade -> limpar e aquecer cache
+Qualidade -> versão dos dados -> aquecimento do cache
 
 DEPOIS DA DIÁRIA
-Fila de histórico -> usa o saldo de cada API -> publica no Postgres -> continua na próxima execução
+Fila de histórico -> saldo de cada API -> publicação no Postgres -> continua na execução seguinte
 ```
 
-## 4. Implementações
+## 5. Tarefas
 
-### I1. Clima uma vez por dia e fila inicial
+### Fase 0. Base (concluída)
 
-- **O que faz:** consulta observado e previsão às 9h. O histórico pedido entra em fila, com limite de 9 mil chamadas por dia e 4,5 mil por hora.
-- **Falta:** testar a espera pela diária, a retomada, o limite 429, o cancelamento e a tela.
-- **Pronto quando:** a fila terminar um lote pequeno sem repetir blocos e sem alterar os dados de Recife.
+| ID | Tarefa | Branch | Estado |
+|---|---|---|---|
+| T01 | Seleção territorial em importação, API e painéis | `feat/selecao-territorial` | Concluída |
+| T02 | Clima 1x por dia e fila com limite de chamadas | `feat/fila-historico-clima` | Concluída |
 
-### I2. Fila única de histórico para as quatro fontes
+A T02 foi validada com espera pela diária, falta de saldo, erro 429, API fora do ar, erro repetido, retomada após queda, não repetição de bloco, cancelamento e execução real pelo Prefect.
 
-- **O que faz:** troca `ops.fila_clima` por uma fila genérica por fonte, município e período.
-- **Regras:** mais recente primeiro, limite próprio por fonte, retomada após reinício e falha isolada por bloco.
-- **Tela:** progresso por fonte, chamadas usadas, previsão de término, cancelar e tentar novamente.
-- **Pronto quando:** derrubar um worker no meio da carga não perder nem duplicar dados.
+### Fase 1. Método da chuva
 
-| Fonte | Unidade do bloco | Cuidado |
-|---|---|---|
-| APAC | Exportação estadual por período | Uma chamada atende todos os municípios |
-| Open-Meteo | Grupo de pontos por período | Limite diário e por hora |
-| Compesa | Lote de áreas por período | Ritmo baixo para não acionar o bloqueio do servidor |
-| InfoDengue | Município, doença e período | 555 consultas por rodada completa |
-
-### I3. Atualização diária de Pernambuco
-
-- **O que faz:** ativa os 185 municípios e cria um fluxo diário na ordem da seção 3.
-- **Volume por dia:** 1 exportação APAC, cerca de 410 chamadas Open-Meteo com 1 ponto por município, 555 consultas InfoDengue e a Compesa ainda a medir.
-- **Pronto quando:** a rodada terminar antes do início do expediente e uma fonte com falha não bloquear as outras.
-
-### I4. Método da chuva
-
-**O que precisa ser decidido:** a APAC mede a chuva só no ponto de cada estação. O mapa tem 152 mil hexágonos, então é preciso definir o valor de quem não tem estação.
+**A decisão:** a APAC mede a chuva só no ponto de cada estação. É preciso definir o valor dos hexágonos sem estação próxima.
 
 | Distância até a estação mais próxima | Hexágonos de PE |
 |---|---:|
@@ -74,7 +70,7 @@ Fila de histórico -> usa o saldo de cada API -> publica no Postgres -> continua
 | Até 10 km | 45,3% |
 | Até 20 km | 81,4% |
 
-Validação em Recife, escondendo cada estação:
+Teste em Recife, escondendo cada estação:
 
 | Estação mais próxima | Erro da interpolação | Erro do Open-Meteo |
 |---|---:|---:|
@@ -83,46 +79,78 @@ Validação em Recife, escondendo cada estação:
 | 4 a 6 km | 1,57 mm | 4,02 mm |
 | 6 a 10 km | 5,61 mm | 4,59 mm |
 
-**Proposta:**
+Simulação de um corte fixo em 6 km, sem alterar a superfície publicada:
 
-1. O hexágono usa as estações aprovadas a até **6 km**.
-2. Sem estação nesse raio, usa o **Open-Meteo**.
-3. O painel mostra a origem de cada hexágono.
+| Medida em Recife | Resultado |
+|---|---:|
+| Hexágono-dia com estação | 76,9% |
+| Hexágono-dia com Open-Meteo | 23,1% |
+| Hexágonos que usariam o modelo em algum dia | 237 de 401 |
+| Hexágono-dia com valor diferente do atual | 43,3% |
+| Diferença média onde entra o modelo | 4,45 mm |
+| Maior diferença em um dia | 143,3 mm |
 
-- A exigência de 5 estações por município deixa de existir.
-- Com todo o estado carregado, a validação deve ser repetida por região, principalmente no Sertão. Acima de 6 km, a amostra de Recife tem só 213 comparações.
-- **Impacto:** muda os valores de Recife apenas nos hexágonos a mais de 6 km de uma estação.
-- **Pronto quando:** Postgres e PySpark gerarem o mesmo resultado e o erro por região estiver documentado.
+**Conclusão:** o corte fixo muda mais do que o esperado, porque as estações aprovadas variam a cada dia. Ele não deve ser publicado antes da T03.
 
-### I5. Resolução do clima
+| ID | Tarefa | Branch | Pronto quando |
+|---|---|---|---|
+| T03 | Comparar 6, 8 e 10 km, corte fixo e transição gradual | `analise/metodo-chuva` | Erro por distância, por chuva forte e por região documentado, e um método recomendado |
+| T04 | Implementar o método aprovado nos dois motores | `feat/chuva-estacoes-modelo` | Postgres e PySpark idênticos, com a mudança de Recife explicada |
+| T05 | Mostrar a origem de cada hexágono no mapa e no popup | `feat/origem-chuva-mapa` | Legenda e popup indicam estação, transição ou modelo |
 
-- **Etapa 1:** 347 pontos, cerca de 1 a cada 20 km. Histórico de 62 mil chamadas, cerca de 7 dias.
-- **Etapa 2:** 1.304 pontos, grade de 9 km. Histórico de 234 mil chamadas, cerca de 33 dias no total.
-- Recife mantém os 9 pontos atuais.
-- **Pronto quando:** cada hexágono estiver ligado ao ponto mais próximo, sem mudar Recife.
+### Fase 2. Fila única de histórico
 
-### I6. Mapas estaduais leves
+| ID | Tarefa | Branch | Pronto quando |
+|---|---|---|---|
+| T06 | Generalizar a fila por fonte, município e período | `feat/fila-carga-generica` | O clima migra sem perder blocos e continua passando nos testes da T02 |
+| T07 | Levar a APAC para a fila | `feat/fila-apac` | Uma exportação estadual por bloco, seguida de QC e superfície |
+| T08 | Levar a Compesa para a fila | `feat/fila-compesa` | Ritmo baixo, sem bloqueio do servidor, e sem alterar áreas de outro território |
+| T09 | Levar o InfoDengue para a fila | `feat/fila-infodengue` | Retomada apenas dos municípios pendentes |
+| T10 | Tela de fila por fonte | `feat/tela-fila-carga` | Progresso, consumo, previsão, cancelar e tentar novamente por fonte |
 
-- **Problema medido:** a grade de PE já gera 2,3 MB em GeoJSON com só três municípios de dados.
-- **O que faz:** entrega hexágonos por vector tiles e usa agregado por município em zoom baixo.
-- **Pronto quando:** o mapa de PE abrir e trocar de data sem travar em computador e celular.
+| Fonte | Unidade do bloco | Cuidado |
+|---|---|---|
+| APAC | Exportação estadual por período | Uma chamada atende todos os municípios |
+| Open-Meteo | Grupo de pontos por período | Limite diário e por hora |
+| Compesa | Lote de áreas por período | Evitar o bloqueio do servidor |
+| InfoDengue | Município, doença e período | 555 consultas por rodada completa |
 
-### I7. Compesa nos dois motores
+### Fase 3. Atualização diária de Pernambuco
 
-- **O que faz:** separa o cálculo de abastecimento da coleta e cria a etapa em Postgres e PySpark.
-- **Pronto quando:** `gold.abastecimento_area_dia` for idêntica nos dois motores.
+| ID | Tarefa | Branch | Pronto quando |
+|---|---|---|---|
+| T11 | Medir volume e duração da Compesa em PE | `analise/volume-compesa-pe` | Áreas, chamadas e tempo documentados, com poucas consultas |
+| T12 | Criar um fluxo diário único, com falha isolada por fonte | `feat/fluxo-diario-unico` | Uma falha não bloqueia as demais e a fila só roda depois |
+| T13 | Ativar os 185 municípios na rotina diária | `feat/diaria-pernambuco` | Primeira rodada completa dentro da janela definida |
 
-### I8. Redis como cache do painel
+### Fase 4. Clima e mapas estaduais
 
-Ver a seção 5.
+| ID | Tarefa | Branch | Pronto quando |
+|---|---|---|---|
+| T14 | Pontos de clima a cada 20 km (347) | `feat/clima-pontos-20km` | Cada hexágono ligado ao ponto mais próximo, sem mudar Recife |
+| T15 | Hexágonos em vector tiles | `feat/tiles-grade` | Fim do GeoJSON de 2,3 MB |
+| T16 | Agregado por município em zoom baixo | `feat/mapa-agregado-zoom` | PE abre e troca de data sem travar em computador e celular |
+| T17 | Densificar até 9 km (1.304 pontos) | `feat/clima-pontos-9km` | Fila conclui sem afetar a execução diária |
 
-### I9. Redis para limites e avisos
+| Cobertura | Pontos | Histórico | Por dia | Tempo com 10 mil/dia |
+|---|---:|---:|---:|---:|
+| 1 por município | 185 | 33 mil | 410 | 3,5 dias |
+| A cada 20 km | 347 | 62 mil | 768 | 7 dias |
+| Grade de 9 km | 1.304 | 234 mil | 2.887 | 33 dias |
 
-- **Limites:** contador compartilhado de chamadas por API entre os workers.
-- **Avisos:** progresso e "dados atualizados" por SSE, sem a tela consultar a cada poucos segundos.
-- **Pronto quando:** desligar o Redis não interromper coleta nem fila.
+A Open-Meteo não documenta como conta vários pontos em uma requisição. Por isso, o cálculo considera cada ponto separadamente.
 
-## 5. Onde o Redis se encaixa
+### Fase 5. Carga histórica
+
+| ID | Tarefa | Branch | Pronto quando |
+|---|---|---|---|
+| T18 | Piloto com poucos municípios e período curto | `chore/piloto-carga-pe` | Tempo, chamadas e qualidade medidos |
+| T19 | Carga completa de PE pela fila, **com autorização** | `chore/carga-historica-pe` | Quatro fontes concluídas e falhas listadas |
+| T20 | Repetir a validação da chuva por região | `analise/validacao-chuva-pe` | Erro por região publicado no documento |
+
+### Fase 6. Redis
+
+**Onde ele entra:**
 
 ```text
 Navegador
@@ -132,8 +160,6 @@ API Go
 Postgres/PostGIS
   | 3. fonte oficial dos dados
 ```
-
-Quando alguém abre o mapa:
 
 1. O navegador reaproveita o que já baixou.
 2. Se não tiver, a API procura a resposta pronta no Redis.
@@ -148,35 +174,49 @@ Quando alguém abre o mapa:
 | Limites e geometrias | território, versão | Longa |
 | Lista de municípios e metadados | versão | Curta |
 
-**Cache já pronto:** depois da rodada diária, o sistema pode calcular antes as combinações mais usadas: Recife e Pernambuco, data atual, 7, 15 e 30 dias. O primeiro usuário do dia já recebe a resposta pronta.
-
-**Atualização:** cada publicação incrementa a versão da fonte. As chaves antigas deixam de ser usadas e expiram sozinhas.
-
 **O que não vai para o Redis:** dados oficiais, histórico, estado da fila, importações e arquivos brutos.
 
-**Quando vale a pena:** hoje, com poucos dados, a maioria das respostas leva de 2 a 400 ms, então o ganho seria pequeno. O Redis deve entrar depois de medir o painel com o volume de Pernambuco. O problema dos 2,3 MB se resolve primeiro com a I6.
+**Cache pronto:** depois da rodada diária, o sistema calcula antes as combinações mais usadas: Recife e Pernambuco, data atual, 7, 15 e 30 dias.
 
-**Pronto quando:** a segunda abertura for mais rápida que a primeira, uma nova publicação nunca mostrar dado antigo e o painel continuar funcionando sem o Redis.
+**Medição atual:** com poucos dados, a maioria das respostas leva de 2 a 400 ms. A T21 deve repetir a medição com o volume de PE.
 
-## 6. Ordem recomendada
+| ID | Tarefa | Branch | Pronto quando |
+|---|---|---|---|
+| T21 | Medir tempos e tamanhos com volume de PE | `analise/desempenho-painel` | Linha de base por tela e endpoint |
+| T22 | Adicionar Redis ao Compose, sem persistência obrigatória | `chore/redis-compose` | Serviço privado, com limite de memória e descarte LRU |
+| T23 | Cliente na API com fallback para Postgres | `feat/redis-cliente-api` | Desligar o Redis não gera erro para o usuário |
+| T24 | Cache de mapas e séries | `feat/redis-cache-api` | Segunda abertura mais rápida, com resultado idêntico |
+| T25 | Cache de tiles | `feat/redis-cache-tiles` | Menor carga no PostGIS ao navegar |
+| T26 | Versão por fonte a cada publicação | `feat/redis-versao-dados` | Nova publicação nunca mostra dado antigo |
+| T27 | Aquecimento após a rodada diária | `feat/redis-aquecimento` | Primeiro acesso do dia usa cache |
+| T28 | Contador compartilhado de limite das APIs | `feat/redis-limite-apis` | Workers respeitam o limite, e o Postgres mantém o registro oficial |
+| T29 | Avisos por SSE | `feat/sse-progresso` | Importação e dados novos atualizam a tela sem consultas repetidas |
 
-1. **I1:** validar clima diário e fila.
-2. **I4:** aprovar o método da chuva.
-3. **I2:** fila única.
-4. **I3:** diária de Pernambuco.
-5. **I5:** primeira etapa do clima.
-6. **I6:** mapas leves.
-7. Carga histórica pela fila, começando por um período curto.
-8. **I8:** Redis como cache, com medição antes e depois.
-9. **I7 e I9:** Compesa nos dois motores, limites e avisos.
+### Fase 7. Fechamento
+
+| ID | Tarefa | Branch | Pronto quando |
+|---|---|---|---|
+| T30 | Compesa nos dois motores | `feat/abastecimento-motores` | `gold.abastecimento_area_dia` idêntica em Postgres e PySpark |
+| T31 | Remover o Parquet antigo da chuva | `chore/limpa-parquet-chuva` | Só o caminho por município permanece, com confirmação antes de apagar |
+| T32 | Atualizar guia operacional e decisões | `docs/operacao-pernambuco` | Documentação igual ao comportamento real |
+
+## 6. Ordem de execução
+
+1. **T03**, para fechar o método da chuva.
+2. **T06 a T10**, fila única.
+3. **T11 a T13**, diária de Pernambuco.
+4. **T14 a T16**, clima e mapas.
+5. **T04 e T05**, com o método aprovado.
+6. **T18**, piloto.
+7. **T21 a T27**, Redis, se a medição justificar.
+8. **T19 e T20**, carga completa e validação regional.
+9. **T17 e T28 a T32**, densificação e fechamento.
 
 ## 7. Decisões pendentes
 
-| Decisão | Recomendação |
-|---|---|
-| Manter ou desfazer a I1 já aplicada localmente | Manter e validar |
-| Método da chuva | Estações até 6 km e Open-Meteo além |
-| Resolução do clima | 20 km primeiro, depois 9 km |
-| Horário da rodada diária | Definir depois de medir a duração |
-| Limite adotado para a Open-Meteo | 9 mil por dia, com margem sobre os 10 mil oficiais |
-| Momento do Redis | Depois da medição com o volume estadual |
+| Decisão | Recomendação | Bloqueia |
+|---|---|---|
+| Método da chuva | Decidir depois da T03 | T04 |
+| Horário da rodada diária | Definir depois da T11 | T12 |
+| Autorização da carga completa | Depois do piloto | T19 |
+| Entrada do Redis | Depois da medição da T21 | T22 |
