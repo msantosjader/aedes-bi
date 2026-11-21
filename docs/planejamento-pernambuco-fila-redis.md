@@ -128,7 +128,7 @@ Simulação de um corte fixo em 6 km, sem alterar a superfície publicada:
 
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
-| T14 | Pontos de clima a cada 20 km (347) | `feat/clima-pontos-20km` | Decisão final: 20 km. Código pronto; a grade entra no banco quando a migração 032 for aplicada |
+| T14 | Pontos de clima a cada 20 km (347) | `feat/clima-pontos-20km` | Decisão final: 20 km. Migrações 032–033 criam a grade e garantem ponto representativo onde necessário |
 | T15 | Hexágonos em vector tiles | `feat/tiles-grade` | MVT por viewport e território; sem baixar o GeoJSON completo de 2,3 MB |
 | T16 | Agregado por município em zoom baixo | `feat/mapa-agregado-zoom` | Concluída: agregado estadual e hexágonos por bbox a partir do zoom 11; [medição](medicao-mapa-pe.md) |
 | T17 | Densificar até 9 km (1.304 pontos) | `feat/clima-pontos-9km` | Não adotada: 20 km permanece como resolução ativa; 9 km exigiria nova decisão de custo |
