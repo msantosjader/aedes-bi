@@ -1,7 +1,29 @@
 """Operações comuns da fila de blocos históricos, isoladas por fonte."""
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 from .comum import conectar
+
+TRAVA_DIARIA = 748214
+
+
+@contextmanager
+def prioridade_diaria(exclusiva=False):
+    """A diária é exclusiva; filas de fontes distintas podem rodar juntas."""
+    with conectar() as trava:
+        trava.autocommit = True
+        if exclusiva:
+            trava.execute('SELECT pg_advisory_lock(%s)', (TRAVA_DIARIA,))
+            livre = True
+        else:
+            livre = trava.execute('SELECT pg_try_advisory_lock_shared(%s)', (TRAVA_DIARIA,)).fetchone()[0]
+        try:
+            yield livre
+        finally:
+            if livre:
+                funcao = 'pg_advisory_unlock' if exclusiva else 'pg_advisory_unlock_shared'
+                trava.execute(f'SELECT {funcao}(%s)', (TRAVA_DIARIA,))
 
 
 def inserir(cur, fonte, importacao_id, etapa_id, municipios, inicio, fim, custo, tipo='historico', areas=None):

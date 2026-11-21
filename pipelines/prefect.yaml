@@ -21,19 +21,19 @@ deployments:
     entrypoint: aedes/flows.py:fluxo_apac_diario
     work_pool: *ingest
     concurrency_limit: 1
-    schedules: [{ cron: "15 8 * * *", timezone: America/Recife }]
+    schedules: []
 
   - name: janela-movel
     entrypoint: aedes/flows.py:fluxo_compesa
     work_pool: *ingest
     concurrency_limit: 1
-    schedules: [{ cron: "0 6,18 * * *", timezone: America/Recife }]
+    schedules: []
 
   - name: mensal
     entrypoint: aedes/flows.py:fluxo_compesa_relatorio
     work_pool: *ingest
     concurrency_limit: 1
-    schedules: [{ cron: "30 7 * * *", timezone: America/Recife }]
+    schedules: []
 
   - name: recalculo
     entrypoint: aedes/flows.py:fluxo_qc_chuva
@@ -60,7 +60,7 @@ deployments:
     entrypoint: aedes/flows.py:fluxo_clima_diario
     work_pool: *ingest
     concurrency_limit: 1
-    schedules: [{ cron: "0 9 * * *", timezone: America/Recife }]
+    schedules: []
 
   - name: horaria
     entrypoint: aedes/flows.py:fluxo_fila_clima
@@ -90,7 +90,13 @@ deployments:
     entrypoint: aedes/flows.py:fluxo_infodengue
     work_pool: *ingest
     concurrency_limit: 1
-    schedules: [{ cron: "0 10 * * *", timezone: America/Recife }]
+    schedules: []
+
+  - name: diaria
+    entrypoint: aedes/flows.py:fluxo_diario_unico
+    work_pool: *ingest
+    concurrency_limit: 1
+    schedules: [{ cron: "30 10 * * *", timezone: America/Recife }]
 
   - name: executar
     entrypoint: aedes/flows.py:fluxo_importacao
