@@ -54,6 +54,7 @@ func main() {
 	m.HandleFunc("GET /api/v1/serie/{tipo}/{id}", a.serie)
 	m.HandleFunc("GET /geo/{nome}", a.geo)
 	m.HandleFunc("GET /tiles/areas/{z}/{x}/{y}", a.tile)
+	m.HandleFunc("GET /tiles/grade/{z}/{x}/{y}", a.tileGrade)
 	m.HandleFunc("GET /api/v1/municipios", a.municipios)
 	m.HandleFunc("GET /api/v1/importacoes", a.listarImportacoes)
 	m.HandleFunc("POST /api/v1/importacoes", a.criarImportacao)
@@ -319,7 +320,6 @@ func (a *App) geo(w http.ResponseWriter, r *http.Request) {
 		"estacoes.json": `SELECT codigo id, nome, tipo, bacia, geom g FROM ref.estacao WHERE lat IS NOT NULL AND municipio_ibge = ANY($1::text[])`,
 		"celulas.json": `SELECT id, CASE tipo WHEN 'costeira' THEN 'Região do ponto costeiro do modelo' ELSE 'Região do ponto do modelo' END nome, tipo,
 		  round((peso * 100)::numeric, 1) peso_pct, area g FROM ref.ponto_clima WHERE area IS NOT NULL AND municipio_ibge = ANY($1::text[])`,
-		"grade.json": `SELECT id::text id, 'Célula de 500 m' nome, geom g FROM ref.grade_chuva WHERE municipio_ibge = ANY($1::text[])`,
 		"municipios.json": `SELECT ibge id, nome, ST_SimplifyPreserveTopology(geom, 0.002) g FROM ref.municipio
 		  WHERE uf='PE' AND geom IS NOT NULL AND cardinality($1::text[]) >= 0`,
 		"sem_area.json": `WITH m AS (SELECT l.id, ST_MakeValid(l.geom) g FROM ref.limite l WHERE l.id = ANY($1::text[])),
@@ -365,6 +365,38 @@ func (a *App) tile(w http.ResponseWriter, r *http.Request) {
 	  FROM ref.area_municipio p JOIN ref.area_abastecimento a USING (area_id), b
 	  WHERE p.municipio_ibge = ANY($4::text[]) AND p.geom && ST_Transform(b.e,4326))
 	SELECT COALESCE(ST_AsMVT(m,'areas',4096,'g'), ''::bytea) FROM m`, z, x, y, ids).Scan(&b)
+	if err != nil {
+		erroDB(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/vnd.mapbox-vector-tile")
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	w.Write(b)
+}
+
+func (a *App) tileGrade(w http.ResponseWriter, r *http.Request) {
+	z, e1 := strconv.Atoi(r.PathValue("z"))
+	x, e2 := strconv.Atoi(r.PathValue("x"))
+	y, e3 := strconv.Atoi(strings.TrimSuffix(r.PathValue("y"), ".mvt"))
+	if e1 != nil || e2 != nil || e3 != nil || z < 0 || z > 22 {
+		erro(w, 400, "tile inválido")
+		return
+	}
+	ids, ok := a.territorioOuErro(w, r)
+	if !ok {
+		return
+	}
+	ctx, c := ctxCurto(r)
+	defer c()
+	var b []byte
+	err := a.db.QueryRow(ctx, `
+	WITH b AS (SELECT ST_TileEnvelope($1,$2,$3) e), m AS (
+	  SELECT g.id::text id, 'Célula de 500 m' nome,
+	    ST_AsMVTGeom(ST_Transform(g.geom,3857), b.e, 4096, 64, true) geom
+	  FROM ref.grade_chuva g, b
+	  WHERE g.municipio_ibge = ANY($4::text[]) AND g.geom && ST_Transform(b.e,4326)
+	)
+	SELECT COALESCE(ST_AsMVT(m,'grade',4096,'geom'), ''::bytea) FROM m`, z, x, y, ids).Scan(&b)
 	if err != nil {
 		erroDB(w, err)
 		return

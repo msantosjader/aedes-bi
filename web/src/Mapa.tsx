@@ -104,8 +104,8 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
       m.addSource("sem-area", { type: "geojson", data: `/geo/sem_area.json?v=4&${consultaAtual.current}` });
       m.addLayer({ id: "sem-area", type: "fill", source: "sem-area", layout: { visibility: "none" }, paint: { "fill-pattern": "hachura", "fill-opacity": 0.55 } });
       m.addLayer({ id: "celulas", type: "fill", source: "celulas", layout: { visibility: "none" }, paint: { "fill-opacity": 0.68, "fill-outline-color": "#ffffff" } });
-      m.addSource("grade", { type: "geojson", data: `/geo/grade.json?v=2&${consultaAtual.current}`, promoteId: "id" });
-      m.addLayer({ id: "grade", type: "fill", source: "grade", layout: { visibility: "none" }, paint: { "fill-opacity": 0.78, "fill-outline-color": "rgba(255,255,255,0.28)" } });
+      m.addSource("grade", { type: "vector", tiles: [`${location.origin}/tiles/grade/{z}/{x}/{y}.mvt?${consultaAtual.current}`], minzoom: 7, maxzoom: 15, promoteId: { grade: "id" } });
+      m.addLayer({ id: "grade", type: "fill", source: "grade", "source-layer": "grade", layout: { visibility: "none" }, paint: { "fill-opacity": 0.78, "fill-outline-color": "rgba(255,255,255,0.28)" } });
       m.addLayer({ id: "areas-sem-agua", type: "line", source: "areas", "source-layer": "areas", layout: { visibility: "none" }, paint: { "line-color": "#4a0d0a", "line-width": 1.4, "line-opacity": ["case", ["boolean", ["feature-state", "z"], false], 1, 0] } });
       m.addLayer({ id: "limite", type: "line", source: "limite", paint: { "line-color": ["case", ["boolean", ["get", "recife"], false], "#05234b", "#6b7b8f"], "line-width": ["case", ["boolean", ["get", "recife"], false], 3, 0.8] } });
       m.addLayer({ id: "estacoes", type: "circle", source: "estacoes", layout: { visibility: "none" }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 5, 13, 13], "circle-stroke-color": "#05234b", "circle-stroke-width": 1 } });
@@ -165,9 +165,9 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
     fonteGeo("limite", "/geo/limite.json?v=4");
     fonteGeo("estacoes", "/geo/estacoes.json?v=4");
     fonteGeo("celulas", "/geo/celulas.json?v=4");
-    fonteGeo("grade", "/geo/grade.json?v=2");
     fonteGeo("sem-area", "/geo/sem_area.json?v=4");
     (m.getSource("areas") as maplibregl.VectorTileSource).setTiles([`${location.origin}/tiles/areas/{z}/{x}/{y}.mvt?${consulta}`]);
+    (m.getSource("grade") as maplibregl.VectorTileSource).setTiles([`${location.origin}/tiles/grade/{z}/{x}/{y}.mvt?${consulta}`]);
   }, [pronto, consulta]);
   useEffect(() => {
     if (pronto && mapa.current && municipios.length) enquadrarTerritorio(mapa.current, consulta, limitesTerritorio(territorio, municipios));
@@ -217,7 +217,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
     const m = mapa.current!;
     respAtual.current = r;
     const fonte = SRC[r.entidade];
-    const camadaFonte = (f: string) => (f === "areas" ? "areas" : undefined);
+    const camadaFonte = (f: string) => (f === "areas" || f === "grade" ? f : undefined);
     const pendentes = r.pendentes ?? {};
     const atuais = new Map<string, Set<string>>([[fonte, new Set([...Object.keys(r.valores), ...Object.keys(pendentes)])]]);
     if (r.estacoes && fonte !== "estacoes") atuais.set("estacoes", new Set(Object.keys(r.estacoes)));

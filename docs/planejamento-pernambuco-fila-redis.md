@@ -129,7 +129,7 @@ Simulação de um corte fixo em 6 km, sem alterar a superfície publicada:
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
 | T14 | Pontos de clima a cada 20 km (347) | `feat/clima-pontos-20km` | Grade estadual ligada aos hexágonos; mantém Recife e ponto representativo em municípios sem célula suficiente |
-| T15 | Hexágonos em vector tiles | `feat/tiles-grade` | Fim do GeoJSON de 2,3 MB |
+| T15 | Hexágonos em vector tiles | `feat/tiles-grade` | MVT por viewport e território; sem baixar o GeoJSON completo de 2,3 MB |
 | T16 | Agregado por município em zoom baixo | `feat/mapa-agregado-zoom` | PE abre e troca de data sem travar em computador e celular |
 | T17 | Densificar até 9 km (1.304 pontos) | `feat/clima-pontos-9km` | Fila conclui sem afetar a execução diária |
 
