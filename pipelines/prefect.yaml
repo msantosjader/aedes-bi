@@ -80,6 +80,12 @@ deployments:
     concurrency_limit: 1
     schedules: [{ cron: "55 * * * *", timezone: America/Recife }]
 
+  - name: horaria
+    entrypoint: aedes/flows.py:fluxo_fila_infodengue
+    work_pool: *ingest
+    concurrency_limit: 1
+    schedules: [{ cron: "35 * * * *", timezone: America/Recife }]
+
   - name: ultimas-semanas
     entrypoint: aedes/flows.py:fluxo_infodengue
     work_pool: *ingest

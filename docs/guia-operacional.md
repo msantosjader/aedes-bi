@@ -40,11 +40,11 @@ Em Administração → Importar, escolha o território, as fontes e o período. 
 | Chuva | Blocos anuais entram na fila APAC, do mais recente para o mais antigo. Após cada coleta estadual, QC e superfície recalculam o histórico disponível dos municípios do bloco. |
 | Clima | Histórico Open-Meteo até ontem, em blocos anuais, seguido da previsão de 16 dias. Cada coleta chama a publicação de clima. |
 | Compesa | Atualiza áreas e enfileira calendário por ano com margem de 14 dias e limite de 21 dias à frente, além do relatório mensal por ano. A publicação atualiza horas diárias e conferência das áreas do lote completo. |
-| InfoDengue | Coleta separada de dengue, chikungunya e zika, com publicação após cada doença. Na abrangência estadual, atualiza a referência de municípios de PE. |
+| InfoDengue | Histórico enfileirado por município, doença e ano, com publicação por município após cada bloco. Na abrangência estadual, atualiza a referência de municípios de PE. |
 
 O período escolhido controla as coletas, com as exceções de previsão e margens acima. Confira mensagens e contagens por etapa. Coletas sem linhas podem terminar com aviso. Uma coleta InfoDengue pode registrar falhas parciais por município no resultado do adaptador.
 
-A fila histórica usa blocos por fonte, municípios e período. As filas criam e consomem primeiro os períodos mais recentes; em caso de empate, respeitam a ordem de entrada. A fila de clima aguarda a atualização diária e o saldo disponível da API. A da APAC aguarda a diária de chuva concluída, usa uma exportação estadual por bloco e processa no máximo um bloco por execução horária; uma falha depois da coleta retoma no QC sem baixar o bloco novamente. A da Compesa aguarda a diária, processa no máximo um lote de 20 áreas por hora e publica o período após concluir seus lotes. Áreas compartilhadas só entram pela fila do município dono. As diárias e as filas de APAC e Compesa compartilham travas por fonte. Após a implantação, cada fila nova aguarda sua primeira diária concluída. InfoDengue ainda será integrada em tarefa própria.
+A fila histórica usa blocos por fonte, municípios e período. As filas criam e consomem primeiro os períodos mais recentes; em caso de empate, respeitam a ordem de entrada. A fila de clima aguarda a atualização diária e o saldo disponível da API. A da APAC aguarda a diária de chuva concluída, usa uma exportação estadual por bloco e processa no máximo um bloco por execução horária; uma falha depois da coleta retoma no QC sem baixar o bloco novamente. A da Compesa aguarda a diária, processa no máximo um lote de 20 áreas por hora e publica o período após concluir seus lotes. Áreas compartilhadas só entram pela fila do município dono. A do InfoDengue aguarda a diária sem falhas parciais e processa até dez municípios por hora, um por bloco; uma falha não repete municípios já concluídos. As diárias e as filas de APAC, Compesa e InfoDengue compartilham travas por fonte. Após a implantação, cada fila nova aguarda sua primeira diária concluída.
 
 ## Chuva e controle de qualidade
 
@@ -133,6 +133,7 @@ Os horários usam America/Recife e dependem do Prefect e dos workers estarem ati
 | Fila do histórico de clima | a cada hora, no minuto 40, depois da execução diária |
 | Fila do histórico APAC | a cada hora, no minuto 50, depois da execução diária |
 | Fila do histórico Compesa | a cada hora, no minuto 55, depois da execução diária |
+| Fila do histórico InfoDengue | a cada hora, no minuto 35, depois da execução diária |
 | InfoDengue | diariamente às 10h |
 | Importação histórica e etapas sob demanda | sem horário fixo |
 
