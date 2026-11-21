@@ -1,0 +1,64 @@
+name: aedes-bi
+prefect-version: 3.9.4
+
+build: null
+push: null
+pull:
+  - prefect.deployments.steps.set_working_directory:
+      directory: /app
+
+definitions:
+  ingest: &ingest { name: aedes, work_queue_name: ingest }
+
+deployments:
+  - name: horario
+    entrypoint: aedes/flows.py:fluxo_apac_api
+    work_pool: *ingest
+    concurrency_limit: 1
+    schedules: [{ cron: "5 * * * *", timezone: America/Recife }]
+
+  - name: diario
+    entrypoint: aedes/flows.py:fluxo_apac_diario
+    work_pool: *ingest
+    concurrency_limit: 1
+    schedules: [{ cron: "15 8 * * *", timezone: America/Recife }]
+
+  - name: janela-movel
+    entrypoint: aedes/flows.py:fluxo_compesa
+    work_pool: *ingest
+    concurrency_limit: 1
+    schedules: [{ cron: "0 6,18 * * *", timezone: America/Recife }]
+
+  - name: mensal
+    entrypoint: aedes/flows.py:fluxo_compesa_relatorio
+    work_pool: *ingest
+    concurrency_limit: 1
+    schedules: [{ cron: "30 7 * * *", timezone: America/Recife }]
+
+  - name: recalculo
+    entrypoint: aedes/flows.py:fluxo_qc_chuva
+    work_pool: { name: aedes, work_queue_name: transform }
+    concurrency_limit: 1
+
+  - name: seis-horas
+    entrypoint: aedes/flows.py:fluxo_previsao
+    work_pool: *ingest
+    concurrency_limit: 1
+    schedules: [{ cron: "20 */6 * * *", timezone: America/Recife }]
+
+  - name: ultimos-dias
+    entrypoint: aedes/flows.py:fluxo_observado
+    work_pool: *ingest
+    concurrency_limit: 1
+    schedules: [{ cron: "0 9 * * *", timezone: America/Recife }]
+
+  - name: ultimas-semanas
+    entrypoint: aedes/flows.py:fluxo_infodengue
+    work_pool: *ingest
+    concurrency_limit: 1
+    schedules: [{ cron: "0 10 * * *", timezone: America/Recife }]
+
+  - name: executar
+    entrypoint: aedes/flows.py:fluxo_importacao
+    work_pool: *ingest
+    concurrency_limit: 1

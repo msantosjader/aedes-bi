@@ -1,0 +1,118 @@
+"""Fluxos Prefect: atualização contínua e importação iniciada pelo web app."""
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+from prefect import flow, get_run_logger, task
+from prefect.runtime import flow_run as contexto
+
+from . import apac, compesa, importacao, infodengue, openmeteo, qc_chuva
+from .comum import hoje
+
+
+@task(name="apac-coletar-api", retries=3, retry_delay_seconds=120)
+def t_apac_api() -> dict:
+    return apac.coletar_api()
+
+
+@task(name="apac-coletar-diario", retries=3, retry_delay_seconds=300)
+def t_apac_diario(dias: int) -> dict:
+    return apac.coletar_diario(hoje() - timedelta(days=dias))
+
+
+@task(name="compesa-coletar", retries=2, retry_delay_seconds=600)
+def t_compesa() -> dict:
+    return compesa.coletar_calendario(hoje() - timedelta(days=45), hoje() + timedelta(days=21))
+
+
+@task(name="clima-previsao", retries=3, retry_delay_seconds=300)
+def t_previsao() -> dict:
+    return openmeteo.coletar_previsao()
+
+
+@task(name="clima-observado", retries=3, retry_delay_seconds=600)
+def t_observado(dias: int) -> dict:
+    return openmeteo.coletar_observado(hoje() - timedelta(days=dias), hoje())
+
+
+@task(name="infodengue-coletar", retries=3, retry_delay_seconds=600)
+def t_infodengue(doenca: str, semanas: int) -> dict:
+    return infodengue.coletar(doenca, hoje() - timedelta(weeks=semanas), hoje())
+
+
+@task(name="qc-chuva", retries=1, retry_delay_seconds=120)
+def t_qc_chuva() -> dict:
+    return qc_chuva.executar()
+
+
+@flow(name="apac-api")
+def fluxo_apac_api() -> dict:
+    r = t_apac_api()
+    get_run_logger().info("APAC API: %s", r)
+    return r
+
+
+@flow(name="apac-diario")
+def fluxo_apac_diario(dias: int = 62) -> dict:
+    r = t_apac_diario(dias)
+    q = t_qc_chuva()
+    get_run_logger().info("APAC diário: %s | QC: %s", r, q)
+    return r
+
+
+@flow(name="qc-chuva")
+def fluxo_qc_chuva() -> dict:
+    r = t_qc_chuva()
+    get_run_logger().info("QC chuva: %s", r)
+    return r
+
+
+@flow(name="compesa-calendario")
+def fluxo_compesa() -> dict:
+    r = t_compesa()
+    get_run_logger().info("Compesa: %s", r)
+    return r
+
+
+@task(name="compesa-relatorio", retries=2, retry_delay_seconds=600)
+def t_compesa_relatorio(meses: int) -> dict:
+    fim = hoje()
+    ano, mes = fim.year, fim.month - meses
+    while mes < 1:
+        ano, mes = ano - 1, mes + 12
+    return compesa.coletar_relatorio(date(ano, mes, 1), fim)
+
+
+@flow(name="compesa-relatorio")
+def fluxo_compesa_relatorio(meses: int = 3) -> dict:
+    r = t_compesa_relatorio(meses)
+    get_run_logger().info("Relatório Compesa: %s", r)
+    return r
+
+
+@flow(name="previsao-clima")
+def fluxo_previsao() -> dict:
+    r = t_previsao()
+    get_run_logger().info("Previsão: %s", r)
+    return r
+
+
+@flow(name="clima-observado")
+def fluxo_observado(dias: int = 15) -> dict:
+    r = t_observado(dias)
+    get_run_logger().info("Clima observado: %s", r)
+    return r
+
+
+@flow(name="infodengue")
+def fluxo_infodengue(semanas: int = 12) -> dict:
+    r = {d: t_infodengue(d, semanas) for d in infodengue.DOENCAS}
+    get_run_logger().info("InfoDengue: %s", r)
+    return r
+
+
+@flow(name="importacao-historica")
+def fluxo_importacao(importacao_id: int) -> dict:
+    r = importacao.executar(importacao_id, str(contexto.id) if contexto.id else None)
+    get_run_logger().info("Importação: %s", r)
+    return r
