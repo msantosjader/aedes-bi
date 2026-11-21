@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from . import apac, compesa, fila_clima, infodengue, motores, openmeteo, referencias
+from . import compesa, fila_apac, fila_clima, infodengue, motores, openmeteo, referencias
 from .comum import conectar, hoje
 
 FONTE_REGISTRO = {"chuvas": "apac", "clima": "openmeteo", "compesa": "compesa", "infodengue": "infodengue"}
@@ -31,8 +31,7 @@ def planejar(fontes: list[str], ini: date, fim: date, abrangencia: str = "munici
     if abrangencia == "uf":
         etapas.append((fontes[0], "Municípios de Pernambuco", ini, fim))
     if "chuvas" in fontes:
-        etapas += [("chuvas", f"Chuva APAC {a.year}", a, b) for a, b in _anos(ini, fim)]
-        etapas += [("chuvas", "QC da chuva", ini, fim), ("chuvas", "Superfície de chuva", ini, fim)]
+        etapas += [("chuvas", f"Chuva APAC {a.year}", a, b) for a, b in reversed(list(_anos(ini, fim)))]
     if "clima" in fontes:
         ontem = hoje() - timedelta(days=1)
         if ini <= min(fim, ontem):
@@ -77,8 +76,7 @@ def _rodar(iid: int, eid: int, fonte: str, desc: str, a: date, b: date, prog, mu
     if fonte == "chuvas" and desc == "Superfície de chuva":
         return motores.executar_etapa("chuva_superficie", municipios=municipios)
     if fonte == "chuvas":
-        r = apac.coletar_diario(a, b, municipios)
-        return {"linhas": r["linhas"], "gravadas": r["gravadas"], "aviso": _aviso_sem_estacao(r.get("sem_estacao"))}
+        return fila_apac.enfileirar(iid, eid, a, b, municipios)
     if fonte == "clima":
         if not desc.startswith("Previsão"):
             return fila_clima.enfileirar(iid, eid, a, b, municipios)
@@ -181,4 +179,6 @@ def executar(iid: int, flow_run_id: str | None = None) -> dict:
     _evento(iid, None, f"Importação finalizada: {final}", "erro" if final == "falha" else "info")
     if not cancelou and "clima" in fontes:
         fila_clima.disparar()
+    if not cancelou and "chuvas" in fontes:
+        fila_apac.disparar()
     return {"importacao": iid, "status": final}

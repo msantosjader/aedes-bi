@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from prefect import flow, get_run_logger, task
 from prefect.runtime import flow_run as contexto
 
-from . import apac, compesa, fila_clima, importacao, infodengue, motores, openmeteo, qualidade
+from . import apac, compesa, fila_apac, fila_clima, importacao, infodengue, motores, openmeteo, qualidade
 from .comum import hoje
 
 
@@ -44,10 +44,19 @@ def fluxo_apac_api() -> dict:
 
 @flow(name="apac-diario")
 def fluxo_apac_diario(dias: int = 62) -> dict:
-    r = t_apac_diario(dias)
-    q = t_qc_chuva()
-    g = motores.executar_etapa("chuva_superficie", municipios=motores.municipios_ativos("apac"))
+    with fila_apac.exclusao_diaria():
+        r = t_apac_diario(dias)
+        q = t_qc_chuva()
+        g = motores.executar_etapa("chuva_superficie", municipios=motores.municipios_ativos("apac"))
+        fila_apac.marcar_diaria()
     get_run_logger().info("APAC diário: %s | QC: %s | Gold: %s", r, q, g)
+    return r
+
+
+@flow(name="fila-apac")
+def fluxo_fila_apac() -> dict:
+    r = fila_apac.processar()
+    get_run_logger().info("Fila APAC: %s", r)
     return r
 
 
