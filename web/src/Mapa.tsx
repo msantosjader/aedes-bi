@@ -11,10 +11,11 @@ import Serie, { type Selecao } from "./Serie";
 type Camada = "chuva" | "temperatura" | "compesa";
 type RespMapa = { estacoes?: Record<string, number>; entidade: "estacao" | "celula" | "area" | "grade"; fonte: string; status: string; valores: Record<string, number>; pendentes?: Record<string, number | null>; conferencia?: Record<string, "confirma" | "contradiz"> };
 
-const CAMADAS: Record<Camada, { nome: string; un: string; escala: [number, string][] }> = {
+const CAMADAS: Record<Camada, { nome: string; un: string; escala: [number, string][]; classes?: [string, string][] }> = {
   chuva: { nome: "Chuva", un: "mm", escala: [[0, "#e6f3ff"], [5, "#8ccbff"], [20, "#0587ff"], [50, "#054173"], [100, "#05234b"]] },
   temperatura: { nome: "Temperatura", un: "°C", escala: [[22, "#ffe9a8"], [25, "#ffc20e"], [28, "#f2762e"], [30, "#e02b2b"], [33, "#8e1620"]] },
-  compesa: { nome: "Compesa", un: "h com água", escala: [[0, "#d92d2d"], [6, "#f2762e"], [12, "#ffc20e"], [18, "#2fa66a"], [24, "#057373"]] },
+  compesa: { nome: "Compesa", un: "h com água", escala: [[0, "#c2261f"], [0.001, "#d3eeeb"], [12, "#7fcac4"], [18, "#2b9a94"], [23.9, "#05565a"]],
+    classes: [["#c2261f", "0 h (sem água)"], ["#d3eeeb", "até 12 h"], ["#7fcac4", "12 a 18 h"], ["#2b9a94", "18 a 24 h"], ["#05565a", "24 h"]] },
 };
 const STATUS: Record<string, string> = { consolidado: "Consolidado", provisorio: "Provisório", previsto: "Previsão", desconhecido: "Sem dados" };
 const SRC = { estacao: "estacoes", celula: "celulas", area: "areas", grade: "grade" } as const;
@@ -22,7 +23,8 @@ const CAMADAS_MAPA = ["areas", "estacoes", "celulas", "grade"];
 
 const COR_PENDENTE = "#8b5cf6";
 const cor = (c: Camada): any => ["case", ["boolean", ["feature-state", "p"], false], COR_PENDENTE, ["==", ["feature-state", "v"], null], "#9aa6b5",
-  ["interpolate", ["linear"], ["to-number", ["feature-state", "v"]], ...CAMADAS[c].escala.flat()]];
+  c === "compesa" ? ["step", ["to-number", ["feature-state", "v"]], "#c2261f", 0.001, "#d3eeeb", 12, "#7fcac4", 18, "#2b9a94", 23.9, "#05565a"]
+    : ["interpolate", ["linear"], ["to-number", ["feature-state", "v"]], ...CAMADAS[c].escala.flat()]];
 
 export default function Mapa() {
   const alvo = useRef<HTMLDivElement>(null);
@@ -43,6 +45,7 @@ export default function Mapa() {
   const [resumo, setResumo] = useState<any[]>([]);
   const [janela, setJanela] = useState(90);
   const [sel, setSel] = useState<Selecao | null>(null);
+  const [qualidade, setQualidade] = useState<any[]>([]);
   const [expandida, setExpandida] = useState(() => { try { return localStorage.getItem("aedes.painel") === "expandido"; } catch { return false; } });
   const [erro, setErro] = useState("");
 
@@ -82,6 +85,7 @@ export default function Mapa() {
       m.addLayer({ id: "celulas", type: "fill", source: "celulas", layout: { visibility: "none" }, paint: { "fill-opacity": 0.68, "fill-outline-color": "#ffffff" } });
       m.addSource("grade", { type: "geojson", data: "/geo/grade.json?v=1", promoteId: "id" });
       m.addLayer({ id: "grade", type: "fill", source: "grade", layout: { visibility: "none" }, paint: { "fill-opacity": 0.78, "fill-outline-color": "rgba(255,255,255,0.28)" } });
+      m.addLayer({ id: "areas-sem-agua", type: "line", source: "areas", "source-layer": "areas", layout: { visibility: "none" }, paint: { "line-color": "#4a0d0a", "line-width": 1.4, "line-opacity": ["case", ["==", ["feature-state", "v"], 0], 1, 0] } });
       m.addLayer({ id: "areas-contradiz", type: "line", source: "areas", "source-layer": "areas", layout: { visibility: "none" }, paint: { "line-color": "#d946ef", "line-width": 2.5, "line-opacity": ["case", ["boolean", ["feature-state", "c"], false], 1, 0] } });
       m.addLayer({ id: "limite", type: "line", source: "limite", paint: { "line-color": "#05234b", "line-width": 2 } });
       m.addLayer({ id: "estacoes", type: "circle", source: "estacoes", layout: { visibility: "none" }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 5, 13, 13], "circle-stroke-color": "#05234b", "circle-stroke-width": 1 } });
@@ -127,6 +131,7 @@ export default function Mapa() {
     return () => { ajuste.disconnect(); m.remove(); };
   }, []);
 
+  useEffect(() => { api<any[]>("/api/v1/qualidade").then(setQualidade).catch(() => {}); }, []);
   useEffect(() => { fecharPopup(); }, [camada, dia]);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") voltarAoGeral(); };
@@ -173,6 +178,7 @@ export default function Mapa() {
     for (const l of CAMADAS_MAPA) m.setLayoutProperty(l, "visibility", l === fonte || (l === "estacoes" && !!r.estacoes) ? "visible" : "none");
     m.setLayoutProperty("sem-area", "visibility", fonte === "areas" ? "visible" : "none");
     m.setLayoutProperty("areas-contradiz", "visibility", fonte === "areas" ? "visible" : "none");
+    m.setLayoutProperty("areas-sem-agua", "visibility", fonte === "areas" ? "visible" : "none");
     m.setPaintProperty(fonte, fonte === "estacoes" ? "circle-color" : "fill-color", cor(camada));
     if (r.estacoes) m.setPaintProperty("estacoes", "circle-color", cor(camada));
   }
@@ -184,6 +190,28 @@ export default function Mapa() {
   }, [dia]);
 
   const atual = useMemo(() => resumo.find((x) => x.data === dia), [resumo, dia]);
+  const antes = useMemo(() => (dia ? resumo.find((x) => x.data === somaDias(dia, -7)) : undefined), [resumo, dia]);
+  const chuva7 = useMemo(() => {
+    if (!dia) return null;
+    const janela = resumo.filter((x) => x.data <= dia && x.data > somaDias(dia, -7) && x.chuva_mm !== null);
+    return janela.length === 7 ? janela.reduce((t, x) => t + Number(x.chuva_mm), 0) : null;
+  }, [resumo, dia]);
+  const variacao = (campo: string, un: string) => {
+    if (atual?.[campo] == null || antes?.[campo] == null) return "sem comparação";
+    const d = Number(atual[campo]) - Number(antes[campo]);
+    return `${d > 0 ? "▲ +" : d < 0 ? "▼ −" : "= "}${num(Math.abs(d))} ${un} em 7 dias`;
+  };
+  const manchete = camada === "compesa"
+    ? { valor: atual?.areas_compesa ? `${num(atual.areas_sem_agua, 0)} de ${num(atual.areas_compesa, 0)}` : "—", rotulo: "áreas sem água programada", apoio: atual?.areas_compesa ? `${num(atual.pct_economias_sem_agua)}% das economias · ${variacao("areas_sem_agua", "áreas")}` : "sem calendário publicado neste dia" }
+    : camada === "chuva"
+      ? { valor: `${num(atual?.chuva_mm)} mm`, rotulo: "de chuva no dia", apoio: `${chuva7 == null ? "acumulado de 7 dias indisponível" : `${num(chuva7)} mm em 7 dias`} · ${atual?.chuva_fonte === "apac" ? "estações APAC" : "modelo Open-Meteo"}` }
+      : { valor: `${num(atual?.tmed_c)} °C`, rotulo: "de temperatura média", apoio: `${atual?.tmin_c != null ? `${num(atual.tmin_c)} a ${num(atual.tmax_c)} °C` : "sem dados"} · ${variacao("tmed_c", "°C")}` };
+  const campoGrafico = camada === "chuva" ? "chuva_mm" : camada === "temperatura" ? "tmed_c" : "horas_agua";
+  const unidadeGrafico = camada === "chuva" ? "mm" : camada === "temperatura" ? "°C" : "h/dia";
+  const tituloGrafico = camada === "chuva" ? (chuva7 == null ? "Chuva diária em Recife" : `Chuva: ${num(chuva7)} mm nos últimos 7 dias`)
+    : camada === "temperatura" ? `Temperatura média: ${variacao("tmed_c", "°C")}` : `Água programada: ${variacao("horas_agua", "h/dia")}`;
+  const linhasTabela = useMemo(() => resumo.filter((x) => x.data <= dia).slice(-14).reverse(), [resumo, dia]);
+  const textoGrafico = `${tituloGrafico}. Valor em ${dataBR(dia)}: ${num(atual?.[campoGrafico])} ${unidadeGrafico}. A tabela a seguir traz os últimos 14 dias.`;
 
   useEffect(() => {
     if (!grafico.current || !resumo.length) return;
@@ -226,8 +254,10 @@ export default function Mapa() {
         </div>
         <div class="legenda">
           <span>{c.un}</span>
-          <div class="barra-legenda" style={{ background: `linear-gradient(90deg, ${c.escala.map((e) => e[1]).join(",")})` }} />
-          <div class="rotulos"><span>{c.escala[0][0]}</span><span>{c.escala[c.escala.length - 1][0]}</span></div>
+          {c.classes ? <ul class="classes">{c.classes.map(([cor, nome]) => <li key={nome}><i style={{ background: cor }} />{nome}</li>)}</ul> : <>
+            <div class="barra-legenda" style={{ background: `linear-gradient(90deg, ${c.escala.map((e) => e[1]).join(",")})` }} />
+            <div class="rotulos"><span>{c.escala[0][0]}</span><span>{c.escala[c.escala.length - 1][0]}</span></div>
+            <small class="linha-legenda">escala contínua</small></>}
           <small class="linha-legenda"><i class="sem" /> sem dados</small>
           {camada === "compesa" && <small class="linha-legenda"><i class="pendente" /> calendário não publicado</small>}
           {camada === "compesa" && <small class="linha-legenda"><i class="contorno" /> contradiz o relatório</small>}
@@ -241,16 +271,28 @@ export default function Mapa() {
         </div>
         <p class={`selo ${resp?.status ?? ""}`}>{STATUS[resp?.status ?? "desconhecido"]}</p>
         {erro && <p class="alerta" role="alert">{erro}</p>}
+        <section class="manchete" aria-live="polite">
+          <strong>{manchete.valor}</strong><span>{manchete.rotulo}</span><small>{manchete.apoio}</small>
+        </section>
         <div class="kpis">
-          <div><span>Chuva</span><b>{num(atual?.chuva_mm)} <small>mm</small></b><small>{atual?.chuva_fonte === "apac" ? `mediana de ${atual.estacoes} estações` : atual?.chuva_fonte === "modelo" ? "modelo" : "sem dados"}</small></div>
-          <div><span>Temp. média</span><b>{num(atual?.tmed_c)} <small>°C</small></b><small>{atual?.tmin_c != null ? `${num(atual.tmin_c)} a ${num(atual.tmax_c)} °C` : "sem dados"}</small></div>
-          <div><span>Água programada</span><b>{num(atual?.horas_agua)} <small>h/dia</small></b><small>{atual?.areas_compesa ? `${atual.areas_compesa} áreas` : "sem calendário"}</small></div>
+          <div hidden={camada === "chuva"}><span>Chuva</span><b>{num(atual?.chuva_mm)} <small>mm</small></b><small>{atual?.chuva_fonte === "apac" ? `mediana de ${atual.estacoes} estações` : atual?.chuva_fonte === "modelo" ? "modelo" : "sem dados"}</small></div>
+          <div hidden={camada === "temperatura"}><span>Temp. média</span><b>{num(atual?.tmed_c)} <small>°C</small></b><small>{atual?.tmin_c != null ? `${num(atual.tmin_c)} a ${num(atual.tmax_c)} °C` : "sem dados"}</small></div>
+          <div hidden={camada === "compesa"}><span>Água programada</span><b>{num(atual?.horas_agua)} <small>h/dia</small></b><small>{atual?.areas_compesa ? `${atual.areas_compesa} áreas` : "sem calendário"}</small></div>
         </div>
         {sel && dia && <Serie key={`${sel.tipo}/${sel.id}`} sel={sel} dia={dia} camada={camada} expandida={expandida} onFechar={voltarAoGeral} />}
-        <h2>{c.nome} em Recife</h2>
-        <div ref={grafico} class="grafico" />
+        <h2>{tituloGrafico}</h2>
+        <div ref={grafico} class="grafico" role="img" aria-label={textoGrafico} />
+        <details class="tabela-alt"><summary>Ver dados em tabela</summary>
+          <table><caption class="sr-only">{c.nome} em Recife nos últimos 14 dias</caption>
+            <thead><tr><th scope="col">Data</th><th scope="col" class="n">{unidadeGrafico}</th></tr></thead>
+            <tbody>{linhasTabela.map((l) => <tr key={l.data}><td>{dataBR(l.data)}</td><td class="n">{num(l[campoGrafico])}</td></tr>)}</tbody>
+          </table>
+        </details>
         <p class="fonte">Fonte: {resp?.fonte ?? "—"}</p>
         {dia && <Epi dia={dia} expandida={expandida} />}
+        <details class="frescor"><summary>Qualidade dos dados{qualidade.length ? `: ${qualidade.filter((q) => q.status === "ok").length} de ${qualidade.length} verificações ok` : ""}</summary>
+          <ul>{qualidade.filter((q) => q.status !== "ok").map((q) => <li key={q.regra}><span>{q.status === "falha" ? "✕" : "!"} {q.detalhe}</span><time>{num(q.valor)} ({q.limite})</time></li>)}</ul>
+        </details>
         <details class="frescor"><summary>Atualização das fontes</summary>
           <ul>{meta?.fontes.map((f: any) => <li key={f.fonte}><span>{f.fonte}</span><time>{dataHora(f.ultimo_sucesso)}</time></li>)}</ul>
         </details>

@@ -170,3 +170,47 @@ summary { cursor: pointer; font-weight: 500; }
 
 .epi-kpis > div.destaque { border-color: var(--provisorio); background: color-mix(in srgb, var(--provisorio) 10%, transparent); }
 .epi-kpis small { font-size: 11px; color: var(--texto2); }
+
+/* Hierarquia: uma mensagem dominante, com apoio secundário. */
+.manchete { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: baseline; padding: 10px 12px; margin-bottom: 8px; border-left: 4px solid var(--destaque); background: color-mix(in srgb, var(--destaque) 9%, transparent); border-radius: 0 7px 7px 0; }
+.manchete strong { font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; } .manchete span { font-size: 14px; font-weight: 600; } .manchete small { grid-column: 1 / -1; margin-top: 3px; font-size: 12.5px; }
+.kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpis > div[hidden] { display: none; }
+.classes { list-style: none; margin: 3px 0; padding: 0; display: grid; gap: 1px; font-size: 11px; } .classes li { display: flex; align-items: center; gap: 5px; } .classes i { width: 12px; height: 10px; border: 1px solid #4a5f7a; border-radius: 2px; flex: none; }
+.tabela-alt { font-size: 12px; margin: 2px 0 6px; } .tabela-alt table { margin-top: 4px; } .tabela-alt th { position: static; } .tabela-alt td, .tabela-alt th { padding: 2px 6px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.frescor li span { min-width: 0; }
+
+/* Processamento */
+.pagina.processamento { grid-template-columns: minmax(0, 1fr); max-width: 1180px; }
+.interruptor { flex-direction: row; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap; }
+.interruptor > div:first-child { flex: 1 1 340px; } .controles { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.switch { gap: 9px; min-height: 40px; padding: 5px 13px 5px 6px; border-radius: 99px; font-weight: 600; }
+.switch i { position: relative; width: 44px; height: 26px; border-radius: 99px; background: var(--texto2); transition: background .18s; }
+.switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .18s; }
+.switch.on i { background: var(--destaque); } .switch.on i::after { transform: translateX(18px); }
+.avisos-linha { margin: 6px 0 0; padding: 6px 9px; background: var(--aviso-f); color: var(--aviso-t); border-radius: 6px; font-size: 12.5px; } .avisos-linha code { overflow-wrap: anywhere; }
+.fluxo { list-style: none; margin: 4px 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 16px; }
+.fluxo li { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 9px; border: 1px solid var(--borda); border-radius: 7px; font-size: 12.5px; min-width: 0; }
+.fluxo li:not(:last-child)::after { content: "→"; position: absolute; right: -14px; top: 50%; transform: translateY(-50%); color: var(--texto2); }
+.fluxo .motores { border-color: var(--destaque); background: color-mix(in srgb, var(--destaque) 9%, transparent); }
+.fluxo .motores span { padding: 2px 6px; border-radius: 5px; color: var(--texto2); } .fluxo .motores .ativo { background: var(--destaque); color: var(--destaque-t); font-weight: 700; }
+.duas-iguais { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.simulacao { display: grid; gap: 10px; } .sim-colunas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.sim-colunas h3 { margin: 0 0 2px; text-transform: none; letter-spacing: 0; font-size: 12.5px; color: var(--texto); } .sim-colunas p { margin: 0 0 7px; font-size: 11.5px; color: var(--texto2); min-height: 30px; }
+.sim-blocos, .grade-tarefas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; } .grade-tarefas { grid-template-columns: repeat(auto-fill, 13px); }
+.sim-blocos b, .grade-tarefas b { height: 18px; border-radius: 3px; background: var(--borda); transition: background .2s; } .grade-tarefas b { height: 13px; }
+.sim-blocos b.ativo { background: var(--provisorio); } .sim-blocos b.ok, .grade-tarefas b.ok { background: var(--destaque); }
+.sim-nucleos { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 11px; } .sim-nucleos li { display: flex; justify-content: space-between; gap: 4px; }
+.sim-nucleos b { min-width: 52px; text-align: center; padding: 1px 4px; border-radius: 3px; background: var(--borda); font-weight: 500; } .sim-nucleos b.ativo { background: var(--provisorio); color: #3a2d05; font-weight: 700; }
+.sim-tabela { display: grid; place-items: center; align-content: center; height: 84px; border: 1px dashed var(--borda); border-radius: 6px; font-size: 11.5px; color: var(--texto2); } .sim-tabela strong { font-size: 21px; color: var(--texto); font-variant-numeric: tabular-nums; } .sim-tabela.pronta { border: 2px solid var(--destaque); }
+.sim-rodape { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: var(--texto2); }
+.prog-motor { display: grid; gap: 7px; padding: 10px; border: 1px solid var(--borda); border-radius: 7px; min-width: 0; } .prog-motor .sub { margin: 0; }
+.fases { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 12.5px; } .fases li { display: flex; align-items: center; gap: 7px; color: var(--texto2); }
+.fases i { display: inline-grid; place-items: center; width: 18px; height: 18px; border: 1px solid var(--borda); border-radius: 50%; font-size: 10px; font-style: normal; flex: none; }
+.fases .feita { color: var(--texto); } .fases .feita i { background: var(--destaque); border-color: var(--destaque); color: var(--destaque-t); }
+.fases .atual { color: var(--texto); font-weight: 700; } .fases .atual i { background: var(--provisorio); border-color: var(--provisorio); color: #3a2d05; animation: pulso 1.1s infinite; } .fases .erro { color: var(--perigo); } .fases .erro i { border-color: var(--perigo); }
+.estado.rodando.x { } @media (prefers-reduced-motion: reduce) { .fases .atual i { animation: none; } .switch i, .switch i::after { transition: none; } }
+.tarefas-vivo { display: grid; gap: 4px; }
+@media (max-width: 860px) { .fluxo { grid-template-columns: minmax(0, 1fr); gap: 18px; } .fluxo li:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -17px; transform: none; } .duas-iguais { grid-template-columns: minmax(0, 1fr); } .sim-colunas { grid-template-columns: minmax(0, 1fr); } .sim-colunas p { min-height: 0; } .interruptor { flex-direction: column; align-items: stretch; } }
+
+@media (max-width: 860px) { .topo { min-width: 0; } .marca { flex: none; } .marca strong { display: none; } .topo nav { min-width: 0; overflow-x: auto; scrollbar-width: none; } .topo nav a { flex: none; } }

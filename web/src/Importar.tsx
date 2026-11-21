@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, dataBR, dataHora, enviar, num } from "./api";
+import ProgressoMotor from "./ProgressoMotor";
 
 const FONTES = [
   ["chuvas", "Chuvas", "APAC, estações de Recife"],
@@ -104,6 +105,7 @@ export default function Importar() {
           <div class="rolavel"><table><thead><tr><th>Etapa</th><th>Status</th><th class="n">Lidas</th><th class="n">Novas</th></tr></thead>
             <tbody>{etapas.map((x) => <tr key={x.id} title={x.mensagem ?? ""}><td>{x.descricao}{x.mensagem && <small class="erro-linha">{x.mensagem}</small>}</td><td><span class={`estado ${x.status}`}>{ROTULO[x.status]}</span></td><td class="n">{num(x.linhas_lidas, 0)}</td><td class="n">{num(x.linhas_gravadas, 0)}</td></tr>)}</tbody>
           </table></div>
+          {det.motor_atual && <ProgressoMotor exec={det.motor_atual} />}
           <details><summary>Log da importação</summary><ul class="log">{det.eventos?.map((v: any) => <li key={v.id} class={v.nivel}><time>{dataHora(v.criado_em)}</time> {v.mensagem}</li>)}</ul></details>
         </>}
         {lista.length > 0 && <details open><summary>Histórico</summary>
