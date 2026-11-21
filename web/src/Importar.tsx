@@ -6,11 +6,12 @@ import SeletorTerritorio from "./SeletorTerritorio";
 import { atualizarMunicipios, idsTerritorio, RECIFE, useMunicipios, type Territorio } from "./territorio";
 
 const FONTES = [
-  ["chuvas", "Chuvas", "Estações da APAC"],
+  ["chuvas", "Chuvas", "Estações da APAC. Histórico em fila"],
   ["clima", "Clima", "Open-Meteo. O histórico entra em fila"],
-  ["compesa", "Compesa", "Calendário de abastecimento"],
-  ["infodengue", "InfoDengue", "Dengue, chikungunya e zika"],
+  ["compesa", "Compesa", "Calendário de abastecimento. Histórico em fila"],
+  ["infodengue", "InfoDengue", "Dengue, chikungunya e zika. Histórico em fila"],
 ] as const;
+const NOMES_FILA: Record<string, string> = { apac: "APAC", openmeteo: "Open-Meteo", compesa: "Compesa", infodengue: "InfoDengue" };
 const ROTULO: Record<string, string> = { na_fila: "Na fila", rodando: "Rodando", concluida: "Concluída", concluida_com_erros: "Concluída com erros", falha: "Falha", cancelando: "Cancelando", cancelada: "Cancelada", pendente: "Pendente", sucesso: "Concluída", ignorada: "Ignorada" };
 const ATIVOS = ["na_fila", "rodando", "cancelando"];
 const hojeLocal = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -27,11 +28,12 @@ export default function Importar() {
   const [det, setDet] = useState<any>(null);
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
-  const [fila, setFila] = useState<any>(null);
+  const [filas, setFilas] = useState<any[]>([]);
+  const [filaClima, setFilaClima] = useState<any>(null);
 
   const carregar = () => api<any[]>("/api/v1/importacoes").then((l) => { setLista(l); setSel((s) => s ?? l[0]?.id ?? null); }).catch((e) => setErro(e.message));
   useEffect(() => { carregar(); }, []);
-  const carregarFila = () => api("/api/v1/fila-clima").then(setFila).catch(() => {});
+  const carregarFila = () => { api<any[]>("/api/v1/filas").then(setFilas).catch((e) => setErro(e.message)); api("/api/v1/fila-clima").then(setFilaClima).catch(() => {}); };
   useEffect(() => { carregarFila(); const t = setInterval(carregarFila, 5000); return () => clearInterval(t); }, []);
   useEffect(() => {
     if (!sel) return;
@@ -67,7 +69,7 @@ export default function Importar() {
   const avisos = [
     fontes.includes("infodengue") && ini >= "2024-03-01" ? "Zika não tem dados de Recife após a semana 7 de 2024." : null,
     territorio.modo === "pe" ? "Pernambuco inteiro é uma carga longa. Comece por um período curto." : null,
-    fontes.includes("clima") ? "O histórico de clima entra em fila e roda depois da atualização diária, dentro do limite da Open-Meteo." : null,
+    fontes.length ? "O histórico entra em fila, do período mais recente para o mais antigo, após a atualização diária de cada fonte." : null,
     territorio.modo !== "recife" && fontes.includes("clima") ? "Fora de Recife, o clima usa um ponto do modelo por município." : null,
     territorio.modo !== "recife" && fontes.includes("chuvas") ? "Um município com menos de 5 estações automáticas usa as vizinhas já importadas a até 20 km. Sem rede suficiente, o painel usa o modelo." : null,
     fontes.includes("compesa") ? "Serviços da Compesa só existem para a janela recente. Novembro de 2023 não tem calendário." : null,
@@ -114,14 +116,27 @@ export default function Importar() {
           {det.motor_atual && <ProgressoMotor exec={det.motor_atual} />}
           <details><summary>Log da importação</summary><ul class="log">{det.eventos?.map((v: any) => <li key={v.id} class={v.nivel}><time>{dataHora(v.criado_em)}</time> {v.mensagem}</li>)}</ul></details>
         </>}
-        {fila && (fila.pendentes > 0 || fila.falhas > 0) && <section class="fila-clima" aria-label="Fila do histórico de clima">
-          <div class="cab"><h3>Fila do histórico de clima</h3><span class="estado rodando">{fila.pendentes > 0 ? (fila.diaria_hoje ? "Processando" : "Aguardando a diária") : "Com falhas"}</span></div>
-          <div class="progresso" role="progressbar" aria-label="Progresso da fila" aria-valuenow={Math.round(100 * fila.concluidos / Math.max(1, fila.concluidos + fila.pendentes))} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${100 * fila.concluidos / Math.max(1, fila.concluidos + fila.pendentes)}%` }} /></div>
-          <p class="sub">{num(fila.concluidos, 0)} blocos prontos · {num(fila.pendentes, 0)} na fila{fila.falhas ? ` · ${num(fila.falhas, 0)} com falha` : ""} · cerca de {num(fila.chamadas_pendentes, 0)} chamadas, {num(fila.dias_estimados, 0)} {Number(fila.dias_estimados) === 1 ? "dia" : "dias"}</p>
-          <p class="sub">Hoje: {num(fila.consumo_hoje, 0)} de {num(fila.limite_dia, 0)} chamadas. A atualização diária usa cerca de {num(fila.recorrente_dia, 0)}.</p>
-          {fila.aviso && <p class="sub">{fila.aviso}</p>}
-          {fila.pendentes > 0 && <div class="acoes"><button onClick={async () => { if (confirm("Cancelar os blocos que ainda estão na fila?")) { await enviar("/api/v1/fila-clima/cancelar", "POST"); carregarFila(); } }}>Cancelar fila</button></div>}
-        </section>}
+        {filas.map((f) => {
+          const total = Number(f.concluidos) + Number(f.pendentes) + Number(f.rodando) + Number(f.falhas);
+          const progresso = total ? Math.round(100 * Number(f.concluidos) / total) : 0;
+          const ativo = Number(f.pendentes) + Number(f.rodando);
+          const status = f.rodando ? "Processando" : f.pendentes ? (f.diaria_hoje ? "Aguardando próxima rodada" : "Aguardando a diária") : f.falhas ? "Com falhas" : "Sem pendências";
+          const agir = async (acao: "cancelar" | "retomar") => {
+            if (acao === "cancelar" && !confirm(`Cancelar os blocos pendentes de ${NOMES_FILA[f.fonte]}? O bloco em execução termina.`)) return;
+            setErro("");
+            try { await enviar(`/api/v1/filas/${f.fonte}/${acao}`, "POST"); carregarFila(); }
+            catch (e: any) { setErro(e.message); }
+          };
+          return <section class="fila-clima" aria-label={`Fila do histórico ${NOMES_FILA[f.fonte]}`} key={f.fonte}>
+            <div class="cab"><h3>Histórico · {NOMES_FILA[f.fonte]}</h3><span class="estado rodando">{status}</span></div>
+            {total > 0 && <div class="progresso" role="progressbar" aria-label={`Progresso ${NOMES_FILA[f.fonte]}`} aria-valuenow={progresso} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${progresso}%` }} /></div>}
+            <p class="sub">{num(f.concluidos, 0)} concluídos · {num(f.pendentes, 0)} pendentes{f.rodando ? ` · ${num(f.rodando, 0)} em execução` : ""}{f.falhas ? ` · ${num(f.falhas, 0)} com falha` : ""}{f.cancelados ? ` · ${num(f.cancelados, 0)} cancelados` : ""} · {num(f.feitos_hoje, 0)} concluídos hoje</p>
+            {f.fonte === "openmeteo" && filaClima ? <p class="sub">Hoje: {num(filaClima.consumo_hoje, 0)} de {num(filaClima.limite_dia, 0)} chamadas · cerca de {num(filaClima.chamadas_pendentes, 0)} chamadas pendentes e {num(filaClima.dias_estimados, 0)} dias estimados.</p>
+              : ativo > 0 && <p class="sub">Até {num(f.por_rodada, 0)} {Number(f.por_rodada) === 1 ? "bloco" : "blocos"} por hora · pelo menos {Math.ceil(ativo / Number(f.por_rodada))} horas de processamento, após a diária.</p>}
+            {f.aviso && <p class="sub">{f.aviso}</p>}
+            <div class="acoes">{f.pendentes > 0 && <button onClick={() => agir("cancelar")}>Cancelar pendentes</button>}{(f.falhas > 0 || f.cancelados > 0) && <button onClick={() => agir("retomar")}>Tentar novamente</button>}</div>
+          </section>;
+        })}
         {lista.length > 0 && <details open><summary>Histórico</summary>
           <ul class="historico">{lista.map((i) => <li key={i.id}><button class={i.id === sel ? "ativo" : ""} onClick={() => setSel(i.id)}><span>#{i.id} · {i.municipio} · {dataBR(i.data_inicial)} a {dataBR(i.data_final)}</span><span class={`estado ${i.status}`}>{ROTULO[i.status]}</span></button></li>)}</ul>
         </details>}
