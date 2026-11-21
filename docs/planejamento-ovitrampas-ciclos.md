@@ -65,7 +65,7 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Nenhuma carga de Pernambuco ou de leituras de ovos deve começar sem pedido explícito.
 
-**Próximo passo:** O08, criar palheta, visita, remessa, leitura e aprovação. As tarefas O01 a O07 e O38 estão concluídas.
+**Próximo passo:** O09, criar o modelo de EDL. As tarefas O01 a O08 e O38 estão concluídas.
 
 ## 4. Regras de dados
 
@@ -172,8 +172,8 @@ Fórmulas das [Diretrizes Nacionais de 2025](https://bvsms.saude.gov.br/bvs/publ
 | Locais | `vig.local`, `vig.local_versao` (endereço e coordenadas de ovitrampas e EDLs) |
 | Cadastro | `vig.armadilha`, `vig.armadilha_codigo`, `vig.armadilha_instalacao`, `vig.armadilha_responsavel`, `vig.pendencia_cadastro` |
 | Ciclo | `vig.ciclo`, `vig.ciclo_distrito` |
-| Operação | `vig.palheta`, `vig.visita`, `vig.remessa`, `vig.remessa_palheta` |
-| Laboratório | `vig.leitura`, `vig.aprovacao` |
+| Operação | `vig.palheta`, `vig.visita`. Remessa em lote entra na O30 |
+| Laboratório | `vig.leitura`. Aprovação entra na O31 |
 | EDL | `vig.edl_ponto`, `vig.edl_instalacao`, `vig.edl_unidade`, `vig.edl_manutencao` |
 | Auditoria | `vig.evento`, `vig.processamento` |
 | Importação | `stg.gevacz_arquivo`, `stg.gevacz_linha`, `stg.correcao`, `stg.decisao_manual`, `stg.pendencia` |
@@ -183,6 +183,21 @@ Fórmulas das [Diretrizes Nacionais de 2025](https://bvsms.saude.gov.br/bvs/publ
 - Pessoas começam só com **matrícula e nome**. O técnico de laboratório pode ficar sem matrícula até ser preenchida.
 - Agente, técnico e aprovador ficam registrados em cada visita, leitura e aprovação.
 - Quem contou uma palheta não aprova a própria leitura.
+
+### Palheta, visita e leitura
+
+| Etapa | O que representa | Registro |
+|---|---|---|
+| **Palheta** | A armadilha em um ciclo | Uma por armadilha e ciclo, ligada à instalação daquele período |
+| **Visita** | Ida ao imóvel para instalar, coletar ou recuperar | Data, resultado, agente e cada nova tentativa |
+| **Entrega** | Passagem pelo Apoio, laboratório e distrito | Datas na própria palheta, porque as planilhas não informam lotes |
+| **Leitura** | Contagem de ovos | Versionada: correção cria nova versão e preserva a anterior |
+
+- Palheta com zero ovos é **examinada e negativa**.
+- Sem leitura, a palheta fica fora do denominador e aparece em cobertura e perdas.
+- Palheta sem acesso ou extraviada não recebe leitura pelo fluxo normal. Casos históricos contraditórios viram pendência no ETL.
+- Datas fora de ordem não são bloqueadas no banco, porque existem no histórico. O ETL as registra como alerta.
+- `vig.palheta_indicador` é a base única de IPO, IDO e IDV.
 
 ### Pessoas
 
@@ -313,7 +328,7 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 | O05 | Versionar o cadastro `vig` | `feat/cadastro-ovitrampas` | Concluída: estrutura final na migração 036 e schema provisório preservado |
 | O06 | Criar pessoas com matrícula e nome | `feat/pessoas-matricula` | Concluída: estrutura na migração 037 e normalizador testado. Nomes entram pelo ETL |
 | O07 | Criar ciclos e calendários | `feat/ciclos-calendario` | Concluída: 72 ciclos de 2024 a 2026, contínuos, com a origem de cada data |
-| O08 | Criar palheta, visita, remessa, leitura e aprovação | `feat/modelo-palheta` | Restrições impedem duplicidade e autoaprovação |
+| O08 | Criar palheta, visita e leitura | `feat/modelo-palheta` | Concluída: migração 039, sem duplicidade, com leituras versionadas e regra de examinada testada |
 | O09 | Criar o modelo de EDL | `feat/modelo-edl` | Ponto, instalação, unidade e manutenção separados |
 | O38 | Criar locais versionados de ovitrampas e EDLs | `feat/cadastro-ovitrampas` | Concluída junto com a O05: correção e mudança de local testadas, sem perder versões |
 | O39 | Criar a estrutura de procedência e processamento | `feat/procedencia` | Todo registro final leva à origem, à regra e à execução |
@@ -370,8 +385,8 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 | O27 | Criar a auditoria de eventos | `feat/auditoria-eventos` | Toda alteração registra autor, antes e depois |
 | O28 | Abrir e administrar ciclos | `feat/ciclos-admin` | Abertura gera as palhetas das armadilhas ativas |
 | O29 | Registrar instalação, coleta, visita e recuperação | `feat/ciclo-campo` | Funciona no celular e aplica as regras da ficha |
-| O30 | Registrar remessas e leituras do laboratório | `feat/ciclo-laboratorio` | Lançamento em lote com alerta de valor atípico |
-| O31 | Aprovar e devolver leituras | `feat/ciclo-aprovacao` | Autoaprovação bloqueada e motivo obrigatório na devolução |
+| O30 | Criar remessas em lote e registrar leituras do laboratório | `feat/ciclo-laboratorio` | Tabelas de remessa criadas, com lançamento em lote e alerta de valor atípico |
+| O31 | Criar a aprovação e devolver leituras | `feat/ciclo-aprovacao` | Tabela de aprovação criada, autoaprovação bloqueada e motivo obrigatório na devolução |
 | O32 | Fechar e publicar o ciclo | `feat/ciclo-fechamento` | Fluxo completo da seção 6, testado e idempotente |
 | O33 | Reabrir com nova versão | `feat/ciclo-reabertura` | Versão anterior preservada e painéis atualizados |
 | O34 | Criar a tela de pendências de cadastro | `feat/pendencias-cadastro` | Pendências do ETL podem ser resolvidas no app e viram decisões manuais |
