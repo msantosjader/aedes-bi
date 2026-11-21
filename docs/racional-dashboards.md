@@ -1,0 +1,240 @@
+# Racional dos dashboards
+
+Documento de 21/11/2026. Ele registra **o que cada painel mostra, por que mostra e de onde vem cada decisão**. As tarefas estão no [plano de ovitrampas](planejamento-ovitrampas-ciclos.md), e as regras de dados em [decisões de dados](decisoes-dados.md).
+
+**Fontes do racional:**
+
+- Disciplina de Análise e Visualização de Dados (AVD): apostila, aulas, estudos dirigidos e checklists, em `base/analise-visualizacao-dados/`.
+- [Diretrizes Nacionais de 2025](https://bvsms.saude.gov.br/bvs/publicacoes/diretrizes_nacionais_arboviroses_urbanas.pdf) e [Nota Técnica nº 3/2025](https://www.saude.mg.gov.br/wp-content/uploads/2025/07/21-NOTA-TECNICA-No-3_2025-CGARBDEDTSVSAMS-Vigilancia-Entomologica-por-ovitrampas.pdf) do Ministério da Saúde.
+- Treinamentos e planilhas da GEVACZ.
+- Medições feitas nos dados do projeto.
+
+## 1. Pergunta que orienta tudo
+
+A AVD pede três respostas antes de desenhar: **quem olha, que decisão toma e o que faz de diferente se o número piorar** (apostila, 5.2).
+
+No Aedes BI, a decisão central vem da Nota Técnica nº 3/2025, item 4.29: quando os indicadores das ovitrampas sobem em relação ao último monitoramento, a área deve ser inspecionada e as ações intensificadas em um raio de 200 m.
+
+> **Pergunta principal: onde a infestação está subindo e onde a equipe deve agir neste ciclo?**
+
+| Público provável | Tempo de uso | Decisão | Tipo de painel |
+|---|---|---|---|
+| Gestão da GEVACZ | Minutos, a cada ciclo | Quais distritos priorizar | Estratégico |
+| Gestão do distrito | Minutos, a cada ciclo | Quais bairros e áreas acionar | Tático |
+| Supervisão e operação | Durante o ciclo | O que falta coletar, ler ou corrigir | Operacional |
+| Análise técnica | Sessões longas | O que se relaciona com a infestação | Analítico |
+
+Esses públicos são uma hipótese de trabalho. Devem ser confirmados quando os perfis forem definidos e testados com quem usa o painel.
+
+## 2. Estrutura das páginas
+
+A AVD alerta contra misturar tipos de painel na mesma página (ED2, aula 1). Por isso, cada público tem um lugar:
+
+```text
+Visão Geral (estratégico)      situação do ciclo e prioridades
+├── Ovitrampas (tático)        mapa, ranking e histórico territorial
+├── EDLs (tático)              locais, cobertura e manutenção
+├── Chuva, Temperatura,
+│   Abastecimento e InfoDengue contexto ambiental e epidemiológico
+├── Relações (analítico)       ovitrampas × contexto, com defasagem
+└── Operação (operacional)     andamento, pendências e tempos
+```
+
+A Visão Geral deixa de ser uma central de links e passa a responder à pergunta principal. Os links para os painéis continuam disponíveis no menu.
+
+## 3. Dois visuais territoriais
+
+O usuário escolhe como quer ver o território. A escolha vale para todos os mapas e fica guardada ao recarregar.
+
+| Visual | Unidade | Melhor para | Limitação |
+|---|---|---|---|
+| **Hexágonos** | 500 m | Ver padrões finos sem depender de limites administrativos | Não corresponde a uma responsabilidade da gestão |
+| **Distritos e bairros** | DS, com detalhe por bairro | Decidir, cobrar e organizar equipes | Limites podem esconder variação interna |
+
+**Por que ter os dois:** a mesma informação muda conforme a unidade usada. O hexágono mostra onde está o foco, e o distrito ou bairro mostra quem deve agir. Manter os dois lado a lado como opção evita que uma única divisão pareça a verdade.
+
+No visual administrativo, o distrito é a visão inicial. Selecionar um distrito abre seus bairros, com caminho de volta visível.
+
+### Como cada dado é agregado
+
+| Dado | Hexágono | Distrito e bairro |
+|---|---|---|
+| Ovitrampas | Palhetas no hexágono | Distrito e bairro do cadastro |
+| EDLs | Pontos no hexágono | Distrito e bairro do local |
+| Chuva e temperatura | Valor do hexágono | Média ponderada pela área |
+| Abastecimento | Área da Compesa no hexágono | Ponderado por economias e fração da área |
+| InfoDengue | Sem dado | Valor municipal, identificado como tal |
+
+O distrito **não é a soma dos hexágonos**: 101 dos 401 hexágonos cruzam limites de distrito.
+
+Indicadores como o IDO são recalculados a partir das palhetas em cada nível. **Nunca se faz média de médias**, porque isso daria o mesmo peso a unidades com poucas e muitas armadilhas.
+
+## 4. Pontos de ovitrampas e EDLs
+
+Os pontos são camadas independentes, que podem ser ligadas ou desligadas sobre qualquer visual:
+
+- **Desligados ao abrir**, para o mapa temático ser lido primeiro.
+- **Forma diferente:** círculo para ovitrampa e losango para EDL, porque a identidade não pode depender só da cor (WCAG 1.4.1).
+- **Sem tamanho proporcional por padrão:** área é um canal impreciso para comparar valores (Cleveland e McGill; lei de Stevens, apostila 2.3).
+- **Agrupados em zoom baixo**, para evitar sobreposição de cerca de 2.900 pontos.
+- **Detalhe ao selecionar:** código, bairro, último ciclo e situação.
+- **Raio de 200 m opcional**, por ser a referência de ação da Nota Técnica nº 3/2025. Ele é chamado de área de ação, nunca de área de eficácia.
+
+**Privacidade:** muitas ovitrampas ficam em residências. O painel não mostra endereço, morador, agente ou matrícula. Antes de qualquer publicação aberta, a posição exata dos pontos deve ficar restrita à área com login (O26).
+
+## 5. Indicadores e hierarquia
+
+A regra da AVD é **um número dominante, até três de apoio e o resto sob demanda** (apostila, 5.2).
+
+| Posição | Indicador | Por quê |
+|---|---|---|
+| Principal | **IDO do ciclo** | Indicador oficial de densidade, com variação entre territórios |
+| Apoio | Áreas em elevação | Liga o número à decisão da Nota Técnica |
+| Apoio | Cobertura do ciclo | Mostra se o resultado é confiável |
+| Apoio | Variação contra o ciclo anterior | Diz se a situação melhora ou piora |
+| Sob demanda | IPO, IDV, perdas, tempo de laboratório | Detalhe para análise e operação |
+
+**Por que o IPO não é o principal:** ele é oficial, mas está saturado em Recife. Em 2026, 98,3% das leituras com contagem foram positivas, então ele quase não distingue territórios.
+
+Todo KPI traz valor, comparação, variação com sinal e tendência (checklist de painel, item 4).
+
+**Sem meta inventada:** não existe meta oficial nos materiais recebidos, e “um número redondo bonito não é meta” (apostila, 5.2.1). A comparação usa o ciclo anterior e o mesmo ciclo do ano anterior. Os limites de IPO de outros estados não são adotados. Por isso, também não usamos semáforo de “bom” ou “ruim” no IDO.
+
+## 6. Escolha dos visuais
+
+A tarefa do leitor define o gráfico (Munzner; AVD, aula 5).
+
+| Pergunta | Visual | Por quê |
+|---|---|---|
+| Onde está mais alto? | Mapa coroplético | Mostra padrão espacial de uma taxa |
+| Quais unidades priorizar? | Barras horizontais ordenadas | Comprimento é lido com precisão |
+| Como evoluiu? | Linha por ciclo | Posição no tempo |
+| Os distritos seguem o mesmo padrão? | Pequenos múltiplos com a mesma escala | Compara sem sobrepor 8 linhas |
+| Em qual ciclo e local houve pico? | Mapa de calor bairro × ciclo | Muitos valores em pouco espaço |
+| Como os valores se distribuem? | Boxplot ou pontos | Média sozinha pode esconder extremos |
+| O contexto acompanha a infestação? | Dispersão e defasagem | Explora associação |
+| Qual o valor exato? | Tabela | Melhor para consulta precisa |
+
+**Não usar:** velocímetro, pizza com mais de 3 fatias, rosca, 3D e dois eixos Y (checklist de painel, item 5). Barras começam em zero.
+
+## 7. Cores, escalas e legendas
+
+| Tipo de dado | Escala | Regra |
+|---|---|---|
+| IDO, IDV, chuva | Sequencial, um matiz | Mais escuro significa mais |
+| Variação | Divergente, com zero neutro | Sempre com sinal + ou − |
+| Abastecimento | Ordinal por nível | Sempre com rótulo do nível |
+| Identidade | Categórica fixa | A mesma entidade mantém a mesma cor |
+| Sem dado, sem armadilha | Cinza ou hachura | Nunca parecer zero |
+
+- **Sem arco-íris**, pois não é perceptualmente uniforme (apostila, 2.5.2).
+- **Classes fixas entre ciclos.** Se a escala mudasse a cada ciclo, a mesma cor significaria valores diferentes.
+- **Método declarado na legenda**, como “quebras naturais, 5 classes”. Quantis criam contraste mesmo quando os valores são próximos (apostila, 6.3.1).
+- **Mesma escala em hexágono, bairro e distrito** para o mesmo indicador.
+- **Toda paleta passa por três testes:** contraste, daltonismo e escala de cinza. Dizer que é acessível sem medir não vale (apostila, 2.5.3).
+- **Mapa em Mercator:** é mantido porque o mapa é interativo e, na escala de um município, a distorção de área entre unidades é desprezível. Uma visão nacional deve reavaliar isso.
+
+## 8. Tempo
+
+- Ovitrampas são lidas por **ciclo**. Os demais dados são diários ou semanais.
+- No painel de ovitrampas, chuva, temperatura e abastecimento usam a **janela real de exposição**, da instalação à coleta.
+- O painel mostra a data de corte e identifica ciclos parciais.
+- O ciclo mais recente pode estar incompleto. A coleta leva, em mediana, 18 dias até chegar ao distrito. Ele não é comparado como se estivesse fechado.
+
+## 9. Integridade da leitura
+
+- **Taxa com amostra visível:** o número de armadilhas (n) aparece junto do valor.
+- **Amostra baixa:** unidades com menos de 3 armadilhas recebem hachura, sem serem escondidas.
+- **Sem armadilha não é zero.** Na medição atual, cerca de 158 dos 401 hexágonos não têm ovitrampa.
+- **Correlação não é causa.** Relações com chuva, água ou EDLs são chamadas de associação, e proximidade de EDL não prova eficácia.
+- **Paradoxo de Simpson:** toda relação no painel analítico pode ser estratificada por distrito (apostila, 2.7.2).
+- **Procedência visível:** cada painel informa fonte, atualização e versão do ciclo.
+- **Correções explícitas:** um ciclo reprocessado mostra que foi atualizado.
+
+## 10. Painéis
+
+### Visão Geral
+
+- **Mensagem:** frase no topo com o resultado do ciclo, gerada a partir dos dados e sem afirmar causa.
+- **Principal:** IDO com comparação e tendência.
+- **Apoio:** áreas em elevação, cobertura e variação.
+- **Mapa:** no visual escolhido pelo usuário.
+- **Lista:** unidades prioritárias, ordenadas pela variação.
+
+### Ovitrampas
+
+Mapa, seletor de ciclo e indicador, camadas de pontos, ranking, série da unidade selecionada e mapa de calor bairro × ciclo.
+
+### EDLs
+
+Locais, unidades por distrito e bairro, cobertura presumida e manutenção prevista a cada 30 dias. Como não há histórico de instalação, o painel não faz comparação de antes e depois.
+
+### Chuva, Temperatura e Abastecimento
+
+Mantêm a base atual e ganham o seletor de visual, título com conclusão e comparação com o período anterior.
+
+### InfoDengue
+
+Continua municipal. A base aberta de casos com bairro existe no archive, mas tem campos pessoais, como nascimento e logradouro. Seu uso exige avaliação própria e **somente em forma agregada** (O51).
+
+### Relações
+
+Dispersão, defasagem e pequenos múltiplos por distrito, com aviso de que mostram associação.
+
+### Operação
+
+Andamento por distrito, pendências, perdas e tempo entre coleta, leitura e envio.
+
+## 11. Acessibilidade
+
+- Todo gráfico tem nome e descrição que **começam pela conclusão e trazem números**.
+- Todo mapa e gráfico tem tabela alternativa com os mesmos dados.
+- Controles nativos, navegação por teclado e foco visível.
+- Nenhuma informação só no passar do mouse (WCAG 1.4.13).
+- Contraste de 4,5:1 para texto e 3:1 para elementos gráficos.
+- Validação com axe e conferência manual em tema claro, escuro e celular.
+
+## 12. Auditoria do que já existe
+
+| Item atual | Avaliação | Ação |
+|---|---|---|
+| Mapa, zoom compartilhado e tema | Base sólida | Manter |
+| Tabela alternativa e descrição nos gráficos principais | Bom começo | Estender a todos e iniciar pela conclusão |
+| Classe `.sr-only` | Correta | Manter |
+| Escalas de chuva e temperatura | Contínuas e declaradas | Medir contraste e daltonismo |
+| Níveis do abastecimento | “Regular” (2,05:1) e “Pouca água” ficam abaixo de 3:1 sobre o fundo claro | Manter rótulos e adicionar contorno |
+| Visão Geral como central de links | Não responde a uma pergunta | Substituir |
+| Títulos descritivos | Não dizem a conclusão | Revisar |
+| KPIs | Parte sem comparação | Incluir comparação e variação |
+
+## 13. Critério de pronto de cada painel
+
+Um painel só é concluído quando:
+
+1. Responde quem olha, que decisão toma e qual a mensagem.
+2. Passa no **teste dos 5 segundos** com alguém que não participou da construção.
+3. Tem um elemento dominante e no máximo três de apoio.
+4. Todo KPI tem comparação, sinal, unidade e n.
+5. Mapas usam taxa, classificação declarada e estado “sem dado”.
+6. Valores conferem com a fonte e com os totais de outro nível.
+7. Passa no axe, no teclado e em tema claro, escuro e celular.
+
+## 14. Registro de decisões
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| V01 | A pergunta principal é onde a infestação sobe e onde agir | Nota Técnica nº 3/2025, item 4.29 |
+| V02 | Uma página por tipo de painel | AVD, ED2 aula 1 |
+| V03 | Dois visuais: hexágonos, ou distritos e bairros | Padrão fino e responsabilidade de gestão |
+| V04 | Distrito não é soma de hexágonos, e não há média de médias | 101 hexágonos cruzam limites |
+| V05 | Pontos opcionais, desligados ao abrir | Mapa temático primeiro |
+| V06 | Ovitrampa e EDL diferem por forma | WCAG 1.4.1 |
+| V07 | IDO é o indicador principal | IPO saturado em 98,3% |
+| V08 | Comparar com períodos, sem meta inventada | Não há meta oficial |
+| V09 | Classes fixas entre ciclos e método na legenda | Comparabilidade |
+| V10 | Mostrar n e tratar amostra baixa | Taxas com n pequeno são instáveis |
+| V11 | Sem armadilha é diferente de zero | Evita falsa ausência |
+| V12 | Exposição real entre instalação e coleta | Ciclo oficial e fluxo de campo |
+| V13 | Relações são associação e podem ser estratificadas | Simpson e limitação dos dados |
+| V14 | Sem dados pessoais nos painéis | LGPD e residências |
+| V15 | Acessibilidade é critério de pronto | AVD, Unidade V |

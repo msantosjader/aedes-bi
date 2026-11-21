@@ -329,13 +329,23 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 
 ### Fase 4. Painéis
 
+Decisões, motivos e critério de pronto estão no [racional dos dashboards](racional-dashboards.md).
+
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
-| O21 | Criar o filtro global Hexágono ou Distrito | `feat/filtro-territorial` | Vale nos mapas e mantém a escolha ao recarregar |
+| O44 | Relacionar hexágonos e áreas da Compesa a bairros e distritos | `feat/relacao-bairros` | Frações somam 1 e totais fecham entre os níveis |
+| O45 | Servir chuva, temperatura e abastecimento por distrito e bairro | `feat/api-unidade-territorial` | API aceita a unidade e confere com os hexágonos e áreas |
+| O46 | Definir tokens, paletas, escalas e componentes de KPI | `feat/sistema-visual` | Paletas medidas em contraste, daltonismo e cinza |
+| O21 | Criar o seletor de visual: Hexágonos ou Distritos e bairros | `feat/filtro-territorial` | Vale em todos os mapas, com detalhe do distrito para bairro, e mantém a escolha ao recarregar |
+| O47 | Criar as camadas opcionais de ovitrampas e EDLs | `feat/camadas-pontos` | Liga e desliga em qualquer visual, com forma distinta, agrupamento e sem dados pessoais |
 | O22 | Transformar a Visão Geral em vigilância entomológica | `feat/visao-entomologica` | Situação do ciclo, cobertura, perdas e DS críticos |
 | O23 | Criar o mapa de ovitrampas | `feat/mapa-ovitrampas` | Ciclo, indicador e “sem armadilha” corretos |
 | O24 | Criar o painel de operação | `feat/painel-operacao` | Andamento, pendências e tempos por DS |
 | O25 | Criar o painel de EDLs | `feat/painel-edl` | Locais, cobertura e manutenção atrasada |
+| O48 | Revisar os painéis atuais pelo racional | `feat/revisao-paineis` | Chuva, Temperatura, Abastecimento e InfoDengue passam no critério de pronto |
+| O49 | Criar o painel de relações | `feat/painel-relacoes` | Defasagem e estratificação por distrito, identificadas como associação |
+| O50 | Fechar a auditoria de acessibilidade e o teste dos 5 segundos | `chore/auditoria-paineis` | Todos os painéis passam, com resultado registrado no racional |
+| O51 | Avaliar casos abertos por bairro | `analise/casos-bairro` | Uso agregado, sem dados pessoais, decidido e documentado |
 
 ### Fase 5. Operação no web app
 
@@ -368,9 +378,10 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 4. **O10 a O14 e O41:** ETL automático, simulado e conciliado.
 5. **O15 e O16:** somente com autorização.
 6. **O17 a O20 e O42:** processamento.
-7. **O21 a O25:** painéis.
-8. **O26 a O34 e O43:** operação.
-9. **O35 a O37:** piloto e expansão.
+7. **O44 a O46 e O21:** base visual e seletor territorial, que não dependem da carga de leituras.
+8. **O47, O22 a O25 e O48 a O51:** painéis.
+9. **O26 a O34 e O43:** operação.
+10. **O35 a O37:** piloto e expansão.
 
 ## 10. Regras validadas
 

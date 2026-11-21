@@ -220,3 +220,12 @@ As regras completas estão no [plano de ovitrampas](planejamento-ovitrampas-cicl
 - Contagem zero é negativa e entra como examinada. Registro sem contagem não entra no denominador e aparece em cobertura e perdas. Essa última regra é uma decisão do projeto, porque as fontes não a definem.
 - O total de EDLs é o da planilha, 1.431. Sem histórico de instalação e retirada, nenhuma data é estimada.
 - Aprovação de leituras e fechamento de ciclo serão definidos junto com perfis e login.
+
+## D19. Racional dos dashboards
+
+As decisões de visualização, seus motivos e fontes ficam em [racional dos dashboards](racional-dashboards.md), com registro próprio de V01 a V15.
+
+- O usuário escolhe entre dois visuais: hexágonos, ou distritos e bairros.
+- Pontos de ovitrampas e EDLs são camadas opcionais, sem dados pessoais.
+- O IDO é o indicador principal, porque o IPO está saturado em Recife.
+- Não há meta inventada. A comparação usa períodos anteriores.
