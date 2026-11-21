@@ -30,8 +30,13 @@ Situação em 21/11/2026. Este é o plano vigente da expansão. Cada tarefa tem 
 | InfoDengue | 185 municípios, até a SE 45/2026 |
 | Estações automáticas ativas em PE | 319, em outubro de 2026 |
 | Hexágonos de 500 m em PE | 152.156 |
-| Método novo da chuva | Em avaliação, **não publicado** |
+| Método da chuva | Decidido e implementado: IDW até 20 km e modelo onde não há superfície |
+| Resolução climática | 20 km; 9 km não adotado |
+| Motores e guias (T30 a T32) | Concluídos |
+| Diária de Pernambuco (T13) | Falta confirmar uma rodada completa nos 185 municípios |
+| Carga histórica de PE | Não iniciada. Começa pelo piloto T18, quando solicitada |
 | Redis | Planejado, não instalado |
+| Ovitrampas, EDLs e ciclos | Planejado em [plano próprio](planejamento-ovitrampas-ciclos.md), tarefas O01 a O43. Leituras não carregadas |
 
 **InfoDengue:** a API não devolve estimativa de semanas futuras. A consulta de Recife até a SE 52/2026 retornou só até a SE 45, e a de 2027 veio vazia. O painel já mostra a última semana disponível.
 
