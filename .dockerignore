@@ -1,0 +1,5 @@
+base
+docs
+.env
+**/node_modules
+**/dist
