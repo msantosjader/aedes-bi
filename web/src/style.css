@@ -88,7 +88,7 @@ i.consolidado { background: var(--consolidado); } i.provisorio { background: var
 .pagina { padding: 16px; display: grid; gap: 14px; max-width: 1500px; margin: auto; align-items: start; }
 .pagina.duas { grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); }
 .pagina:has(.previa) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
-.pagina.lateral { grid-template-columns: 240px minmax(0, 1fr); }
+.pagina.com-lista { grid-template-columns: 240px minmax(0, 1fr); }
 .cartao { background: var(--superficie); border: 1px solid var(--borda); border-radius: 9px; padding: 15px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .cartao label { display: grid; gap: 3px; font-weight: 500; font-size: 13px; }
 fieldset { border: 1px solid var(--borda); border-radius: 7px; padding: 6px 10px; margin: 0; } legend { font-weight: 500; font-size: 13px; padding: 0 4px; }
@@ -130,7 +130,7 @@ summary { cursor: pointer; font-weight: 500; }
   .mapa-area { height: 56dvh; flex: none; } .painel { border-left: 0; order: 3; overflow: visible; }
   .linha-tempo { position: sticky; bottom: 0; z-index: 5; padding: 6px 16px; order: 2; flex-wrap: wrap; } .chaves { display: none; } .hoje { padding: 5px 7px; }
   .slider { flex: 1 1 calc(100% - 96px); } .ir-data { flex: 1; min-width: 0; }
-  .pagina, .pagina.duas, .pagina.lateral, .pagina:has(.previa) { grid-template-columns: minmax(0, 1fr); padding: 12px 16px; }
+  .pagina, .pagina.duas, .pagina.com-lista, .pagina:has(.previa) { grid-template-columns: minmax(0, 1fr); padding: 12px 16px; }
   .so-celular { display: grid !important; } .so-desktop { display: none; } .lista-lateral { max-height: none; }
   .tabela-cartao input[type=search] { width: 100%; } .campos { grid-template-columns: 1fr; } .rolavel.grande { max-height: 60dvh; }
 }
