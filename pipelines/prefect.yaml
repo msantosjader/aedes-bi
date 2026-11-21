@@ -52,7 +52,7 @@ deployments:
     concurrency_limit: 1
 
   - name: sob-demanda
-    entrypoint: aedes/fluxo_spark.py:fluxo_spark_chuva
+    entrypoint: aedes/fluxo_spark.py:fluxo_spark_etapa
     work_pool: { name: aedes, work_queue_name: spark }
     concurrency_limit: 1
 

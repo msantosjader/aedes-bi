@@ -1,6 +1,7 @@
 import { num } from "./api";
 
-export const nomeMotor = (m: string) => (m === "spark" ? "PySpark" : "Postgres");
+export const nomeMotor = (m: string, etapa?: string) => (m === "spark" ? "PySpark" : etapa === "chuva_qc" ? "Python" : "Postgres");
+export const nomeEtapa = (e?: string) => (e === "chuva_qc" ? "QC da chuva" : "Superfície de chuva");
 
 export default function ProgressoMotor({ exec }: { exec: any }) {
   if (!exec) return null;
@@ -11,12 +12,12 @@ export default function ProgressoMotor({ exec }: { exec: any }) {
   const blocos = Math.min(exec.tarefas_total, 64);
   const prontos = exec.tarefas_total ? Math.round((exec.tarefas_ok / exec.tarefas_total) * blocos) : 0;
   return (
-    <section class="prog-motor" aria-label={`Progresso do processamento com ${nomeMotor(exec.motor)}`}>
+    <section class="prog-motor" aria-label={`Progresso de ${nomeEtapa(exec.etapa)} com ${nomeMotor(exec.motor, exec.etapa)}`}>
       <div class="cab">
-        <strong>Processando com {nomeMotor(exec.motor)}</strong>
+        <strong>{nomeEtapa(exec.etapa)} com {nomeMotor(exec.motor, exec.etapa)}</strong>
         <span class={`estado ${exec.status}`}>{exec.status === "rodando" ? "Rodando" : exec.status === "sucesso" ? "Concluído" : "Falha"}</span>
       </div>
-      {exec.motor !== exec.motor_solicitado && <p class="avisos-linha">PySpark indisponível. O processamento continuou em Postgres{exec.mensagem ? `: ${exec.mensagem}` : ""}.</p>}
+      {exec.motor !== exec.motor_solicitado && <p class="avisos-linha">PySpark indisponível. O processamento continuou em {nomeMotor("postgres", exec.etapa)}{exec.mensagem ? `: ${exec.mensagem}` : ""}.</p>}
       <div class="progresso" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Progresso total"><div style={{ width: `${pct}%` }} /></div>
       <ol class="fases">
         {exec.fases.map((f: string, i: number) => {

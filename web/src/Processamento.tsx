@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, dataHora, enviar, num } from "./api";
-import ProgressoMotor, { nomeMotor } from "./ProgressoMotor";
+import ProgressoMotor, { nomeEtapa, nomeMotor } from "./ProgressoMotor";
 
 const TOTAL_BLOCOS = 16, NUCLEOS = 4;
 const MEDICOES = [["402 mil (hoje)", "9,0 s", "3,9 s", "Postgres"], ["2 milhões", "35,0 s", "21,2 s", "Postgres"], ["4 milhões", "40,6 s", "41,9 s", "Empate"], ["8 milhões", "77,4 s", "85,5 s", "PySpark"]];
@@ -73,7 +73,7 @@ export default function Processamento() {
       <section class="cartao interruptor">
         <div>
           <h1>Usar PySpark</h1>
-          <p class="sub">{ligado ? "Ligado. O cálculo da superfície de chuva usa o PySpark." : "Desligado. O cálculo da superfície de chuva usa o Postgres, a opção mais rápida para o volume atual."}</p>
+          <p class="sub">{ligado ? "Ligado. O QC e a superfície de chuva usam o PySpark." : "Desligado. O QC usa Python e a superfície usa Postgres, a opção mais rápida para o volume atual."}</p>
           {ligado && d && !d.spark_online && <p class="avisos-linha">O serviço do PySpark está parado. Enquanto isso, o sistema continua em Postgres. Para ligar: <code>docker compose --profile spark up -d worker-spark</code></p>}
         </div>
         <div class="controles">
@@ -103,12 +103,12 @@ export default function Processamento() {
 
       <section class="cartao">
         <h2>O que este interruptor muda</h2>
-        <p class="sub">Hoje, só a etapa mais pesada usa o PySpark. Ele entra depois do controle de qualidade (QC), que marca leituras inválidas, e devolve o resultado ao Postgres, de onde o painel lê.</p>
+        <p class="sub">Hoje, o interruptor vale para o controle de qualidade (QC), que marca leituras inválidas, e para a superfície de chuva. Os resultados sempre voltam ao Postgres, de onde o painel lê.</p>
         <div class="rolavel"><table><caption class="sr-only">Tecnologia usada em cada etapa</caption>
           <thead><tr><th scope="col">Etapa</th><th scope="col">Quem executa</th><th scope="col">Muda com o interruptor?</th></tr></thead>
           <tbody>
             <tr><td>Coleta de APAC, Compesa, Open-Meteo e InfoDengue</td><td>Python + Prefect</td><td>Não</td></tr>
-            <tr><td>Controle de qualidade (QC) da chuva</td><td>Python</td><td>Não</td></tr>
+            <tr><td><b>Controle de qualidade (QC) da chuva</b></td><td><b>{nomeMotor(motorVisual, "chuva_qc")}</b></td><td><b>Sim</b></td></tr>
             <tr><td><b>Superfície de chuva (401 hexágonos de 500 m por dia)</b></td><td><b>{nomeMotor(motorVisual)}</b></td><td><b>Sim</b></td></tr>
             <tr><td>Horas diárias de abastecimento</td><td>Postgres</td><td>Não</td></tr>
             <tr><td>Consolidado do InfoDengue</td><td>Postgres</td><td>Não</td></tr>
@@ -126,8 +126,8 @@ export default function Processamento() {
           <h2>Progresso do último processamento</h2>
           {exec ? <ProgressoMotor exec={exec} /> : <p class="vazio">Nenhum processamento registrado. Clique em Processar agora.</p>}
           {d?.execucoes?.length > 0 && <details><summary>Histórico</summary>
-            <div class="rolavel"><table><thead><tr><th>Quando</th><th>Motor</th><th>Status</th><th class="n">Linhas</th><th class="n">Tempo</th></tr></thead>
-              <tbody>{d.execucoes.map((x: any) => <tr key={x.id}><td>{dataHora(x.iniciado_em)}</td><td>{nomeMotor(x.motor)}</td><td>{x.status}</td><td class="n">{num(x.linhas, 0)}</td><td class="n">{x.segundos != null ? `${num(x.segundos)} s` : "—"}</td></tr>)}</tbody></table></div>
+            <div class="rolavel"><table><thead><tr><th>Quando</th><th>Etapa</th><th>Motor</th><th>Status</th><th class="n">Linhas</th><th class="n">Tempo</th></tr></thead>
+              <tbody>{d.execucoes.map((x: any) => <tr key={x.id}><td>{dataHora(x.iniciado_em)}</td><td>{nomeEtapa(x.etapa)}</td><td>{nomeMotor(x.motor, x.etapa)}</td><td>{x.status}</td><td class="n">{num(x.linhas, 0)}</td><td class="n">{x.segundos != null ? `${num(x.segundos)} s` : "—"}</td></tr>)}</tbody></table></div>
           </details>}
         </section>
       </div>

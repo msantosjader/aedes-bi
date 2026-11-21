@@ -5,12 +5,8 @@ entram na interpolação. Recalcula tudo porque o teste de zero falso depende do
 """
 from __future__ import annotations
 
-from datetime import timedelta
-
 import numpy as np
 import pandas as pd
-
-from .comum import agora, conectar, hoje
 
 MIN_DIAS_VALIDOS = 180
 MIN_ESTACOES_REFERENCIA = 3
@@ -91,34 +87,3 @@ def aplicar(diario: pd.DataFrame, fim: pd.Timestamp) -> tuple[pd.DataFrame, pd.D
         linhas.append((c, ok, operacao, round(100 * ok / operacao, 1) if operacao else None, razao,
                        razao is not None and not VIES_MIN <= razao <= VIES_MAX))
     return bruto, flags, pd.DataFrame(linhas, columns=["codigo", "dias_ok", "dias_operacao", "pct", "razao", "alerta"])
-
-
-def executar() -> dict:
-    with conectar() as c:
-        d = pd.DataFrame(c.execute("SELECT codigo, data, chuva_mm FROM silver.v_chuva_estacao_dia").fetchall(),
-                         columns=["codigo", "data", "chuva_mm"])
-    if d.empty:
-        return {"linhas": 0, "gravadas": 0}
-    d["data"] = pd.to_datetime(d["data"])
-    d["chuva_mm"] = pd.to_numeric(d["chuva_mm"], errors="coerce")
-    # O dia corrente ainda está incompleto na APAC.
-    fim = pd.Timestamp(hoje() - timedelta(days=1))
-    d = d[d["data"] <= fim]
-    bruto, flags, resumo = aplicar(d, fim)
-    mes_atual = pd.Timestamp(hoje().replace(day=1))
-    t = agora()
-    with conectar() as c, c.cursor() as cur:
-        cur.execute("SELECT ref.atualizar_grade_chuva()")
-        cur.execute("DELETE FROM silver.chuva_estacao_qc")
-        with cur.copy("COPY silver.chuva_estacao_qc (codigo, data, flag_qc, chuva_bruta_mm, chuva_aprovada_mm, provisorio, atualizado_em) FROM STDIN") as cp:
-            for cod in bruto.columns:
-                for dia, fl, x in zip(bruto.index, flags[cod].to_numpy(), bruto[cod].to_numpy()):
-                    val = None if np.isnan(x) else float(x)
-                    cp.write_row((cod, dia.date(), fl, val, val if fl == "OK" else None, dia >= mes_atual, t))
-        cur.execute("DELETE FROM gold.estacao_qc")
-        cur.executemany(
-            "INSERT INTO gold.estacao_qc (codigo, dias_ok, dias_operacao, pct_aprovado, razao_rede, alerta_vies) VALUES (%s,%s,%s,%s,%s,%s)",
-            [(r.codigo, r.dias_ok, r.dias_operacao, r.pct, None if pd.isna(r.razao) else r.razao, bool(r.alerta)) for r in resumo.itertuples()])
-    contagem = pd.Series(flags.to_numpy().ravel()).value_counts().to_dict()
-    return {"linhas": int(flags.size), "gravadas": int(flags.size), "flags": {k: int(v) for k, v in contagem.items()},
-            "alerta_vies": resumo.loc[resumo["alerta"], "codigo"].tolist()}
