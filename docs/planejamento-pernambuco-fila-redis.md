@@ -94,7 +94,7 @@ Simulação de um corte fixo em 6 km, sem alterar a superfície publicada:
 
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
-| T03 | Comparar 6, 8 e 10 km, corte fixo e transição gradual | `analise/metodo-chuva` | Erro por distância, por chuva forte e por região documentado, e um método recomendado |
+| T03 | Comparar 6, 8 e 10 km, corte fixo e transição gradual | `analise/metodo-chuva` | Concluída: manter IDW até 20 km e usar modelo sem estação; limitações regionais em [análise](analise-metodo-chuva.md) |
 | T04 | Implementar o método aprovado nos dois motores | `feat/chuva-estacoes-modelo` | Postgres e PySpark idênticos, com a mudança de Recife explicada |
 | T05 | Mostrar a origem de cada hexágono no mapa e no popup | `feat/origem-chuva-mapa` | Legenda e popup indicam estação, transição ou modelo |
 
@@ -216,7 +216,7 @@ Postgres/PostGIS
 
 | Decisão | Recomendação | Bloqueia |
 |---|---|---|
-| Método da chuva | Decidir depois da T03 | T04 |
+| Método da chuva | Decidido: IDW até 20 km; modelo na ausência de superfície | T04 |
 | Horário da rodada diária | Definir depois da T11 | T12 |
 | Autorização da carga completa | Depois do piloto | T19 |
 | Entrada do Redis | Depois da medição da T21 | T22 |

@@ -1,0 +1,502 @@
+{
+  "pontos": [
+    {
+      "codigo": "260170603A",
+      "lat": -8.3397,
+      "lon": -36.43364,
+      "regiao": "Agreste Pernambucano",
+      "nome": "[CEMADEN] G2-Garagem - Prefeitura"
+    },
+    {
+      "codigo": "260650701A",
+      "lat": -9.05138,
+      "lon": -36.8574,
+      "regiao": "Agreste Pernambucano",
+      "nome": "[APAC] "
+    },
+    {
+      "codigo": "260330601A",
+      "lat": -8.7375,
+      "lon": -36.3379,
+      "regiao": "Agreste Pernambucano",
+      "nome": "[APAC] ETA Compesa"
+    },
+    {
+      "codigo": "260080701A",
+      "lat": -8.49048,
+      "lon": -36.0604,
+      "regiao": "Agreste Pernambucano",
+      "nome": "[APAC] ETA Compesa"
+    },
+    {
+      "codigo": "260840401A",
+      "lat": -8.72,
+      "lon": -36.143,
+      "regiao": "Agreste Pernambucano",
+      "nome": "[APAC] Creche São Francisco de Assis"
+    },
+    {
+      "codigo": "260800801A",
+      "lat": -7.98526,
+      "lon": -36.50162,
+      "regiao": "Agreste Pernambucano",
+      "nome": "[APAC] Escola Antônio Vieira de Melo"
+    },
+    {
+      "codigo": "260270401A",
+      "lat": -7.72334,
+      "lon": -35.3233,
+      "regiao": "Mata Pernambucana",
+      "nome": "[APAC]"
+    },
+    {
+      "codigo": "261640704A",
+      "lat": -8.121,
+      "lon": -35.298,
+      "regiao": "Mata Pernambucana",
+      "nome": "[CEMADEN] Livramento"
+    },
+    {
+      "codigo": "260440301A",
+      "lat": -7.99754,
+      "lon": -35.2158,
+      "regiao": "Mata Pernambucana",
+      "nome": "[APAC] [ETA Compesa]"
+    },
+    {
+      "codigo": "261420401A",
+      "lat": -8.592,
+      "lon": -35.116,
+      "regiao": "Mata Pernambucana",
+      "nome": "[APAC] ETA Compesa"
+    },
+    {
+      "codigo": "261630802A",
+      "lat": -7.66881,
+      "lon": -35.4125,
+      "regiao": "Mata Pernambucana",
+      "nome": "[APAC] [ETA Compesa]"
+    },
+    {
+      "codigo": "261340401A",
+      "lat": -8.91115,
+      "lon": -35.16479,
+      "regiao": "Mata Pernambucana",
+      "nome": "[APAC] Faz. Boca do Rio"
+    },
+    {
+      "codigo": "261160605A",
+      "lat": -7.99199155,
+      "lon": -34.93327439,
+      "regiao": "Metropolitana de Recife",
+      "nome": "[APAC] Nova Descoberta"
+    },
+    {
+      "codigo": "261160618A",
+      "lat": -8.037,
+      "lon": -34.884,
+      "regiao": "Metropolitana de Recife",
+      "nome": "[CEMADEN] Torreão"
+    },
+    {
+      "codigo": "261370101A",
+      "lat": -7.995,
+      "lon": -35.035,
+      "regiao": "Metropolitana de Recife",
+      "nome": "[APAC] Chã da Tábua"
+    },
+    {
+      "codigo": "260790101A",
+      "lat": -8.157,
+      "lon": -34.968,
+      "regiao": "Metropolitana de Recife",
+      "nome": "[APAC] Muribeca"
+    },
+    {
+      "codigo": "260680405A",
+      "lat": -7.871,
+      "lon": -34.862,
+      "regiao": "Metropolitana de Recife",
+      "nome": "[CEMADEN] Cruz de Rebouças 2"
+    },
+    {
+      "codigo": "260105201A",
+      "lat": -7.78911,
+      "lon": -35.0915,
+      "regiao": "Metropolitana de Recife",
+      "nome": "[APAC] Prefeitura Municipal"
+    },
+    {
+      "codigo": "261040002A",
+      "lat": -8.17531,
+      "lon": -40.0525,
+      "regiao": "Sertão Pernambucano",
+      "nome": "[APAC] Matias"
+    },
+    {
+      "codigo": "260200101A",
+      "lat": -7.781147,
+      "lon": -39.937912,
+      "regiao": "Sertão Pernambucano",
+      "nome": "[APAC] Escritório do IPA"
+    },
+    {
+      "codigo": "261410502A",
+      "lat": -8.06658,
+      "lon": -37.27227,
+      "regiao": "Sertão Pernambucano",
+      "nome": "[CEMADEN] G2-CSU "
+    },
+    {
+      "codigo": "261590401A",
+      "lat": -7.60224,
+      "lon": -37.3094,
+      "regiao": "Sertão Pernambucano",
+      "nome": "[APAC] Compesa"
+    }
+  ],
+  "total": {
+    "pares": 5707,
+    "estacoes": 22,
+    "mae_mm": {
+      "idw": 2.163,
+      "modelo": 3.597,
+      "fixo_6": 2.727,
+      "gradual_6": 2.767,
+      "fixo_8": 2.547,
+      "gradual_8": 2.697,
+      "fixo_10": 2.452,
+      "gradual_10": 2.589
+    }
+  },
+  "por_regiao": {
+    "Agreste Pernambucano": {
+      "pares": 1545,
+      "estacoes": 6,
+      "mae_mm": {
+        "idw": 1.619,
+        "modelo": 2.464,
+        "fixo_6": 2.037,
+        "gradual_6": 2.037,
+        "fixo_8": 1.967,
+        "gradual_8": 2.011,
+        "fixo_10": 1.967,
+        "gradual_10": 1.981
+      }
+    },
+    "Mata Pernambucana": {
+      "pares": 1723,
+      "estacoes": 6,
+      "mae_mm": {
+        "idw": 2.917,
+        "modelo": 4.332,
+        "fixo_6": 3.725,
+        "gradual_6": 3.725,
+        "fixo_8": 3.333,
+        "gradual_8": 3.675,
+        "fixo_10": 3.333,
+        "gradual_10": 3.494
+      }
+    },
+    "Metropolitana de Recife": {
+      "pares": 1524,
+      "estacoes": 6,
+      "mae_mm": {
+        "idw": 2.304,
+        "modelo": 5.218,
+        "fixo_6": 3.079,
+        "gradual_6": 3.228,
+        "fixo_8": 2.92,
+        "gradual_8": 3.048,
+        "fixo_10": 2.565,
+        "gradual_10": 2.879
+      }
+    },
+    "Sertão Pernambucano": {
+      "pares": 915,
+      "estacoes": 4,
+      "mae_mm": {
+        "idw": 1.427,
+        "modelo": 1.427,
+        "fixo_6": 1.427,
+        "gradual_6": 1.427,
+        "fixo_8": 1.427,
+        "gradual_8": 1.427,
+        "fixo_10": 1.427,
+        "gradual_10": 1.427
+      }
+    }
+  },
+  "por_distancia": {
+    "0–2": {
+      "pares": 1123,
+      "estacoes": 4,
+      "mae_mm": {
+        "idw": 1.682,
+        "modelo": 4.796,
+        "fixo_6": 1.682,
+        "gradual_6": 1.682,
+        "fixo_8": 1.682,
+        "gradual_8": 1.682,
+        "fixo_10": 1.682,
+        "gradual_10": 1.682
+      }
+    },
+    "2–4": {
+      "pares": 636,
+      "estacoes": 4,
+      "mae_mm": {
+        "idw": 1.473,
+        "modelo": 3.462,
+        "fixo_6": 1.473,
+        "gradual_6": 1.516,
+        "fixo_8": 1.473,
+        "gradual_8": 1.473,
+        "fixo_10": 1.473,
+        "gradual_10": 1.473
+      }
+    },
+    "4–6": {
+      "pares": 69,
+      "estacoes": 1,
+      "mae_mm": {
+        "idw": 3.105,
+        "modelo": 6.027,
+        "fixo_6": 3.105,
+        "gradual_6": 5.97,
+        "fixo_8": 3.105,
+        "gradual_8": 4.085,
+        "fixo_10": 3.105,
+        "gradual_10": 3.193
+      }
+    },
+    "6–8": {
+      "pares": 495,
+      "estacoes": 5,
+      "mae_mm": {
+        "idw": 1.384,
+        "modelo": 3.46,
+        "fixo_6": 3.46,
+        "gradual_6": 3.46,
+        "fixo_8": 1.384,
+        "gradual_8": 2.972,
+        "fixo_10": 1.384,
+        "gradual_10": 2.081
+      }
+    },
+    "8–10": {
+      "pares": 112,
+      "estacoes": 2,
+      "mae_mm": {
+        "idw": 3.154,
+        "modelo": 7.986,
+        "fixo_6": 7.986,
+        "gradual_6": 7.986,
+        "fixo_8": 7.986,
+        "gradual_8": 7.986,
+        "fixo_10": 3.154,
+        "gradual_10": 6.964
+      }
+    },
+    "10–20": {
+      "pares": 1187,
+      "estacoes": 5,
+      "mae_mm": {
+        "idw": 2.329,
+        "modelo": 3.72,
+        "fixo_6": 3.72,
+        "gradual_6": 3.72,
+        "fixo_8": 3.72,
+        "gradual_8": 3.72,
+        "fixo_10": 3.72,
+        "gradual_10": 3.72
+      }
+    },
+    ">20": {
+      "pares": 2085,
+      "estacoes": 9,
+      "mae_mm": {
+        "idw": 2.639,
+        "modelo": 2.639,
+        "fixo_6": 2.639,
+        "gradual_6": 2.639,
+        "fixo_8": 2.639,
+        "gradual_8": 2.639,
+        "fixo_10": 2.639,
+        "gradual_10": 2.639
+      }
+    }
+  },
+  "chuva_forte_10mm": {
+    "pares": 440,
+    "estacoes": 21,
+    "mae_mm": {
+      "idw": 10.362,
+      "modelo": 18.704,
+      "fixo_6": 13.604,
+      "gradual_6": 13.99,
+      "fixo_8": 12.452,
+      "gradual_8": 13.481,
+      "fixo_10": 11.631,
+      "gradual_10": 12.684
+    }
+  },
+  "forte_por_regiao": {
+    "Agreste Pernambucano": {
+      "pares": 67,
+      "estacoes": 6,
+      "mae_mm": {
+        "idw": 12.77,
+        "modelo": 16.736,
+        "fixo_6": 13.646,
+        "gradual_6": 13.646,
+        "fixo_8": 13.252,
+        "gradual_8": 13.539,
+        "fixo_10": 13.252,
+        "gradual_10": 13.385
+      }
+    },
+    "Mata Pernambucana": {
+      "pares": 171,
+      "estacoes": 6,
+      "mae_mm": {
+        "idw": 11.832,
+        "modelo": 17.203,
+        "fixo_6": 15.133,
+        "gradual_6": 15.133,
+        "fixo_8": 13.126,
+        "gradual_8": 14.866,
+        "fixo_10": 13.126,
+        "gradual_10": 13.882
+      }
+    },
+    "Metropolitana de Recife": {
+      "pares": 196,
+      "estacoes": 6,
+      "mae_mm": {
+        "idw": 7.898,
+        "modelo": 20.584,
+        "fixo_6": 11.995,
+        "gradual_6": 12.863,
+        "fixo_8": 11.296,
+        "gradual_8": 11.991,
+        "fixo_10": 9.453,
+        "gradual_10": 11.11
+      }
+    },
+    "Sertão Pernambucano": {
+      "pares": 6,
+      "estacoes": 3,
+      "mae_mm": {
+        "idw": 22.085,
+        "modelo": 22.085,
+        "fixo_6": 22.085,
+        "gradual_6": 22.085,
+        "fixo_8": 22.085,
+        "gradual_8": 22.085,
+        "fixo_10": 22.085,
+        "gradual_10": 22.085
+      }
+    }
+  },
+  "forte_por_distancia": {
+    "0–2": {
+      "pares": 137,
+      "estacoes": 4,
+      "mae_mm": {
+        "idw": 6.882,
+        "modelo": 18.441,
+        "fixo_6": 6.882,
+        "gradual_6": 6.882,
+        "fixo_8": 6.882,
+        "gradual_8": 6.882,
+        "fixo_10": 6.882,
+        "gradual_10": 6.882
+      }
+    },
+    "2–4": {
+      "pares": 40,
+      "estacoes": 3,
+      "mae_mm": {
+        "idw": 6.158,
+        "modelo": 18.293,
+        "fixo_6": 6.158,
+        "gradual_6": 6.104,
+        "fixo_8": 6.158,
+        "gradual_8": 6.158,
+        "fixo_10": 6.158,
+        "gradual_10": 6.158
+      }
+    },
+    "4–6": {
+      "pares": 8,
+      "estacoes": 1,
+      "mae_mm": {
+        "idw": 9.989,
+        "modelo": 31.922,
+        "fixo_6": 9.989,
+        "gradual_6": 31.532,
+        "fixo_8": 9.989,
+        "gradual_8": 17.904,
+        "fixo_10": 9.989,
+        "gradual_10": 10.703
+      }
+    },
+    "6–8": {
+      "pares": 42,
+      "estacoes": 4,
+      "mae_mm": {
+        "idw": 7.702,
+        "modelo": 19.765,
+        "fixo_6": 19.765,
+        "gradual_6": 19.765,
+        "fixo_8": 7.702,
+        "gradual_8": 16.976,
+        "fixo_10": 7.702,
+        "gradual_10": 11.623
+      }
+    },
+    "8–10": {
+      "pares": 26,
+      "estacoes": 1,
+      "mae_mm": {
+        "idw": 6.984,
+        "modelo": 20.877,
+        "fixo_6": 20.877,
+        "gradual_6": 20.877,
+        "fixo_8": 20.877,
+        "gradual_8": 20.877,
+        "fixo_10": 6.984,
+        "gradual_10": 18.24
+      }
+    },
+    "10–20": {
+      "pares": 103,
+      "estacoes": 5,
+      "mae_mm": {
+        "idw": 12.629,
+        "modelo": 18.051,
+        "fixo_6": 18.051,
+        "gradual_6": 18.051,
+        "fixo_8": 18.051,
+        "gradual_8": 18.051,
+        "fixo_10": 18.051,
+        "gradual_10": 18.051
+      }
+    },
+    ">20": {
+      "pares": 84,
+      "estacoes": 8,
+      "mae_mm": {
+        "idw": 17.67,
+        "modelo": 17.67,
+        "fixo_6": 17.67,
+        "gradual_6": 17.67,
+        "fixo_8": 17.67,
+        "gradual_8": 17.67,
+        "fixo_10": 17.67,
+        "gradual_10": 17.67
+      }
+    }
+  }
+}
