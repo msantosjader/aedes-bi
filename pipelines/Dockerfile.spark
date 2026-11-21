@@ -1,0 +1,25 @@
+FROM prefecthq/prefect:3.9.4-python3.12
+USER root
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openjdk-21-jre-headless \
+ && rm -rf /var/lib/apt/lists/*
+ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+WORKDIR /app
+COPY requirements.txt requirements-spark.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -r requirements-spark.txt
+# Baixa na construção os conectores S3 e Postgres compatíveis com o Hadoop do PySpark.
+RUN python - <<'PY'
+import glob, os, re, shutil
+import pyspark
+from pyspark.sql import SparkSession
+jars = os.path.join(os.path.dirname(pyspark.__file__), "jars")
+hadoop = re.search(r"hadoop-client-runtime-([0-9.]+)\.jar", " ".join(os.listdir(jars))).group(1)
+s = SparkSession.builder.master("local[1]").config("spark.jars.ivy", "/tmp/ivy").config(
+    "spark.jars.packages", f"org.apache.hadoop:hadoop-aws:{hadoop},org.postgresql:postgresql:42.7.7").getOrCreate()
+s.stop()
+for j in glob.glob("/tmp/ivy/jars/*.jar"):
+    shutil.copy(j, jars)
+shutil.rmtree("/tmp/ivy")
+PY
+COPY . .
+ENV PYTHONPATH=/app TZ=America/Recife

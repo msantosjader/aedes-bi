@@ -40,6 +40,22 @@ deployments:
     work_pool: { name: aedes, work_queue_name: transform }
     concurrency_limit: 1
 
+  - name: diaria
+    entrypoint: aedes/flows.py:fluxo_qualidade
+    work_pool: { name: aedes, work_queue_name: transform }
+    concurrency_limit: 1
+    schedules: [{ cron: "0 11 * * *", timezone: America/Recife }]
+
+  - name: padrao
+    entrypoint: aedes/flows.py:fluxo_gold_chuva
+    work_pool: { name: aedes, work_queue_name: transform }
+    concurrency_limit: 1
+
+  - name: sob-demanda
+    entrypoint: aedes/fluxo_spark.py:fluxo_spark_chuva
+    work_pool: { name: aedes, work_queue_name: spark }
+    concurrency_limit: 1
+
   - name: seis-horas
     entrypoint: aedes/flows.py:fluxo_previsao
     work_pool: *ingest

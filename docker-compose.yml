@@ -115,6 +115,18 @@ services:
     <<: *pipeline
     command: ["prefect", "worker", "start", "--pool", "aedes", "--work-queue", "transform", "--limit", "1", "--name", "worker-transform"]
 
+  # Lote pesado sob demanda: docker compose --profile spark up -d worker-spark
+  worker-spark:
+    <<: *pipeline
+    profiles: [spark]
+    build:
+      context: ./pipelines
+      dockerfile: Dockerfile.spark
+    image: aedes-bi/pipelines-spark:dev
+    mem_limit: 5g
+    cpus: 4
+    command: ["prefect", "worker", "start", "--pool", "aedes", "--work-queue", "spark", "--limit", "1", "--name", "worker-spark"]
+
 volumes:
   db_data:
   rustfs_data:

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from . import apac, compesa, infodengue, openmeteo, qc_chuva
+from . import apac, compesa, infodengue, motores, openmeteo, qc_chuva
 from .comum import conectar, hoje
 
 
@@ -20,6 +20,7 @@ def planejar(fontes: list[str], ini: date, fim: date) -> list[tuple]:
     etapas = []
     if "chuvas" in fontes:
         etapas += [("chuvas", f"Chuva APAC {a.year}", a, b) for a, b in _anos(ini, fim)]
+        etapas += [("chuvas", "QC da chuva", ini, fim), ("chuvas", "Superfície de chuva", ini, fim)]
     if "clima" in fontes:
         ontem = hoje() - timedelta(days=1)
         if ini <= min(fim, ontem):
@@ -49,6 +50,10 @@ def _status(iid: int) -> str:
 
 
 def _rodar(fonte: str, desc: str, a: date, b: date, prog) -> dict:
+    if fonte == "chuvas" and desc == "QC da chuva":
+        return qc_chuva.executar()
+    if fonte == "chuvas" and desc == "Superfície de chuva":
+        return motores.atualizar_gold_chuva()
     if fonte == "chuvas":
         r = apac.coletar_diario(a, b)
         return {"linhas": r["linhas"], "gravadas": r["gravadas"]}
@@ -113,12 +118,6 @@ def executar(iid: int, flow_run_id: str | None = None) -> dict:
                 c.execute("UPDATE ops.importacao_etapa SET status='falha', mensagem=%s, finalizado_em=now() WHERE id=%s",
                           (str(e)[:1000], eid))
             _evento(iid, eid, f"{desc}: falhou ({str(e)[:300]})", "erro")
-    if not cancelou and "chuvas" in fontes:
-        try:
-            q = qc_chuva.executar()
-            _evento(iid, None, f"QC da chuva recalculado: {q['linhas']} dias-estação")
-        except Exception as e:
-            _evento(iid, None, f"QC da chuva falhou ({str(e)[:300]})", "erro")
     with conectar() as c:
         if cancelou:
             c.execute("UPDATE ops.importacao_etapa SET status='cancelada' WHERE importacao_id=%s AND status='pendente'", (iid,))
