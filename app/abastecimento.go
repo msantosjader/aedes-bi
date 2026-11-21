@@ -11,7 +11,7 @@ func (a *App) abastecimentoJanela(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	ate := q.Get("ate")
 	dias, err := strconv.Atoi(q.Get("dias"))
-	if !dataValida(ate) || err != nil || (dias != 1 && dias != 7 && dias != 15 && dias != 30) {
+	if !dataValida(ate) || err != nil || (dias != 7 && dias != 15 && dias != 30) {
 		erro(w, 400, "parâmetros inválidos")
 		return
 	}

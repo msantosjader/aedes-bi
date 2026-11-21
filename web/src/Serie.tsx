@@ -101,7 +101,7 @@ export default function Serie({ sel, dia, camada, expandida, metricas, diasMetri
         {semApac > 0 && <p class="sub">{semApac} dias sem registro APAC neste período. O modelo aparece só como referência e não preenche a estação.</p>}
       </div>}
       {sel.tipo === "area" && metricas && <div class="comparacao">
-        <h3>{diasMetricas === 1 ? "No dia" : `Últimos ${diasMetricas} dias`}</h3>
+        <h3>Últimos {diasMetricas} dias</h3>
         <dl>
           <div><dt>Média por dia</dt><dd>{num(metricas.h)} h</dd></div>
           <div><dt>Dias sem água</dt><dd>{num(metricas.dias_sem, 0)} de {num(metricas.dias, 0)}</dd></div>
