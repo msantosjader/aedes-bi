@@ -1,4 +1,4 @@
-"""Compesa: áreas de Recife e calendário versionado por janela de captura.
+"""Compesa: áreas por município e calendário versionado por janela de captura.
 
 O calendário é uma previsão que muda, e um período pode sumir. Cada consulta registra a janela
 por área, e o conteúdo só é gravado quando o calendário daquela janela mudou.
@@ -14,11 +14,11 @@ from typing import Callable
 
 import httpx
 from psycopg.types.json import Jsonb
-from shapely import make_valid
+from shapely import STRtree, make_valid
 from shapely.geometry import Polygon, mapping, shape
 from shapely.ops import unary_union
 
-from .comum import USER_AGENT, agora, conectar, ingestao
+from .comum import USER_AGENT, agora, conectar, ingestao, parametros_fonte
 
 URL = "https://geo.compesa.com.br:6443/arcgis/rest/services/Calendario/Calendario/MapServer"
 URL_IBGE = "https://servicodados.ibge.gov.br/api/v3/malhas/municipios/2611606?formato=application/vnd.geo%2Bjson&qualidade=maxima"
@@ -73,17 +73,41 @@ def _esri_para_shapely(aneis):
     return make_valid(g.difference(unary_union(furos))) if furos else make_valid(g)
 
 
-def atualizar_areas(progresso: Progresso | None = None) -> dict:
-    with ingestao("compesa_areas", "compesa-areas") as ing:
+def _limites(municipios: tuple[str, ...]) -> dict:
+    with conectar() as c:
+        linhas = c.execute("""SELECT m.ibge, ST_AsGeoJSON(COALESCE(l.geom, m.geom), 15)
+                              FROM ref.municipio m LEFT JOIN ref.limite l ON l.id = m.ibge
+                              WHERE m.ibge = ANY(%s) AND COALESCE(l.geom, m.geom) IS NOT NULL""", (list(municipios),)).fetchall()
+    limites = {m: make_valid(shape(json.loads(g))) for m, g in linhas}
+    if MUNICIPIO_PADRAO in municipios and MUNICIPIO_PADRAO not in limites:
         r = httpx.get(URL_IBGE, headers={"User-Agent": USER_AGENT}, timeout=120, follow_redirects=True)
         r.raise_for_status()
         gj = r.json()
-        mun = make_valid(unary_union([shape(f["geometry"]) for f in gj.get("features", [gj])]))
-        x0, y0, x1, y1 = mun.bounds
+        limites[MUNICIPIO_PADRAO] = make_valid(unary_union([shape(f["geometry"]) for f in gj.get("features", [gj])]))
+        with conectar() as c:
+            c.execute("""INSERT INTO ref.limite (id, nome, nivel, geom)
+                         VALUES ('2611606', 'Recife', 'municipio', ST_Multi(ST_CollectionExtract(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 3)))
+                         ON CONFLICT (id) DO UPDATE SET geom=EXCLUDED.geom""", (json.dumps(mapping(limites[MUNICIPIO_PADRAO])),))
+    return limites
+
+
+def atualizar_areas(progresso: Progresso | None = None, municipios: tuple[str, ...] | None = None) -> dict:
+    municipios = tuple(municipios or sorted(parametros_fonte("compesa")) or (MUNICIPIO_PADRAO,))
+    with ingestao("compesa_areas", "compesa-areas") as ing:
+        limites = _limites(municipios)
+        if not limites:
+            raise ValueError("municípios sem limite geográfico")
+        nomes = list(limites)
+        # Poucos municípios distantes não devem baixar todas as áreas entre eles.
+        caixas = [g.bounds for g in limites.values()] if len(limites) <= 10 else [unary_union(list(limites.values())).bounds]
+        por_objeto: dict = {}
         with httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=180) as h:
-            feicoes = _feicoes(h, AREAS, lote=50, geometria=True, progresso=progresso, where="1=1",
-                               geometry=f"{x0},{y0},{x1},{y1}", geometryType="esriGeometryEnvelope", inSR=4326,
-                               spatialRel="esriSpatialRelIntersects")
+            for x0, y0, x1, y1 in caixas:
+                for f in _feicoes(h, AREAS, lote=50, geometria=True, progresso=progresso, where="1=1",
+                                  geometry=f"{x0},{y0},{x1},{y1}", geometryType="esriGeometryEnvelope", inSR=4326,
+                                  spatialRel="esriSpatialRelIntersects"):
+                    por_objeto[f.get("attributes", {}).get("OBJECTID", id(f))] = f
+        feicoes = list(por_objeto.values())
         ing.bronze("areas.json", json.dumps(feicoes, ensure_ascii=False).encode())
         ing.lidas = len(feicoes)
         grupos: dict[str, dict] = {}
@@ -91,36 +115,61 @@ def atualizar_areas(progresso: Progresso | None = None) -> dict:
             at, geo = f.get("attributes", {}), f.get("geometry")
             if at.get("ID") and geo:
                 grupos.setdefault(at["ID"], {"at": at, "g": []})["g"].append(_esri_para_shapely(geo.get("rings")))
-        linhas = []
+        with conectar() as c:
+            donos = dict(c.execute("SELECT area_id, municipio_ibge FROM ref.area_abastecimento").fetchall())
+        arvore = STRtree([limites[m] for m in nomes])
+        linhas, partes = [], []
         for aid, it in grupos.items():
             g = make_valid(unary_union(it["g"]))
             if g.is_empty or not g.area:
                 continue
-            rec = make_valid(g.intersection(mun))
-            frac = rec.area / g.area if not rec.is_empty else 0
-            if frac < FRAC_MIN:
+            cortes = {}
+            for i in arvore.query(g, predicate="intersects"):
+                m = nomes[int(i)]
+                rec = make_valid(g.intersection(limites[m]))
+                frac = rec.area / g.area if not rec.is_empty else 0
+                if frac >= FRAC_MIN:
+                    cortes[m] = (round(frac, 4), json.dumps(mapping(rec)))
+            if not cortes:
                 continue
+            # O município dono de uma área já existente não muda, para preservar seus indicadores.
+            dono = donos.get(aid) if donos.get(aid) in cortes else max(cortes, key=lambda m: cortes[m][0])
             a = it["at"]
             linhas.append((aid, a.get("NOMABAST"), a.get("NOMECALEND"), a.get("BAIRROS"), a.get("NOMSIS"), a.get("NOMSETOPER"),
-                           a.get("Quantidade_de_Economias"), a.get("Quantidade_de_Matriculas"), round(frac, 4),
-                           json.dumps(mapping(rec)), MUNICIPIO_PADRAO, aid))
-        if not linhas:
+                           a.get("Quantidade_de_Economias"), a.get("Quantidade_de_Matriculas"), cortes[dono][0],
+                           cortes[dono][1], donos.get(aid, dono), aid))
+            partes += [(aid, m, frac, geo) for m, (frac, geo) in cortes.items()]
+        if not linhas and MUNICIPIO_PADRAO in municipios:
             raise ValueError("nenhuma área Compesa encontrada em Recife")
         with conectar() as c, c.cursor() as cur:
-            cur.execute("""INSERT INTO ref.limite (id, nome, nivel, geom)
-                           VALUES ('2611606', 'Recife', 'municipio', ST_Multi(ST_CollectionExtract(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 3)))
-                           ON CONFLICT (id) DO UPDATE SET geom=EXCLUDED.geom""", (json.dumps(mapping(mun)),))
             cur.executemany(
                 """INSERT INTO ref.area_abastecimento (area_id, area_nome, calendario_nome, bairros, sistema, setor_operacional,
                      economias, matriculas, frac_municipio, geom, municipio_ibge, fonte_id, id_externo)
                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s, ST_Multi(ST_CollectionExtract(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 3)), %s, 'compesa', %s)
                    ON CONFLICT (area_id) DO UPDATE SET area_nome=EXCLUDED.area_nome, calendario_nome=EXCLUDED.calendario_nome,
                      bairros=EXCLUDED.bairros, sistema=EXCLUDED.sistema, setor_operacional=EXCLUDED.setor_operacional,
-                     economias=EXCLUDED.economias, matriculas=EXCLUDED.matriculas, frac_municipio=EXCLUDED.frac_municipio,
-                     geom=EXCLUDED.geom, atualizado_em=now()""", linhas)
+                     economias=EXCLUDED.economias, matriculas=EXCLUDED.matriculas,
+                     frac_municipio=CASE WHEN %s THEN EXCLUDED.frac_municipio ELSE ref.area_abastecimento.frac_municipio END,
+                     geom=CASE WHEN %s THEN EXCLUDED.geom ELSE ref.area_abastecimento.geom END, atualizado_em=now()""",
+                [(*l, l[10] in limites, l[10] in limites) for l in linhas])
+            cur.executemany(
+                """INSERT INTO ref.area_municipio (area_id, municipio_ibge, frac, geom)
+                   VALUES (%s,%s,%s, ST_Multi(ST_CollectionExtract(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 3)))
+                   ON CONFLICT (area_id, municipio_ibge) DO UPDATE SET frac=EXCLUDED.frac, geom=EXCLUDED.geom""", partes)
             cur.execute("SELECT ref.atualizar_celulas()")
         ing.gravadas = len(linhas)
         return {"linhas": ing.lidas, "gravadas": ing.gravadas}
+
+
+def _ids_area(municipios: tuple[str, ...] | None) -> list[str]:
+    with conectar() as c:
+        if municipios:
+            # Área compartilhada continua sendo atualizada pelo município dono, para uma carga não alterar outro território.
+            return [r[0] for r in c.execute("""SELECT DISTINCT p.area_id FROM ref.area_municipio p JOIN ref.area_abastecimento a USING (area_id)
+                                               WHERE p.municipio_ibge = ANY(%s) AND (a.municipio_ibge = ANY(%s) OR NOT EXISTS (
+                                                 SELECT 1 FROM silver.abastecimento_captura x WHERE x.area_id = p.area_id))
+                                               ORDER BY 1""", (list(municipios), list(municipios)))]
+        return [r[0] for r in c.execute("SELECT area_id FROM ref.area_abastecimento ORDER BY 1")]
 
 
 def _ms(v) -> datetime | None:
@@ -132,15 +181,16 @@ def _hash(evs) -> str:
     return hashlib.sha256(json.dumps(chave).encode()).hexdigest()
 
 
-def coletar_calendario(inicio: date, fim: date, progresso: Progresso | None = None) -> dict:
+def coletar_calendario(inicio: date, fim: date, progresso: Progresso | None = None,
+                       municipios: tuple[str, ...] | None = None) -> dict:
     """Consulta a janela [inicio, fim], com fim inclusivo."""
     fim_excl = fim + timedelta(days=1)
-    with conectar() as c:
-        ids = [r[0] for r in c.execute("SELECT area_id FROM ref.area_abastecimento ORDER BY 1")]
+    ids = _ids_area(municipios)
     if not ids:
-        atualizar_areas()
-        with conectar() as c:
-            ids = [r[0] for r in c.execute("SELECT area_id FROM ref.area_abastecimento ORDER BY 1")]
+        atualizar_areas(municipios=municipios)
+        ids = _ids_area(municipios)
+    if not ids:
+        return {"linhas": 0, "gravadas": 0}
     with ingestao("compesa_calendario", "compesa-calendario", inicio, fim_excl) as ing:
         per, srv = [], []
         with httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=180) as h:
@@ -170,7 +220,7 @@ def coletar_calendario(inicio: date, fim: date, progresso: Progresso | None = No
             atuais: dict[str, list] = defaultdict(list)
             for a, tp, x, y, col, nat in cur.execute(
                     """SELECT area_id, tipo, inicio, fim, colapso, natureza FROM silver.v_abastecimento_evento
-                       WHERE inicio < %s AND fim >= %s""", (fim_excl, inicio)):
+                       WHERE inicio < %s AND fim >= %s AND area_id = ANY(%s)""", (fim_excl, inicio, ids)):
                 atuais[a].append((tp, x, y, col, nat))
             if not novos and atuais:
                 raise ValueError("Compesa devolveu janela vazia onde já havia calendário; captura descartada")
@@ -192,19 +242,20 @@ def coletar_calendario(inicio: date, fim: date, progresso: Progresso | None = No
         ing.gravadas = gravados
         ing.ultimo_dado = max((e[2] for s in novos.values() for e in s), default=None)
         with conectar() as c:
-            c.execute("SELECT gold.atualizar_abastecimento(%s, %s)", (inicio, fim))
+            c.execute("SELECT gold.atualizar_abastecimento(%s, %s, %s)", (inicio, fim, ids))
             c.execute("SELECT gold.atualizar_conferencia()")
         return {"linhas": ing.lidas, "gravadas": gravados, "periodos": len(per), "servicos": len(srv)}
 
 
-def coletar_relatorio(inicio: date, fim: date, progresso: Progresso | None = None) -> dict:
+def coletar_relatorio(inicio: date, fim: date, progresso: Progresso | None = None,
+                      municipios: tuple[str, ...] | None = None) -> dict:
     """Relatório mensal por área. Grava uma nova versão só quando o conteúdo do mês mudou."""
-    with conectar() as c:
-        ids = [r[0] for r in c.execute("SELECT area_id FROM ref.area_abastecimento ORDER BY 1")]
+    ids = _ids_area(municipios)
     if not ids:
-        atualizar_areas()
-        with conectar() as c:
-            ids = [r[0] for r in c.execute("SELECT area_id FROM ref.area_abastecimento ORDER BY 1")]
+        atualizar_areas(municipios=municipios)
+        ids = _ids_area(municipios)
+    if not ids:
+        return {"linhas": 0, "gravadas": 0}
     m0, m1 = inicio.year * 100 + inicio.month, fim.year * 100 + fim.month
     with ingestao("compesa_relatorio", "compesa-relatorio", inicio, fim) as ing:
         feicoes = []

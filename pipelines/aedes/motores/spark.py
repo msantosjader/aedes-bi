@@ -44,9 +44,11 @@ def _jdbc() -> tuple[str, dict]:
 
 def ler_entradas(spark, escopo: Escopo = Escopo()):
     url, props = _jdbc()
-    leituras = spark.read.jdbc(url, """(SELECT q.codigo, q.data, q.chuva_aprovada_mm AS chuva
+    leituras = spark.read.jdbc(url, f"""(SELECT r.municipio_ibge, q.codigo, q.data, q.chuva_aprovada_mm AS chuva
         FROM silver.chuva_estacao_qc q JOIN gold.estacao_qc e USING (codigo) JOIN ref.estacao t USING (codigo)
-        WHERE q.flag_qc = 'OK' AND NOT e.alerta_vies AND t.tipo <> 'convencional') x""", properties=props)
+        JOIN ref.rede_chuva r USING (codigo)
+        WHERE q.flag_qc = 'OK' AND NOT e.alerta_vies AND t.tipo <> 'convencional'
+          AND r.municipio_ibge IN ({escopo.sql_lista})) x""", properties=props)
     distancias = spark.read.jdbc(url, f"""(SELECT g.celula_id, g.codigo, g.dist_m, c.municipio_ibge FROM ref.grade_estacao g
         JOIN ref.grade_chuva c ON c.id = g.celula_id WHERE g.dist_m <= {RAIO_M} AND c.municipio_ibge IN ({escopo.sql_lista})) y""", properties=props)
     return leituras, distancias
@@ -55,13 +57,14 @@ def ler_entradas(spark, escopo: Escopo = Escopo()):
 def interpolar(leituras, distancias):
     from pyspark.sql import Window
     from pyspark.sql import functions as F
-    dias = leituras.groupBy("data").count().filter(F.col("count") >= MIN_ESTACOES).select("data")
-    validas = leituras.join(dias, "data")
+    rede = ["municipio_ibge"] if "municipio_ibge" in leituras.columns and "municipio_ibge" in distancias.columns else []
+    dias = leituras.groupBy(*rede, "data").count().filter(F.col("count") >= MIN_ESTACOES).select(*rede, "data")
+    validas = leituras.join(dias, [*rede, "data"])
     ordem = Window.partitionBy("celula_id", "data").orderBy("dist_m", "codigo")
-    proximas = (validas.join(distancias, "codigo")
+    proximas = (validas.join(distancias, [*rede, "codigo"])
                 .withColumn("rn", F.row_number().over(ordem)).filter(F.col("rn") <= K)
                 .withColumn("peso", 1 / F.pow(F.greatest(F.col("dist_m"), F.lit(float(DIST_MIN_M))), 2)))
-    chaves = ["celula_id", "data"] + (["municipio_ibge"] if "municipio_ibge" in distancias.columns else [])
+    chaves = ["celula_id", "data", *rede]
     return (proximas.groupBy(*chaves).agg(
         F.round(F.sum(F.col("chuva") * F.col("peso")) / F.sum("peso"), 3).alias("chuva_mm"),
         F.count("*").cast("int").alias("n_estacoes"),

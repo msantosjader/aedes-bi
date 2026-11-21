@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 
 import httpx
+from psycopg.types.json import Jsonb
 
 from .comum import USER_AGENT, conectar, ingestao
 
@@ -13,7 +14,7 @@ SIGLAS = {"26": "PE"}
 
 
 def atualizar_municipios(uf: str = "26") -> dict:
-    """Mantém 'ativo' como está: só Recife segue habilitado nas fontes locais."""
+    """Mantém 'ativo' como está: a ativação acontece ao importar cada fonte."""
     with ingestao("ibge_municipios", "ibge-municipios") as ing:
         with httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=120, follow_redirects=True) as h:
             r1 = h.get(URL_MUNICIPIOS.format(uf=uf)); r1.raise_for_status()
@@ -36,9 +37,18 @@ def atualizar_municipios(uf: str = "26") -> dict:
         return {"linhas": len(nomes), "gravadas": len(nomes)}
 
 
-def municipios_uf(uf_sigla: str = "PE", ativar_infodengue: bool = True) -> list[str]:
+def municipios_uf(uf_sigla: str = "PE") -> list[str]:
     with conectar() as c:
-        ids = [r[0] for r in c.execute("SELECT ibge FROM ref.municipio WHERE uf=%s ORDER BY 1", (uf_sigla,))]
-        if ativar_infodengue:
-            c.execute("UPDATE ref.fonte_municipio SET ativo=true WHERE fonte_id='infodengue' AND municipio_ibge = ANY(%s)", (ids,))
-    return ids
+        return [r[0] for r in c.execute("SELECT ibge FROM ref.municipio WHERE uf=%s ORDER BY 1", (uf_sigla,))]
+
+
+def ativar_fonte(fonte: str, municipios: tuple[str, ...]) -> None:
+    """Inclui os municípios importados com sucesso na atualização recorrente da fonte."""
+    def parametros(m: str) -> dict:
+        return {"apac": {"prefixo_estacao": m[:6]}, "compesa": {"fracao_minima": 0.05},
+                "openmeteo": {"modelo": "ecmwf_ifs"}}.get(fonte, {})
+    with conectar() as c, c.cursor() as cur:
+        cur.executemany("""INSERT INTO ref.fonte_municipio (fonte_id, municipio_ibge, ativo, parametros) VALUES (%s,%s,true,%s)
+                           ON CONFLICT (fonte_id, municipio_ibge) DO UPDATE SET ativo=true,
+                             parametros = EXCLUDED.parametros || ref.fonte_municipio.parametros""",
+                        [(fonte, m, Jsonb(parametros(m))) for m in municipios])

@@ -6,9 +6,19 @@ from datetime import date, timedelta
 from . import apac, compesa, infodengue, motores, openmeteo, referencias
 from .comum import conectar, hoje
 
+FONTE_REGISTRO = {"chuvas": "apac", "clima": "openmeteo", "compesa": "compesa", "infodengue": "infodengue"}
+
 
 class Cancelada(Exception):
     pass
+
+
+class FalhaParcial(Exception):
+    """A etapa terminou para parte dos municípios. A retomada processa só os que faltam."""
+
+    def __init__(self, pendentes: list[str], total: int):
+        super().__init__(f"{len(pendentes)} de {total} municípios falharam")
+        self.pendentes = pendentes
 
 
 def _anos(ini: date, fim: date):
@@ -18,6 +28,8 @@ def _anos(ini: date, fim: date):
 
 def planejar(fontes: list[str], ini: date, fim: date, abrangencia: str = "municipio") -> list[tuple]:
     etapas = []
+    if abrangencia == "uf":
+        etapas.append((fontes[0], "Municípios de Pernambuco", ini, fim))
     if "chuvas" in fontes:
         etapas += [("chuvas", f"Chuva APAC {a.year}", a, b) for a, b in _anos(ini, fim)]
         etapas += [("chuvas", "QC da chuva", ini, fim), ("chuvas", "Superfície de chuva", ini, fim)]
@@ -34,11 +46,16 @@ def planejar(fontes: list[str], ini: date, fim: date, abrangencia: str = "munici
         etapas += [("compesa", f"Calendário Compesa {a.year}", a, b) for a, b in _anos(ini - timedelta(days=14), fim_c)]
         etapas += [("compesa", f"Relatório mensal Compesa {a.year}", a, b) for a, b in _anos(ini, fim)]
     if "infodengue" in fontes:
-        if abrangencia == "uf":
-            etapas.append(("infodengue", "Municípios de Pernambuco", ini, fim))
-        rotulo = "InfoDengue PE" if abrangencia == "uf" else "InfoDengue"
-        etapas += [("infodengue", f"{rotulo}: {d}", ini, fim) for d in infodengue.DOENCAS]
+        etapas += [("infodengue", f"InfoDengue: {d}", ini, fim) for d in infodengue.DOENCAS]
     return etapas
+
+
+def municipios_da_importacao(iid: int, abrangencia: str, municipio: str) -> tuple[str, ...]:
+    if abrangencia == "uf":
+        return tuple(referencias.municipios_uf("PE"))
+    with conectar() as c:
+        linhas = c.execute("SELECT municipio_ibge FROM ops.importacao_municipio WHERE importacao_id=%s ORDER BY 1", (iid,)).fetchall()
+    return tuple(l[0] for l in linhas) or (municipio,)
 
 
 def _evento(iid: int, etapa_id: int | None, msg: str, nivel: str = "info") -> None:
@@ -52,27 +69,40 @@ def _status(iid: int) -> str:
         return c.execute("SELECT status FROM ops.importacao WHERE id=%s", (iid,)).fetchone()[0]
 
 
-def _rodar(fonte: str, desc: str, a: date, b: date, prog, municipio: str, abrangencia: str) -> dict:
+def _rodar(fonte: str, desc: str, a: date, b: date, prog, municipios: tuple[str, ...], pendentes: list[str] | None) -> dict:
+    if desc == "Municípios de Pernambuco":
+        return referencias.atualizar_municipios("26")
     if fonte == "chuvas" and desc == "QC da chuva":
-        return motores.executar_etapa("chuva_qc", municipio=municipio)
+        return motores.executar_etapa("chuva_qc", municipios=municipios)
     if fonte == "chuvas" and desc == "Superfície de chuva":
-        return motores.executar_etapa("chuva_superficie", municipio=municipio)
+        return motores.executar_etapa("chuva_superficie", municipios=municipios)
     if fonte == "chuvas":
-        r = apac.coletar_diario(a, b, municipio)
-        return {"linhas": r["linhas"], "gravadas": r["gravadas"]}
+        r = apac.coletar_diario(a, b, municipios)
+        return {"linhas": r["linhas"], "gravadas": r["gravadas"], "aviso": _aviso_sem_estacao(r.get("sem_estacao"))}
     if fonte == "clima":
-        coleta = openmeteo.coletar_previsao() if desc.startswith("Previsão") else openmeteo.coletar_observado(a, b)
-        return openmeteo.publicar_clima(coleta)
+        coleta = openmeteo.coletar_previsao(municipios) if desc.startswith("Previsão") else openmeteo.coletar_observado(a, b, municipios)
+        return openmeteo.publicar_clima(coleta, municipios)
     if fonte == "compesa":
         if desc.startswith("Relatório"):
-            return compesa.coletar_relatorio(a, b, prog)
-        return compesa.atualizar_areas(prog) if desc.startswith("Áreas") else compesa.coletar_calendario(a, b, prog)
+            return compesa.coletar_relatorio(a, b, prog, municipios)
+        if desc.startswith("Áreas"):
+            return compesa.atualizar_areas(prog, municipios)
+        return compesa.coletar_calendario(a, b, prog, municipios)
     if fonte == "infodengue":
-        if desc == "Municípios de Pernambuco":
-            return referencias.atualizar_municipios("26")
-        alvo = referencias.municipios_uf("PE") if abrangencia == "uf" else [municipio]
-        return infodengue.coletar_e_publicar(desc.split(": ")[1], a, b, alvo, prog)
+        alvo = list(pendentes or municipios)
+        r = infodengue.coletar_e_publicar(desc.split(": ")[1], a, b, alvo, prog)
+        if r.get("municipios_falha"):
+            raise FalhaParcial(r["municipios_falha"], len(alvo))
+        return r
     raise ValueError(f"fonte desconhecida: {fonte}")
+
+
+def _aviso_sem_estacao(sem: list[str] | None) -> str | None:
+    if not sem:
+        return None
+    with conectar() as c:
+        nomes = [r[0] for r in c.execute("SELECT nome FROM ref.municipio WHERE ibge = ANY(%s) ORDER BY 1", (sem,))]
+    return f"sem estações APAC: {', '.join(nomes[:8])}{'…' if len(nomes) > 8 else ''}"
 
 
 def executar(iid: int, flow_run_id: str | None = None) -> dict:
@@ -87,11 +117,11 @@ def executar(iid: int, flow_run_id: str | None = None) -> dict:
         c.execute("""UPDATE ops.importacao SET status='rodando', erro=NULL, finalizado_em=NULL,
                        iniciado_em=COALESCE(iniciado_em, now()), prefect_flow_run_id=COALESCE(%s::uuid, prefect_flow_run_id)
                      WHERE id=%s AND status <> 'cancelando'""", (flow_run_id, iid))
-        etapas = c.execute("""SELECT id, fonte, descricao, bloco_ini, bloco_fim FROM ops.importacao_etapa
+        etapas = c.execute("""SELECT id, fonte, descricao, bloco_ini, bloco_fim, municipios_pendentes FROM ops.importacao_etapa
                               WHERE importacao_id=%s AND status IN ('pendente', 'rodando', 'falha', 'cancelada') ORDER BY ordem""", (iid,)).fetchall()
     _evento(iid, None, f"Importação iniciada: {len(etapas)} etapa(s) a executar")
     cancelou = False
-    for eid, fonte, desc, a, b in etapas:
+    for eid, fonte, desc, a, b, pendentes in etapas:
         if _status(iid) == "cancelando":
             cancelou = True
             break
@@ -108,13 +138,18 @@ def executar(iid: int, flow_run_id: str | None = None) -> dict:
                 raise Cancelada()
 
         try:
-            r = _rodar(fonte, desc, a, b, prog, municipio, abrangencia)
+            r = _rodar(fonte, desc, a, b, prog, municipios_da_importacao(iid, abrangencia, municipio), pendentes)
             with conectar() as c:
-                c.execute("""UPDATE ops.importacao_etapa SET status='sucesso', linhas_lidas=%s, linhas_gravadas=%s,
-                               finalizado_em=now() WHERE id=%s""", (r.get("linhas", 0), r.get("gravadas", 0), eid))
+                c.execute("""UPDATE ops.importacao_etapa SET status='sucesso', linhas_lidas=%s, linhas_gravadas=%s, municipios_pendentes=NULL,
+                               mensagem=%s, finalizado_em=now() WHERE id=%s""", (r.get("linhas", 0), r.get("gravadas", 0), r.get("aviso"), eid))
             nivel = "aviso" if not r.get("linhas") else "info"
             sufixo = " (a fonte não tem dados neste período)" if not r.get("linhas") else ""
             _evento(iid, eid, f"{desc}: {r.get('linhas', 0)} lidas, {r.get('gravadas', 0)} novas ou alteradas{sufixo}", nivel)
+        except FalhaParcial as e:
+            with conectar() as c:
+                c.execute("""UPDATE ops.importacao_etapa SET status='falha', mensagem=%s, municipios_pendentes=%s,
+                               finalizado_em=now() WHERE id=%s""", (str(e), e.pendentes, eid))
+            _evento(iid, eid, f"{desc}: {e}. Use Tentar novamente para processar só esses municípios.", "erro")
         except Cancelada:
             with conectar() as c:
                 c.execute("UPDATE ops.importacao_etapa SET status='cancelada', finalizado_em=now() WHERE id=%s", (eid,))
@@ -134,5 +169,10 @@ def executar(iid: int, flow_run_id: str | None = None) -> dict:
                                     FROM ops.importacao_etapa WHERE importacao_id=%s""", (iid,)).fetchone()
             final = "concluida" if not ruim else "concluida_com_erros" if ok else "falha"
         c.execute("UPDATE ops.importacao SET status=%s, finalizado_em=now() WHERE id=%s", (final, iid))
+        falhas = {r[0] for r in c.execute("SELECT DISTINCT fonte FROM ops.importacao_etapa WHERE importacao_id=%s AND status <> 'sucesso'", (iid,))}
+    if not cancelou:
+        alvo = municipios_da_importacao(iid, abrangencia, municipio)
+        for fonte in set(fontes) - falhas:
+            referencias.ativar_fonte(FONTE_REGISTRO[fonte], alvo)
     _evento(iid, None, f"Importação finalizada: {final}", "erro" if final == "falha" else "info")
     return {"importacao": iid, "status": final}
