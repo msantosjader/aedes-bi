@@ -1,18 +1,15 @@
 import maplibregl, { type Map as MLMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { api, dataBR, num, rotuloPeriodo, somaDias } from "./api";
+import { api, dataBR, difDias, num, rotuloPeriodo, somaDias } from "./api";
 import BotaoExpandir from "./BotaoExpandir";
 import Epi, { DOENCAS } from "./Epi";
-import { useDia, useExpandida, usePeriodo } from "./estado";
+import { useDia, useExpandida } from "./estado";
 import LinhaTempo from "./LinhaTempo";
 import { sincronizarVista, vistaInicial } from "./mapaBase";
-import SeletorPeriodo from "./SeletorPeriodo";
 
 const CLASSES: [number, string, string][] = [[0, "#eef6ff", "0"], [0.001, "#c9e4ff", "até 10"], [10, "#8ccbff", "10 a 50"], [50, "#3c9df2", "50 a 100"], [100, "#0a63bd", "100 a 300"], [300, "#05234b", "300 ou mais"]];
 const COR: any = ["case", ["==", ["feature-state", "v"], null], "#9aa6b5", ["step", ["to-number", ["feature-state", "v"]], CLASSES[0][1], ...CLASSES.slice(1).flatMap((c) => [c[0], c[1]])]];
-// Os dados são semanais: cada período usa as semanas fechadas mais próximas.
-const SEMANAS = { 7: 1, 15: 2, 30: 4 } as const;
 const RECIFE = "2611606";
 
 function Multiplos({ dia, municipio }: { dia: string; municipio: string }) {
@@ -48,8 +45,6 @@ export default function Arboviroses() {
   const [dia, setDia] = useDia();
   const [expandida] = useExpandida();
   const [doenca, setDoenca] = useState("todas");
-  const [diasPeriodo] = usePeriodo();
-  const janela = SEMANAS[diasPeriodo];
   const [municipio, setMunicipio] = useState(RECIFE);
   const [res, setRes] = useState<any>(null);
   const [erro, setErro] = useState("");
@@ -92,9 +87,9 @@ export default function Arboviroses() {
   useEffect(() => {
     if (!dia) return;
     let vivo = true;
-    const t = setTimeout(() => api(`/api/v1/arboviroses/mapa?doenca=${doenca}&ate=${dia}&semanas=${janela}`).then((r) => { if (vivo) { setRes(r); setErro(""); } }).catch((e) => vivo && setErro(e.message)), 120);
+    const t = setTimeout(() => api(`/api/v1/arboviroses/mapa?doenca=${doenca}&ate=${dia}&semanas=1`).then((r) => { if (vivo) { setRes(r); setErro(""); } }).catch((e) => vivo && setErro(e.message)), 120);
     return () => { vivo = false; clearTimeout(t); };
-  }, [dia, doenca, janela]);
+  }, [dia, doenca]);
 
   useEffect(() => {
     const m = mapa.current;
@@ -109,17 +104,26 @@ export default function Arboviroses() {
   const m = res?.valores?.[municipio];
   const nomeMun = nomes[municipio] ?? "Recife";
   const periodo = res?.data_ini ? rotuloPeriodo(res.se_ini, res.se_fim, res.data_ini, res.data_fim) : "—";
+  const atras = res?.data_ini && res?.data_ultima ? Math.round(difDias(res.data_ini, res.data_ultima) / 7) : null;
+  const posicao = atras === null ? "" : atras === 0 ? "Última semana" : atras === 1 ? "Penúltima semana" : `${atras} semanas antes da última`;
+  const anterior = res?.data_ini ? somaDias(res.data_ini, -1) : "";
 
   return (
     <div class={`tela-arbo${expandida ? " expandida" : ""}`}>
+      {meta && <LinhaTempo min={meta.min} hoje={meta.hoje} max={meta.hoje} provisorioDesde={res?.consolidacao_desde ?? somaDias(meta.hoje, -56)} passo={7}
+        rotulos={{ consolidado: "semanas fechadas", provisorio: "em consolidação" }} />}
       <section class="arbo-mapa">
-        <div class="arbo-filtros">
-          <div class="janelas" role="group" aria-label="Doença">{DOENCAS.map(([k, n]) => <button key={k} class={k === doenca ? "ativo" : ""} aria-pressed={k === doenca} onClick={() => setDoenca(k)}>{n}</button>)}</div>
-          <SeletorPeriodo />
-        </div>
         <div class="arbo-canvas">
           <div ref={alvo} class="mapa" role="application" aria-label={`Mapa de Pernambuco: ${nomeDoenca}, incidência por 100 mil habitantes, ${periodo}`} />
           <BotaoExpandir />
+          <div class="mapa-controles">
+            <div class="janelas" role="group" aria-label="Doença">{DOENCAS.map(([k, n]) => <button key={k} class={k === doenca ? "ativo" : ""} aria-pressed={k === doenca} onClick={() => setDoenca(k)}>{n}</button>)}</div>
+            <div class="semana-nav" role="group" aria-label="Semana epidemiológica">
+              <button aria-label="Semana anterior" disabled={!anterior || (!!meta && anterior < meta.min)} onClick={() => setDia(anterior)}>◀</button>
+              <span aria-live="polite"><b>{posicao}</b><small>{periodo}</small></span>
+              <button aria-label="Próxima semana" disabled={atras === null || atras === 0} onClick={() => setDia(somaDias(res.data_ini, 7))}>▶</button>
+            </div>
+          </div>
           <div class="legenda">
             <span>Casos por 100 mil hab.</span>
             <ul class="classes">{CLASSES.map(([, cor, nome]) => <li key={nome}><i style={{ background: cor }} />{nome}</li>)}<li><i style={{ background: "#9aa6b5" }} />sem dados</li></ul>
@@ -146,8 +150,6 @@ export default function Arboviroses() {
           <ol>{(res?.ranking ?? []).map((r: any) => <li key={r.id}><button class={r.id === municipio ? "ativo" : ""} onClick={() => escolher(r.id)}><span>{r.nome}</span><b>{num(r.inc)}</b><small>{num(r.est, 0)} casos</small></button></li>)}</ol>
         </details>
       </aside>
-      {meta && <LinhaTempo min={meta.min} hoje={meta.hoje} max={meta.hoje} provisorioDesde={res?.consolidacao_desde ?? somaDias(meta.hoje, -56)} passo={7}
-        rotulos={{ consolidado: "semanas fechadas", provisorio: "em consolidação" }} />}
     </div>
   );
 }

@@ -14,6 +14,7 @@ const Processamento = lazy(() => import("./Processamento"));
 const Qualidade = lazy(() => import("./Qualidade"));
 
 const ANALISE = [["visao", "Visão geral"], ["chuva", "Chuva"], ["temperatura", "Temperatura"], ["abastecimento", "Abastecimento"], ["infodengue", "InfoDengue"]] as const;
+const PAINEIS = ANALISE.slice(1);
 const ADMIN = [["importar", "Importar", Importar], ["dados", "Dados", Dados], ["arquivos", "Arquivos", Arquivos], ["processamento", "Processamento", Processamento], ["qualidade", "Qualidade", Qualidade]] as const;
 const CAMADAS = ["chuva", "temperatura", "abastecimento"];
 const VALIDAS: string[] = [...ANALISE.map((a) => a[0]), ...ADMIN.map((a) => a[0])];
@@ -41,7 +42,16 @@ function App() {
     addEventListener("hashchange", f);
     return () => removeEventListener("hashchange", f);
   }, []);
+  useEffect(() => {
+    const fechar = (e: Event) => document.querySelectorAll<HTMLDetailsElement>(".menu-admin[open]").forEach((m) => {
+      if (e.type === "keydown" ? (e as KeyboardEvent).key === "Escape" : !m.contains(e.target as Node)) m.open = false;
+    });
+    addEventListener("click", fechar);
+    addEventListener("keydown", fechar);
+    return () => { removeEventListener("click", fechar); removeEventListener("keydown", fechar); };
+  }, []);
   const admin = ADMIN.find((a) => a[0] === aba);
+  const painel = PAINEIS.find((a) => a[0] === aba);
   const Tela = admin?.[2] as any;
   return (
     <div class="app">
@@ -49,7 +59,15 @@ function App() {
         <a class="marca" href="#visao" aria-label="Aedes BI, início"><img src="/logo-simbolo.png" alt="" width="30" height="38" /><strong>Aedes <span>BI</span></strong></a>
         <span class="local">Recife, PE</span>
         <nav aria-label="Análises">
-          {ANALISE.map(([k, n]) => <a key={k} href={`#${k}`} class={k === aba ? "ativa" : ""} aria-current={k === aba ? "page" : undefined}>{n}</a>)}
+          <details class={`menu-admin menu-analise${admin ? "" : " ativa"}`} key={aba}>
+            <summary>{painel ? <span class="trilha"><small>Visão geral ›</small> {painel[1]}</span> : "Visão geral"}</summary>
+            <div>
+              <a class={`menu-pai${aba === "visao" ? " ativa" : ""}`} href="#visao" aria-current={aba === "visao" ? "page" : undefined}>Visão geral</a>
+              <div class="menu-sub" role="group" aria-label="Painéis da Visão geral">
+                {PAINEIS.map(([k, n]) => <a key={k} href={`#${k}`} class={k === aba ? "ativa" : ""} aria-current={k === aba ? "page" : undefined}>{n}</a>)}
+              </div>
+            </div>
+          </details>
         </nav>
         <BotaoTema />
         <details class={`menu-admin${admin ? " ativa" : ""}`} key={aba}>

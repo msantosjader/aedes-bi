@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { dataBR, difDias, somaDias } from "./api";
 import CampoData from "./CampoData";
 import { useDia } from "./estado";
@@ -13,6 +13,7 @@ const PADRAO = { consolidado: "consolidado", provisorio: "provisório", previsto
 export default function LinhaTempo({ min, hoje, max, provisorioDesde, passo = 1, rotulos = PADRAO }: Props) {
   const [dia, setDia] = useDia();
   const [janela, setJanela] = useState(90);
+  useEffect(() => { if (min && janela && dia && dia < somaDias(hoje, -janela)) setJanela(0); }, [dia, min]);
   const inicio = min ? (janela && somaDias(hoje, -janela) > min ? somaDias(hoje, -janela) : min) : "";
   const total = min ? difDias(inicio, max) : 0;
   const idx = min && dia ? Math.max(0, Math.min(total, difDias(inicio, dia))) : 0;
@@ -22,7 +23,7 @@ export default function LinhaTempo({ min, hoje, max, provisorioDesde, passo = 1,
   const mudar = (n: number) => min && setDia((d) => { const x = limitar(somaDias(d, n)); if (x < inicio) setJanela(0); return x; });
   const trocarJanela = (j: number) => { setJanela(j); if (min && j && dia < somaDias(hoje, -j)) setDia(limitar(somaDias(hoje, -j))); };
   return (
-    <footer class="linha-tempo">
+    <div class="linha-tempo" role="group" aria-label="Data da análise">
       <button aria-label={passo === 7 ? "Semana anterior" : "Dia anterior"} onClick={() => mudar(-passo)}>◀</button>
       <div class="slider">
         <input type="range" min={0} max={total} value={idx} disabled={!min} style={{ background: faixa }} aria-label="Data" aria-valuetext={dataBR(dia)}
@@ -36,6 +37,6 @@ export default function LinhaTempo({ min, hoje, max, provisorioDesde, passo = 1,
       <div class="janelas" role="group" aria-label="Período do slider">
         {([[90, "90d"], [365, "1a"], [0, "Tudo"]] as const).map(([j, n]) => <button key={j} class={janela === j ? "ativo" : ""} aria-pressed={janela === j} onClick={() => trocarJanela(j)}>{n}</button>)}
       </div>
-    </footer>
+    </div>
   );
 }

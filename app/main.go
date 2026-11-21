@@ -259,6 +259,7 @@ func (a *App) arbovirosesMapa(w http.ResponseWriter, r *http.Request) {
 	  )
 	  SELECT json_build_object(
 	    'doenca', $1::text, 'semanas', (SELECT count(*) FROM s), 'se_ini', (SELECT min(se) FROM s), 'se_fim', (SELECT max(se) FROM s), 'data_ini', (SELECT min(data_inicio) FROM s), 'data_fim', (SELECT max(data_inicio) FROM s),
+	    'data_ultima', (SELECT max(data_inicio) FROM gold.arbovirose_semana WHERE doenca='todas'),
 	    'consolidacao_desde', (SELECT min(data_inicio) FROM (SELECT DISTINCT se, data_inicio FROM gold.arbovirose_semana WHERE doenca='todas' ORDER BY se DESC LIMIT 8) u),
 	    'em_consolidacao', EXISTS (SELECT 1 FROM s WHERE se IN (SELECT se FROM (SELECT DISTINCT se FROM gold.arbovirose_semana WHERE doenca='todas' ORDER BY se DESC LIMIT 8) u)),
 	    'municipios', (SELECT count(*) FROM t), 'total_est', (SELECT round(sum(est)) FROM t), 'total_casos', (SELECT sum(casos) FROM t),
