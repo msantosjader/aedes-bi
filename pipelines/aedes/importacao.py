@@ -61,7 +61,8 @@ def _rodar(fonte: str, desc: str, a: date, b: date, prog, municipio: str, abrang
         r = apac.coletar_diario(a, b, municipio)
         return {"linhas": r["linhas"], "gravadas": r["gravadas"]}
     if fonte == "clima":
-        return openmeteo.coletar_previsao() if desc.startswith("Previsão") else openmeteo.coletar_observado(a, b)
+        coleta = openmeteo.coletar_previsao() if desc.startswith("Previsão") else openmeteo.coletar_observado(a, b)
+        return openmeteo.publicar_clima(coleta)
     if fonte == "compesa":
         if desc.startswith("Relatório"):
             return compesa.coletar_relatorio(a, b, prog)

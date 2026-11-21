@@ -25,6 +25,7 @@ const CAMADAS: Record<Camada, { nome: string; un: string; escala: [number, strin
 const STATUS: Record<string, string> = { consolidado: "Consolidado", provisorio: "Provisório", previsto: "Previsão", desconhecido: "Sem dados" };
 const SRC = { estacao: "estacoes", celula: "celulas", area: "areas", grade: "grade" } as const;
 const CAMADAS_MAPA = ["areas", "estacoes", "celulas", "grade"];
+const intervalo = (dia: string, periodo: Periodo) => `De ${dataBR(somaDias(dia, 1 - periodo))} a ${dataBR(dia)}`;
 
 const COR_PENDENTE = "#8b5cf6";
 // O acumulado cresce com o período, então a escala de chuva acompanha cada janela.
@@ -48,6 +49,8 @@ export default function Mapa({ camada }: { camada: Camada }) {
   const camadaAtual = useRef<Camada>("chuva");
   camadaAtual.current = camada;
   const [dia, setDia] = useDia();
+  const diaAtual = useRef(dia);
+  diaAtual.current = dia;
   const [resp, setResp] = useState<RespMapa | null>(null);
   const [resumo, setResumo] = useState<any[]>([]);
   const [sel, setSel] = useState<Selecao | null>(null);
@@ -118,6 +121,11 @@ export default function Mapa({ camada }: { camada: Camada }) {
           const det = camadaAtual.current === "abastecimento" ? dadosDia?.detalhe?.[idFeicao] : null;
           const d = document.createElement("div"); d.textContent = det ? `${NIVEIS[det.nivel].nome} · ${num(det.h)} h/dia` : estado.p ? `Calendário não publicado${estado.u != null ? ` · último regime ${num(estado.u)} h/dia` : ""}` : v === null || v === undefined ? "Sem dados no período" : camadaAtual.current === "abastecimento" && v === 0 ? "Sem água (0 h)" : `${num(v)} ${CAMADAS[camadaAtual.current].un} ${camadaAtual.current === "chuva" ? "em" : "de média em"} ${periodoAtual.current} dias`;
           el.append(t, d);
+          if (camadaAtual.current !== "abastecimento" && diaAtual.current) {
+            const datas = document.createElement("small");
+            datas.textContent = intervalo(diaAtual.current, periodoAtual.current);
+            el.append(datas);
+          }
           if (det) { const x = document.createElement("small"); x.textContent = `${num(det.dias_sem, 0)} de ${num(det.dias, 0)} dias sem água · até ${num(det.seq_sem, 0)} seguidos`; el.append(x); }
           if (p.bairros) { const b = document.createElement("small"); b.textContent = p.bairros; el.append(b); }
           fecharPopup();
@@ -235,8 +243,8 @@ export default function Mapa({ camada }: { camada: Camada }) {
   const manchete = camada === "abastecimento"
     ? { valor: resp?.areas ? `${num(emRisco.reduce((t, n) => t + n.areas, 0), 0)} de ${num(resp.areas, 0)}` : "—", rotulo: "áreas com tendência a estocar água", apoio: resp?.areas ? `${num(emRisco.reduce((t, n) => t + Number(n.pct), 0))}% das economias · ${num(criticas, 0)} com 3+ dias seguidos sem água · ${periodoAbast}` : "sem calendário publicado neste período" }
     : camada === "chuva"
-      ? { valor: chuvaPeriodo == null ? "—" : `${num(chuvaPeriodo)} mm`, rotulo: `de chuva em ${periodo} dias`, apoio: `${num(atual?.chuva_mm)} mm no dia · ${atual?.chuva_fonte === "apac" ? "estações APAC" : "modelo Open-Meteo"}` }
-      : { valor: tempPeriodo == null ? "—" : `${num(tempPeriodo)} °C`, rotulo: `de média em ${periodo} dias`, apoio: atual?.tmed_c != null ? `${num(atual.tmed_c)} °C no dia · ${num(atual.tmin_c)} a ${num(atual.tmax_c)} °C` : "sem dados no dia" };
+      ? { valor: chuvaPeriodo == null ? "—" : `${num(chuvaPeriodo)} mm`, rotulo: `de chuva acumulada em ${periodo} dias`, apoio: dia ? intervalo(dia, periodo) : "" }
+      : { valor: tempPeriodo == null ? "—" : `${num(tempPeriodo)} °C`, rotulo: `de média em ${periodo} dias`, apoio: dia ? intervalo(dia, periodo) : "" };
   const campoGrafico = camada === "chuva" ? "chuva_mm" : camada === "temperatura" ? "tmed_c" : "horas_agua";
   const unidadeGrafico = camada === "chuva" ? "mm" : camada === "temperatura" ? "°C" : "h/dia";
   const tituloGrafico = camada === "chuva" ? "Chuva diária em Recife"
@@ -272,7 +280,7 @@ export default function Mapa({ camada }: { camada: Camada }) {
       <div class="mapa-area">
         <div ref={alvo} class="mapa" role="application" aria-label="Mapa de Recife" />
         <BotaoExpandir />
-        <div class="mapa-controles"><span>Período</span><SeletorPeriodo /></div>
+        <div class="mapa-controles"><span>{camada === "abastecimento" ? "Período" : "Período até a data selecionada"}</span><SeletorPeriodo /></div>
         <div class="legenda">
           <span>{camada === "abastecimento" ? "Tendência a estocar água" : camada === "chuva" ? `mm em ${periodo} dias` : `°C, média de ${periodo} dias`}</span>
           {camada === "abastecimento" ? <ul class="classes">{[...NIVEIS].reverse().map((n) => <li key={n.nome}><i style={{ background: n.cor }} />{n.nome}</li>)}</ul> : <>

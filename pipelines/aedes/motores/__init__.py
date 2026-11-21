@@ -17,6 +17,7 @@ MOTORES = ("postgres", "spark")
 DEPLOYMENT_SPARK = "spark-etapa/sob-demanda"
 # Etapa -> (módulo, função) em cada motor. Nova etapa entra aqui.
 ETAPAS = {
+    "clima_gold": {"postgres": ("clima", "executar_postgres"), "spark": ("clima", "executar_spark")},
     "infodengue_gold": {"postgres": ("arboviroses", "executar_postgres"), "spark": ("arboviroses", "executar_spark")},
     "chuva_qc": {"postgres": ("chuva_qc", "executar_postgres"), "spark": ("chuva_qc", "executar_spark")},
     "chuva_superficie": {"postgres": ("postgres", "executar"), "spark": ("spark", "executar")},

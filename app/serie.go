@@ -37,17 +37,19 @@ func (a *App) serie(w http.ResponseWriter, r *http.Request) {
 		  'linhas', (SELECT COALESCE(json_agg(json_build_object('data', d.data, 'apac', a.chuva_mm, 'modelo', m.chuva_mm, 'status', m.status) ORDER BY d.data), '[]')
 		    FROM d LEFT JOIN a USING (data) LEFT JOIN m USING (data)))::text`,
 		"grade": `WITH x AS (SELECT * FROM ref.grade_chuva WHERE id=$1::int), ` + dias + `,
-		c AS (SELECT p.id FROM ref.ponto_clima p, x WHERE p.area IS NOT NULL ORDER BY ST_Distance(p.area, ST_PointOnSurface(x.geom)) LIMIT 1),
+		c AS (SELECT ponto AS id FROM ref.v_grade_ponto_clima WHERE celula_id=$1::int),
 		q AS (SELECT s.data, s.codigo, s.chuva_aprovada_mm m FROM silver.chuva_estacao_qc s JOIN gold.estacao_qc e USING (codigo) JOIN ref.estacao t USING (codigo)
 		      WHERE s.data BETWEEN $2::date AND $3::date AND s.flag_qc='OK' AND NOT e.alerta_vies AND t.tipo <> 'convencional'),
 		rede AS (SELECT data, count(*) n FROM q GROUP BY 1),
 		i AS (SELECT data, round(chuva_mm::numeric, 1) idw, n_estacoes n, round(dist_media_km::numeric, 1) dist FROM gold.chuva_celula_dia
 		      WHERE celula_id=$1::int AND data BETWEEN $2::date AND $3::date),
-		m AS (SELECT data, chuva_mm, status FROM gold.v_clima_dia WHERE ponto=(SELECT id FROM c))
+		m AS (SELECT data, chuva_mm, tmed_c, tmin_c, tmax_c, status, fonte, modelo, capturado_em
+		      FROM gold.v_clima_hexagono_dia WHERE celula_id=$1::int AND data BETWEEN $2::date AND $3::date)
 		SELECT json_build_object(
 		  'info', (SELECT json_build_object('id', x.id, 'celula', (SELECT id FROM c), 'area_km2', round(x.area_km2::numeric, 2)) FROM x),
 		  'linhas', (SELECT COALESCE(json_agg(json_build_object('data', d.data, 'apac', CASE WHEN rede.n >= 5 THEN i.idw END,
-		    'modelo', m.chuva_mm, 'status', m.status, 'n', CASE WHEN rede.n >= 5 THEN i.n END, 'dist_km', CASE WHEN rede.n >= 5 THEN i.dist END) ORDER BY d.data), '[]')
+		    'modelo', m.chuva_mm, 'tmed', m.tmed_c, 'tmin', m.tmin_c, 'tmax', m.tmax_c, 'status', m.status,
+		    'fonte_clima', m.fonte, 'modelo_clima', m.modelo, 'capturado_em', m.capturado_em, 'n', CASE WHEN rede.n >= 5 THEN i.n END, 'dist_km', CASE WHEN rede.n >= 5 THEN i.dist END) ORDER BY d.data), '[]')
 		    FROM d LEFT JOIN rede USING (data) LEFT JOIN i USING (data) LEFT JOIN m USING (data)))::text`,
 		"celula": `WITH p AS (SELECT * FROM ref.ponto_clima WHERE id=$1), ` + dias + `,
 		c AS (SELECT * FROM gold.v_clima_dia WHERE ponto=$1)

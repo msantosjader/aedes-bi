@@ -27,12 +27,12 @@ def t_compesa() -> dict:
 
 @task(name="clima-previsao", retries=3, retry_delay_seconds=300)
 def t_previsao() -> dict:
-    return openmeteo.coletar_previsao()
+    return openmeteo.publicar_clima(openmeteo.coletar_previsao())
 
 
 @task(name="clima-observado", retries=3, retry_delay_seconds=600)
 def t_observado(dias: int) -> dict:
-    return openmeteo.coletar_observado(hoje() - timedelta(days=dias), hoje())
+    return openmeteo.publicar_clima(openmeteo.coletar_observado(hoje() - timedelta(days=dias), hoje()))
 
 
 @task(name="infodengue-coletar", retries=3, retry_delay_seconds=600)

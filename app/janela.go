@@ -25,23 +25,23 @@ func (a *App) mapaJanela(w http.ResponseWriter, r *http.Request, camada, ate str
 		    SELECT celula_id::text id, round(sum(chuva_mm)::numeric, 1) x FROM gold.chuva_celula_dia, j
 		    WHERE data BETWEEN j.de AND j.ate GROUP BY 1 HAVING count(*) = $2::int
 		  ), c AS (
-		    SELECT ponto id, round(sum(chuva_mm)::numeric, 1) x FROM gold.v_clima_dia, j
+		    SELECT celula_id::text id, round(sum(chuva_mm)::numeric, 1) x FROM gold.v_clima_hexagono_dia, j
 		    WHERE data BETWEEN j.de AND j.ate AND chuva_mm IS NOT NULL GROUP BY 1 HAVING count(*) = $2::int
 		  )
 		  SELECT CASE WHEN EXISTS (SELECT 1 FROM i) THEN
 		    json_build_object('entidade', 'grade', 'fonte', format('APAC automáticas interpoladas (acumulado de %s dias)', $2::int),
 		      'status', CASE WHEN date_trunc('month', $1::date) = date_trunc('month', (now() AT TIME ZONE 'America/Recife')) THEN 'provisorio' ELSE 'consolidado' END,
 		      'valores', COALESCE((SELECT json_object_agg(id, x) FROM i), '{}'), 'estacoes', COALESCE((SELECT json_object_agg(codigo, m) FROM v), '{}'))
-		  ELSE json_build_object('entidade', 'celula', 'fonte', format('Open-Meteo (modelo; acumulado de %s dias)', $2::int),
+		  ELSE json_build_object('entidade', 'grade', 'fonte', format('Open-Meteo (modelo; acumulado de %s dias)', $2::int),
 		      'status', (SELECT s FROM st),
 		      'valores', COALESCE((SELECT json_object_agg(id, x) FROM c), '{}'), 'estacoes', COALESCE((SELECT json_object_agg(codigo, m) FROM v), '{}')) END::text`
 	case "temperatura":
 		sql = `WITH j AS (SELECT $1::date - ($2::int - 1) de, $1::date ate), ` + statusClimaJanela + `,
 		  c AS (
-		    SELECT ponto id, round(avg(tmed_c)::numeric, 1) x FROM gold.v_clima_dia, j
+		    SELECT celula_id::text id, round(avg(tmed_c)::numeric, 1) x FROM gold.v_clima_hexagono_dia, j
 		    WHERE data BETWEEN j.de AND j.ate AND tmed_c IS NOT NULL GROUP BY 1 HAVING count(*) >= ceil($2::numeric * 0.7)
 		  )
-		  SELECT json_build_object('entidade', 'celula', 'fonte', format('Open-Meteo (média de %s dias, sem correção de viés)', $2::int),
+		  SELECT json_build_object('entidade', 'grade', 'fonte', format('Open-Meteo (média de %s dias, sem correção de viés)', $2::int),
 		    'status', (SELECT s FROM st), 'valores', COALESCE((SELECT json_object_agg(id, x) FROM c), '{}'))::text`
 	default:
 		erro(w, 404, "camada desconhecida")
