@@ -62,7 +62,7 @@ func (a *App) processarAgora(w http.ResponseWriter, r *http.Request) {
 		erro(w, 409, "já existe um processamento em andamento")
 		return
 	}
-	if _, err := a.criarFlowRun(ctx, "gold-chuva/padrao", map[string]any{}); err != nil {
+	if _, err := a.criarFlowRun(ctx, "qc-chuva/recalculo", map[string]any{}); err != nil {
 		erro(w, 502, "não foi possível iniciar o processamento no Prefect")
 		return
 	}

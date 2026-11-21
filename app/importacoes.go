@@ -36,7 +36,7 @@ func (a *App) verImportacao(w http.ResponseWriter, r *http.Request) {
 	  'lista',(SELECT COALESCE(jsonb_agg(e ORDER BY e.ordem),'[]') FROM ops.importacao_etapa e WHERE e.importacao_id=$1),
 	  'motor_atual',(SELECT to_jsonb(m) FROM ops.importacao_etapa e JOIN ops.motor_execucao m
 	    ON m.iniciado_em >= e.iniciado_em AND m.iniciado_em <= COALESCE(e.finalizado_em, 'infinity')
-	    WHERE e.importacao_id=$1 AND e.descricao='Superfície de chuva' ORDER BY m.id DESC LIMIT 1),
+	    WHERE e.importacao_id=$1 AND e.descricao IN ('QC da chuva','Superfície de chuva') ORDER BY m.id DESC LIMIT 1),
 	  'eventos',(SELECT COALESCE(jsonb_agg(v ORDER BY v.id DESC),'[]') FROM (SELECT id,nivel,mensagem,criado_em FROM ops.importacao_evento WHERE importacao_id=$1 ORDER BY id DESC LIMIT 60) v)))::text
 	  FROM (SELECT `+resumoImportacao+` FROM ops.importacao i JOIN ref.municipio m ON m.ibge=i.municipio_ibge WHERE i.id=$1) x`, id).Scan(&s)
 	if err != nil || s == nil {

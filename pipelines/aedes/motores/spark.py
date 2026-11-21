@@ -9,7 +9,7 @@ import os
 import threading
 
 from ..comum import BUCKET, ingestao
-from .contrato import execucao_exclusiva, limpar_carga, publicar
+from .contrato import Escopo, execucao_exclusiva, limpar_carga, publicar
 from .progresso import Progresso
 
 MIN_ESTACOES = 5
@@ -42,12 +42,13 @@ def _jdbc() -> tuple[str, dict]:
     return url, {"user": os.environ["POSTGRES_USER"], "password": os.environ["POSTGRES_PASSWORD"], "driver": "org.postgresql.Driver"}
 
 
-def ler_entradas(spark):
+def ler_entradas(spark, escopo: Escopo = Escopo()):
     url, props = _jdbc()
     leituras = spark.read.jdbc(url, """(SELECT q.codigo, q.data, q.chuva_aprovada_mm AS chuva
         FROM silver.chuva_estacao_qc q JOIN gold.estacao_qc e USING (codigo) JOIN ref.estacao t USING (codigo)
         WHERE q.flag_qc = 'OK' AND NOT e.alerta_vies AND t.tipo <> 'convencional') x""", properties=props)
-    distancias = spark.read.jdbc(url, f"(SELECT celula_id, codigo, dist_m FROM ref.grade_estacao WHERE dist_m <= {RAIO_M}) y", properties=props)
+    distancias = spark.read.jdbc(url, f"""(SELECT g.celula_id, g.codigo, g.dist_m, c.municipio_ibge FROM ref.grade_estacao g
+        JOIN ref.grade_chuva c ON c.id = g.celula_id WHERE g.dist_m <= {RAIO_M} AND c.municipio_ibge IN ({escopo.sql_lista})) y""", properties=props)
     return leituras, distancias
 
 
@@ -60,13 +61,23 @@ def interpolar(leituras, distancias):
     proximas = (validas.join(distancias, "codigo")
                 .withColumn("rn", F.row_number().over(ordem)).filter(F.col("rn") <= K)
                 .withColumn("peso", 1 / F.pow(F.greatest(F.col("dist_m"), F.lit(float(DIST_MIN_M))), 2)))
-    return (proximas.groupBy("celula_id", "data").agg(
+    chaves = ["celula_id", "data"] + (["municipio_ibge"] if "municipio_ibge" in distancias.columns else [])
+    return (proximas.groupBy(*chaves).agg(
         F.round(F.sum(F.col("chuva") * F.col("peso")) / F.sum("peso"), 3).alias("chuva_mm"),
         F.count("*").cast("int").alias("n_estacoes"),
         F.round(F.avg("dist_m") / 1000, 3).alias("dist_media_km")))
 
 
 FASES = ["Iniciar PySpark", "Ler dados", "Dividir e calcular em paralelo", "Gravar Parquet", "Carregar no banco", "Validar e publicar"]
+
+
+def gravar_parquet(df, destino: str, escopo: Escopo) -> None:
+    """Regrava só os municípios do escopo, cada um em sua pasta e particionado por ano."""
+    from pyspark.sql import functions as F
+    for municipio in escopo.municipios:
+        (df.filter(F.col("municipio_ibge") == municipio).drop("municipio_ibge").withColumn("ano", F.year("data"))
+         .repartition("ano").write.mode("overwrite").partitionBy("ano").option("compression", "zstd")
+         .parquet(f"{destino}/municipio_ibge={municipio}"))
 
 
 def _acompanhar(spark, prog: Progresso, parar: threading.Event) -> None:
@@ -86,13 +97,13 @@ def _acompanhar(spark, prog: Progresso, parar: threading.Event) -> None:
             return
 
 
-def executar() -> dict:
+def executar(escopo: Escopo = Escopo(), solicitado: str | None = None, mensagem: str | None = None) -> dict:
     with execucao_exclusiva():
-        return _executar()
+        return _executar(escopo, solicitado, mensagem)
 
 
-def _executar() -> dict:
-    prog = Progresso("spark", FASES)
+def _executar(escopo: Escopo, solicitado: str | None, mensagem: str | None) -> dict:
+    prog = Progresso("spark", FASES, solicitado, mensagem, "chuva_superficie", escopo.rotulo)
     spark, parar, monitor = None, threading.Event(), None
     try:
         from pyspark.sql import functions as F
@@ -101,23 +112,22 @@ def _executar() -> dict:
             monitor = threading.Thread(target=_acompanhar, args=(spark, prog, parar), daemon=True)
             monitor.start()
             prog.fase("Ler dados")
-            leituras, distancias = ler_entradas(spark)
+            leituras, distancias = ler_entradas(spark, escopo)
             leituras, distancias = leituras.cache(), distancias.cache()
             leituras.count(), distancias.count()
             prog.fase("Dividir e calcular em paralelo")
             r = interpolar(leituras, distancias).cache()
             ing.lidas = r.count()
             prog.fase("Gravar Parquet")
-            destino = f"s3a://{BUCKET}/gold/chuva_celula_dia"
-            (r.withColumn("ano", F.year("data")).repartition("ano").write.mode("overwrite").partitionBy("ano")
-             .option("compression", "zstd").parquet(destino))
+            destino = f"s3a://{BUCKET}/gold/chuva_celula_dia_municipio"
+            gravar_parquet(r, destino, escopo)
             prog.fase("Carregar no banco")
             url, props = _jdbc()
             limpar_carga()
-            (r.write.mode("append").option("batchsize", 20000)
+            (r.select("celula_id", "data", "chuva_mm", "n_estacoes", "dist_media_km").write.mode("append").option("batchsize", 20000)
              .option("reWriteBatchedInserts", "true").jdbc(url, "gold.chuva_celula_dia_carga", properties=props))
             prog.fase("Validar e publicar")
-            n = publicar()
+            n = publicar(escopo)
             ing.gravadas = n
             ing.ultimo_dado = r.agg(F.max("data")).first()[0]
             return {"linhas": n, "segundos": prog.concluir(n), "parquet": destino}

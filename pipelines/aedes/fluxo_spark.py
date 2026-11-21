@@ -1,17 +1,19 @@
-"""Fluxo Prefect do job PySpark, separado para os workers comuns não dependerem de Java."""
+"""Fluxo Prefect das etapas em PySpark, separado para os workers comuns não dependerem de Java."""
 from __future__ import annotations
 
 from prefect import flow, get_run_logger, task
 
 
-@task(name="spark-interpolar-chuva", retries=0)
-def t_spark_chuva() -> dict:
-    from .motores import spark
-    return spark.executar()
+@task(name="spark-executar-etapa", retries=0)
+def t_spark_etapa(etapa: str, municipios: list[str] | None) -> dict:
+    # Importação absoluta: as funções enviadas aos núcleos do Spark precisam de um módulo importável.
+    from aedes import motores
+    escopo = motores.Escopo(tuple(municipios)) if municipios else motores.Escopo()
+    return motores.executar_local(etapa, "spark", escopo)
 
 
-@flow(name="spark-chuva")
-def fluxo_spark_chuva() -> dict:
-    r = t_spark_chuva()
-    get_run_logger().info("Spark chuva: %s", r)
+@flow(name="spark-etapa")
+def fluxo_spark_etapa(etapa: str = "chuva_superficie", municipios: list[str] | None = None) -> dict:
+    r = t_spark_etapa(etapa, municipios)
+    get_run_logger().info("Spark %s: %s", etapa, r)
     return r

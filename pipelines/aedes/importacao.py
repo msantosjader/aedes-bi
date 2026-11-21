@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from . import apac, compesa, infodengue, motores, openmeteo, qc_chuva, referencias
+from . import apac, compesa, infodengue, motores, openmeteo, referencias
 from .comum import conectar, hoje
 
 
@@ -54,9 +54,9 @@ def _status(iid: int) -> str:
 
 def _rodar(fonte: str, desc: str, a: date, b: date, prog, municipio: str, abrangencia: str) -> dict:
     if fonte == "chuvas" and desc == "QC da chuva":
-        return qc_chuva.executar()
+        return motores.executar_etapa("chuva_qc", municipio=municipio)
     if fonte == "chuvas" and desc == "Superfície de chuva":
-        return motores.atualizar_gold_chuva()
+        return motores.executar_etapa("chuva_superficie", municipio=municipio)
     if fonte == "chuvas":
         r = apac.coletar_diario(a, b, municipio)
         return {"linhas": r["linhas"], "gravadas": r["gravadas"]}

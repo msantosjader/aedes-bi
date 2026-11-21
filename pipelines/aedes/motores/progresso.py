@@ -7,13 +7,14 @@ from ..comum import conectar
 
 
 class Progresso:
-    def __init__(self, motor: str, fases: list[str], solicitado: str | None = None, mensagem: str | None = None):
+    def __init__(self, motor: str, fases: list[str], solicitado: str | None = None, mensagem: str | None = None,
+                 etapa: str = "chuva_superficie", escopo: str = "2611606"):
         self.fases = fases
         self.t0 = time.perf_counter()
         with conectar() as c:
             self.id = c.execute(
-                """INSERT INTO ops.motor_execucao (motor, motor_solicitado, fases, mensagem)
-                   VALUES (%s,%s,%s,%s) RETURNING id""", (motor, solicitado or motor, fases, mensagem)).fetchone()[0]
+                """INSERT INTO ops.motor_execucao (motor, motor_solicitado, fases, mensagem, etapa, escopo)
+                   VALUES (%s,%s,%s,%s,%s,%s) RETURNING id""", (motor, solicitado or motor, fases, mensagem, etapa, escopo)).fetchone()[0]
 
     def fase(self, nome: str) -> None:
         with conectar() as c:
