@@ -307,3 +307,4 @@ summary { cursor: pointer; font-weight: 500; }
   .lateral-alternar { display: none; } .lateral-fundo { display: block; position: fixed; inset: 0; z-index: 55; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; background: #0007; }
 }
 @media (prefers-reduced-motion: reduce) { .lateral { transition: none; } }
+@media (min-width: 861px) { .lateral-fechar { display: none; } .mapa-controles { max-width: calc(100% - 66px); } }
