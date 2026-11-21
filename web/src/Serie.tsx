@@ -109,15 +109,6 @@ export default function Serie({ sel, dia, camada, expandida, metricas, diasMetri
           <div><dt>Seguidos com água</dt><dd>{num(metricas.seq_com, 0)}</dd></div>
         </dl>
       </div>}
-      {sel.tipo === "area" && res?.relatorio && <div class="relatorio">
-        <h3>Relatório mensal da Compesa</h3>
-        {!res.relatorio.some((m: any) => m.ano === Number(dia.slice(0, 4)) && m.mes === Number(dia.slice(5, 7))) && <p class="sub">O relatório de {dia.slice(5, 7)}/{dia.slice(0, 4)} ainda não está disponível.</p>}
-        {res.relatorio.length > 0 && <table><thead><tr><th>Mês</th><th class="n">Com água</th><th class="n">Sem água</th><th class="n">Horas</th><th>Conferência</th></tr></thead>
-          <tbody>{res.relatorio.map((m: any) => <tr key={`${m.ano}-${m.mes}`}>
-            <td>{String(m.mes).padStart(2, "0")}/{m.ano}</td><td class="n">{num(m.dias_com_agua, 0)}</td><td class="n">{num(m.dias_sem_agua, 0)}</td><td class="n">{num(m.horas_com_agua, 0)}</td>
-            <td>{m.resultado === "confirma" ? <span class="estado sucesso" title={`${m.dias_comparados} dias comparados`}>Confirma</span> : m.resultado === "contradiz" ? <span class="estado falha" title={`${m.dias_divergentes} de ${m.dias_comparados} dias divergem`}>Contradiz</span> : <span class="estado">Sem calendário</span>}</td>
-          </tr>)}</tbody></table>}
-      </div>}
     </section>
   );
 }
