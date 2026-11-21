@@ -45,12 +45,12 @@ export default function VisaoGeral() {
   return (
     <div class="pagina visao">
       <header class="visao-topo">
-        <div><h1>Situação em Recife</h1><p class="sub">Dados de {dataBR(dia)}{semana?.em_consolidacao ? " · arboviroses em consolidação" : ""}</p></div>
+        <div><h1>Situação em Recife</h1><p class="sub">Dados de {dataBR(dia)}{semana?.em_consolidacao ? " · InfoDengue em consolidação" : ""}</p></div>
         <div class="visao-data"><span>Data</span><CampoData rotulo="Data" valor={dia} min={meta?.min} max={meta?.max} onChange={setDia} /></div>
       </header>
       {erro && <p class="alerta" role="alert">{erro}</p>}
-      <a class="cartao destaque-visao" href="#arboviroses">
-        <span>Arboviroses{semana ? ` · ${rotuloSemana(semana.se, semana.data)}` : ""}</span>
+      <a class="cartao destaque-visao" href="#infodengue">
+        <span>InfoDengue{semana ? ` · ${rotuloSemana(semana.se, semana.data)}` : ""}</span>
         <strong>{num(semana?.em_consolidacao ? semana?.casos_est : semana?.casos, 0)} <small>{semana?.em_consolidacao ? "casos estimados" : "casos"}</small></strong>
         <p>Dengue, chikungunya e zika{semana?.em_consolidacao ? ` · ${num(semana?.casos, 0)} notificados até agora` : ""}{semana?.nivel ? ` · maior alerta: ${niveis[semana.nivel]} (${semana.doenca_nivel})` : ""}</p>
         <Tendencia valores={e.slice(-30).map((x) => (x.casos_est === null ? null : Number(x.casos_est)))} rotulo="Tendência de casos estimados nas últimas 30 semanas" />

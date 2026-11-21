@@ -149,6 +149,20 @@ O mapa mostra **um único indicador**, a tendência a estocar água, em uma jane
 
 - A cor vai de azul (mais água) a laranja e vermelho (falta). Áreas críticas também têm contorno, para não depender só de cor.
 - A regra olha primeiro a sequência sem água e usa as horas só para quem teve água todos os dias. Elevar para Crítico as áreas com 1 ou 2 dias sem água e média de até 6 h foi descartado: em 21/11/2026 (7 dias), isso levaria Crítico de 56 para 120 áreas, e a média baixa dessas áreas já é efeito dos próprios dias sem água.
+- O detalhe da área reproduz o calendário mensal da Compesa e informa há quantos dias a área está com ou sem água na data selecionada. Quando a sequência alcança um dia sem calendário, o painel diz "pelo menos".
 - A área só entra se tiver calendário em pelo menos 70% dos dias da janela.
 - Sequências são interrompidas por dias sem calendário conhecido.
 - Os limites e a relação com criadouros são **hipóteses**. Devem ser validados com o índice das ovitrampas antes de virar indicador de risco.
+
+## D14. Período único de 7, 15 ou 30 dias
+
+Chuva, Temperatura, Abastecimento e InfoDengue usam o mesmo seletor de período, sempre encerrado na data do controle deslizante.
+
+| Aba | O mapa mostra | Dados incompletos |
+|---|---|---|
+| Chuva | Acumulado em mm, com escala própria para cada período | Exige todos os dias, pois um dia ausente reduziria o total |
+| Temperatura | Média do período | Exige pelo menos 70% dos dias |
+| Abastecimento | Tendência a estocar água | Exige pelo menos 70% dos dias |
+| InfoDengue | Incidência em 1, 2 ou 4 semanas epidemiológicas | Usa as semanas disponíveis até a data |
+
+O InfoDengue é semanal, então 7, 15 e 30 dias correspondem a 1, 2 e 4 semanas. O painel mostra o intervalo exato. Na chuva, APAC e Open-Meteo não são misturadas dentro do mesmo acumulado.

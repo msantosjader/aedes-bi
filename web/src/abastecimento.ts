@@ -7,8 +7,6 @@ export const NIVEIS: { nome: string; regra: string; cor: string }[] = [
   { nome: "Crítico", regra: "3 ou mais dias seguidos sem água", cor: "#a61e1e" },
 ];
 
-export const JANELAS_ABAST = [[7, "7 dias"], [15, "15 dias"], [30, "30 dias"]] as const;
-
 export const expressaoCor = (): any => {
   const [primeira, ...demais] = NIVEIS;
   return ["step", ["to-number", ["feature-state", "v"]], primeira.cor, ...demais.flatMap((n, i) => [i + 1, n.cor])];

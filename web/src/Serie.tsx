@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import uPlot from "uplot";
+import { NIVEIS } from "./abastecimento";
 import { api, dataBR, num, somaDias } from "./api";
+import CalendarioArea from "./CalendarioArea";
 import { CURSOR, eixosTempo } from "./grafico";
 import { useTema } from "./tema";
 
@@ -21,6 +23,18 @@ function configurar(tipo: Selecao["tipo"], camada: Props["camada"]) {
     { campo: "tmed", opt: { label: "Média (°C)", stroke: COR.tmed, width: 2 } },
     { campo: "tmin", opt: { label: "Mín. (°C)", stroke: COR.tmin, width: 1.5 } },
   ];
+}
+
+/** Sequência atual até a data. Dia sem calendário interrompe a contagem. */
+function situacaoArea(linhas: any[], dia: string) {
+  const ate = linhas.filter((l) => l.data <= dia);
+  const ultimo = ate[ate.length - 1];
+  if (ultimo?.horas == null) return null;
+  const sem = ultimo.horas === 0;
+  let i = ate.length - 1;
+  while (i >= 0 && ate[i].horas != null && (ate[i].horas === 0) === sem) i--;
+  const anterior = i >= 0 ? ate[i] : null;
+  return { sem, dias: ate.length - 1 - i, minimo: anterior?.horas == null, ultimaAgua: sem && anterior?.horas > 0 ? anterior.data : null, manutencao: !!ultimo.manutencao };
 }
 
 export default function Serie({ sel, dia, camada, expandida, metricas, diasMetricas, onFechar }: Props) {
@@ -71,7 +85,8 @@ export default function Serie({ sel, dia, camada, expandida, metricas, diasMetri
   const atual = res?.linhas?.find((l: any) => l.data === dia);
   const passado = (res?.linhas ?? []).filter((l: any) => l.data <= dia);
   const semApac = sel.tipo === "estacao" ? passado.filter((l: any) => l.apac === null).length : 0;
-  const zeros = sel.tipo === "area" ? passado.filter((l: any) => l.horas === 0).length : 0;
+  const situacao = sel.tipo === "area" && res?.linhas ? situacaoArea(res.linhas, dia) : null;
+  const nivel = metricas ? NIVEIS[metricas.nivel] : null;
 
   return (
     <section class="detalhe" aria-label={`Detalhes de ${sel.nome}`}>
@@ -81,11 +96,17 @@ export default function Serie({ sel, dia, camada, expandida, metricas, diasMetri
       {sel.tipo === "grade" && i && <p class="sub">Estimativa por distância a até 4 estações automáticas aprovadas{atual?.n ? ` · ${atual.n} estações a ${num(atual.dist_km)} km em média` : ""}. Dias com menos de 5 automáticas aprovadas na rede ficam sem valor.</p>}
       {sel.tipo === "celula" && i && <p class="sub">Região mais próxima de um ponto {i.tipo === "costeira" ? "costeiro" : "de terra"} do modelo (grade de ~9 km) · {num(i.peso_pct)}% da área de Recife</p>}
       {sel.tipo === "area" && i && <p class="sub">{i.id} · {i.sistema ?? "—"} · {num(i.economias, 0)} economias<br />{i.bairros}</p>}
-      {atual && <p class="valor-dia"><b>{dataBR(dia)}:</b>{" "}
+      {atual && !(sel.tipo === "area" && situacao) && <p class="valor-dia"><b>{dataBR(dia)}:</b>{" "}
         {sel.tipo === "estacao" || sel.tipo === "grade" ? <>{sel.tipo === "grade" ? "APAC interpolada" : "APAC"} {atual.apac === null ? "sem registro" : `${num(atual.apac)} mm`} · Open-Meteo {num(atual.modelo)} mm</>
           : sel.tipo === "area" ? <>{atual.horas === null ? (atual.situacao === "nao_publicado" ? `calendário não publicado${atual.ultimo_horas != null ? ` · último regime ${num(atual.ultimo_horas)} h/dia` : ""}` : "sem dados") : atual.horas === 0 ? "sem água (0 h)" : `${num(atual.horas)} h com água`}{atual.manutencao ? " · manutenção programada" : ""}</>
           : camada === "chuva" ? <>{num(atual.chuva)} mm</> : <>{num(atual.tmed)} °C ({num(atual.tmin)} a {num(atual.tmax)})</>}
       </p>}
+      {situacao && <div class={`situacao-area${situacao.sem ? " sem-agua" : ""}`}>
+        <strong>{situacao.sem ? "Sem água" : "Com água"} há {situacao.minimo ? "pelo menos " : ""}{num(situacao.dias, 0)} {situacao.dias === 1 ? "dia" : "dias"}</strong>
+        <small>até {dataBR(dia)}{situacao.ultimaAgua ? ` · última água em ${dataBR(situacao.ultimaAgua)}` : ""}{situacao.manutencao ? " · manutenção programada" : ""}</small>
+        {nivel && <span><i style={{ background: nivel.cor }} />{nivel.nome} nos últimos {diasMetricas} dias</span>}
+      </div>}
+      {sel.tipo === "area" && <CalendarioArea areaId={sel.id} dia={dia} />}
       <div class="janelas pequena" role="group" aria-label="Período da série">
         {[[90, "90d"], [180, "180d"], [365, "1a"], [1095, "3a"]].map(([j, n]) => <button key={j} class={janela === j ? "ativo" : ""} aria-pressed={janela === j} onClick={() => setJanela(j as number)}>{n}</button>)}
       </div>

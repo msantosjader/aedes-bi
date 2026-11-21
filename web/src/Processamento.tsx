@@ -111,7 +111,7 @@ export default function Processamento() {
             <tr><td>Controle de qualidade (QC) da chuva</td><td>Python</td><td>Não</td></tr>
             <tr><td><b>Superfície de chuva (401 hexágonos de 500 m por dia)</b></td><td><b>{nomeMotor(motorVisual)}</b></td><td><b>Sim</b></td></tr>
             <tr><td>Horas diárias de abastecimento</td><td>Postgres</td><td>Não</td></tr>
-            <tr><td>Consolidado de arboviroses</td><td>Postgres</td><td>Não</td></tr>
+            <tr><td>Consolidado do InfoDengue</td><td>Postgres</td><td>Não</td></tr>
             <tr><td>Leitura do mapa e dos gráficos</td><td>Postgres + API</td><td>Não</td></tr>
           </tbody></table></div>
       </section>

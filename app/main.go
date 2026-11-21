@@ -155,6 +155,15 @@ func (a *App) mapa(w http.ResponseWriter, r *http.Request) {
 		erro(w, 400, "data inválida")
 		return
 	}
+	if s := r.URL.Query().Get("dias"); s != "" {
+		dias, err := strconv.Atoi(s)
+		if err != nil || (dias != 7 && dias != 15 && dias != 30) {
+			erro(w, 400, "período inválido")
+			return
+		}
+		a.mapaJanela(w, r, camada, d, dias)
+		return
+	}
 	var sql string
 	switch camada {
 	case "chuva":

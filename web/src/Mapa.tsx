@@ -3,14 +3,15 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
-import { expressaoCor, JANELAS_ABAST, NIVEIS } from "./abastecimento";
+import { expressaoCor, NIVEIS } from "./abastecimento";
 import { api, dataBR, num, somaDias } from "./api";
-import { useDia, useExpandida } from "./estado";
+import { useDia, useExpandida, usePeriodo, type Periodo } from "./estado";
 import LinhaTempo from "./LinhaTempo";
-import { VISTA_RECIFE } from "./mapaBase";
+import { sincronizarVista, vistaInicial } from "./mapaBase";
 import { useTema } from "./tema";
 import BotaoExpandir from "./BotaoExpandir";
 import { CURSOR, eixosTempo } from "./grafico";
+import SeletorPeriodo from "./SeletorPeriodo";
 import Serie, { type Selecao } from "./Serie";
 
 type Camada = "chuva" | "temperatura" | "abastecimento";
@@ -26,9 +27,12 @@ const SRC = { estacao: "estacoes", celula: "celulas", area: "areas", grade: "gra
 const CAMADAS_MAPA = ["areas", "estacoes", "celulas", "grade"];
 
 const COR_PENDENTE = "#8b5cf6";
-const cor = (c: Camada): any => ["case", ["boolean", ["feature-state", "p"], false], COR_PENDENTE, ["==", ["feature-state", "v"], null], "#9aa6b5",
+// O acumulado cresce com o período, então a escala de chuva acompanha cada janela.
+const LIMITES_CHUVA: Record<Periodo, number[]> = { 7: [0, 10, 40, 80, 150], 15: [0, 20, 60, 120, 250], 30: [0, 40, 100, 200, 400] };
+const escalaDe = (c: Camada, p: Periodo): [number, string][] => c === "chuva" ? CAMADAS.chuva.escala.map((e, i) => [LIMITES_CHUVA[p][i], e[1]]) : CAMADAS[c].escala;
+const cor = (c: Camada, p: Periodo): any => ["case", ["boolean", ["feature-state", "p"], false], COR_PENDENTE, ["==", ["feature-state", "v"], null], "#9aa6b5",
   c === "abastecimento" ? expressaoCor()
-    : ["interpolate", ["linear"], ["to-number", ["feature-state", "v"]], ...CAMADAS[c].escala.flat()]];
+    : ["interpolate", ["linear"], ["to-number", ["feature-state", "v"]], ...escalaDe(c, p).flat()]];
 
 export default function Mapa({ camada }: { camada: Camada }) {
   const alvo = useRef<HTMLDivElement>(null);
@@ -51,7 +55,9 @@ export default function Mapa({ camada }: { camada: Camada }) {
   const [expandida] = useExpandida();
   const tema = useTema();
   const [erro, setErro] = useState("");
-  const [janelaAbast, setJanelaAbast] = useState(7);
+  const [periodo] = usePeriodo();
+  const periodoAtual = useRef(periodo);
+  periodoAtual.current = periodo;
   const cacheJanela = useRef(new Map<string, any>());
 
   useEffect(() => { api("/api/v1/meta").then((m) => { setMeta(m); setDia((d) => d || m.hoje); }).catch((e) => setErro(e.message)); }, []);
@@ -71,10 +77,11 @@ export default function Mapa({ camada }: { camada: Camada }) {
   useEffect(() => {
     const m = new maplibregl.Map({
       container: alvo.current!, style: "https://tiles.openfreemap.org/styles/positron",
-      ...VISTA_RECIFE, attributionControl: { compact: true },
+      ...vistaInicial(alvo.current!), attributionControl: { compact: true },
     });
     mapa.current = m;
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    sincronizarVista(m);
     m.on("load", () => {
       m.addSource("limite", { type: "geojson", data: "/geo/limite.json?v=3" });
       m.addSource("areas", { type: "vector", tiles: [`${location.origin}/tiles/areas/{z}/{x}/{y}.mvt`], minzoom: 8, maxzoom: 15, promoteId: { areas: "area_id" } });
@@ -109,7 +116,7 @@ export default function Mapa({ camada }: { camada: Camada }) {
           const el = document.createElement("div");
           const t = document.createElement("strong"); t.textContent = p.area_nome ?? p.nome ?? p.id;
           const det = camadaAtual.current === "abastecimento" ? dadosDia?.detalhe?.[idFeicao] : null;
-          const d = document.createElement("div"); d.textContent = det ? `${NIVEIS[det.nivel].nome} · ${num(det.h)} h/dia` : estado.p ? `Calendário não publicado${estado.u != null ? ` · último regime ${num(estado.u)} h/dia` : ""}` : v === null || v === undefined ? "Sem dados neste dia" : camadaAtual.current === "abastecimento" && v === 0 ? "Sem água (0 h)" : `${num(v)} ${CAMADAS[camadaAtual.current].un}`;
+          const d = document.createElement("div"); d.textContent = det ? `${NIVEIS[det.nivel].nome} · ${num(det.h)} h/dia` : estado.p ? `Calendário não publicado${estado.u != null ? ` · último regime ${num(estado.u)} h/dia` : ""}` : v === null || v === undefined ? "Sem dados no período" : camadaAtual.current === "abastecimento" && v === 0 ? "Sem água (0 h)" : `${num(v)} ${CAMADAS[camadaAtual.current].un} ${camadaAtual.current === "chuva" ? "em" : "de média em"} ${periodoAtual.current} dias`;
           el.append(t, d);
           if (det) { const x = document.createElement("small"); x.textContent = `${num(det.dias_sem, 0)} de ${num(det.dias, 0)} dias sem água · até ${num(det.seq_sem, 0)} seguidos`; el.append(x); }
           if (p.bairros) { const b = document.createElement("small"); b.textContent = p.bairros; el.append(b); }
@@ -133,7 +140,7 @@ export default function Mapa({ camada }: { camada: Camada }) {
   }, []);
 
   useEffect(() => { api<any[]>("/api/v1/qualidade").then(setQualidade).catch(() => {}); }, []);
-  useEffect(() => { fecharPopup(); }, [camada, dia, janelaAbast]);
+  useEffect(() => { fecharPopup(); }, [camada, dia, periodo]);
   useEffect(() => { setSel(null); }, [camada]);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") voltarAoGeral(); };
@@ -145,10 +152,10 @@ export default function Mapa({ camada }: { camada: Camada }) {
     if (!pronto || !dia) return;
     let vivo = true;
     if (camada === "abastecimento") {
-      const k = `${dia}/${janelaAbast}`;
+      const k = `${dia}/${periodo}`;
       const t = setTimeout(async () => {
         try {
-          const j = cacheJanela.current.get(k) ?? await api<any>(`/api/v1/abastecimento/janela?ate=${dia}&dias=${janelaAbast}`);
+          const j = cacheJanela.current.get(k) ?? await api<any>(`/api/v1/abastecimento/janela?ate=${dia}&dias=${periodo}`);
           cacheJanela.current.set(k, j);
           if (!vivo) return;
           const r: RespMapa = { ...j, valores: Object.fromEntries(Object.entries<any>(j.detalhe).map(([id, x]) => [id, Number(x.nivel)])) };
@@ -158,7 +165,8 @@ export default function Mapa({ camada }: { camada: Camada }) {
       }, cacheJanela.current.has(k) ? 0 : 90);
       return () => { vivo = false; clearTimeout(t); };
     }
-    const chave = `${camada}/${dia}`;
+    const sufixo = `?dias=${periodo}`;
+    const chave = `${camada}/${dia}${sufixo}`;
     const t = setTimeout(async () => {
       try {
         const r = cache.current.get(chave) ?? (await api<RespMapa>(`/api/v1/mapa/${chave}`));
@@ -167,13 +175,13 @@ export default function Mapa({ camada }: { camada: Camada }) {
         aplicar(r);
         setResp(r); setErro("");
         for (const n of [-1, 1]) {
-          const d = somaDias(dia, n), k = `${camada}/${d}`;
+          const d = somaDias(dia, n), k = `${camada}/${d}${sufixo}`;
           if (!cache.current.has(k) && meta && d >= meta.min && d <= meta.max) api<RespMapa>(`/api/v1/mapa/${k}`).then((x) => cache.current.set(k, x)).catch(() => {});
         }
       } catch (e: any) { if (vivo) setErro(e.message); }
     }, cache.current.has(chave) ? 0 : 90);
     return () => { vivo = false; clearTimeout(t); };
-  }, [pronto, camada, dia, janelaAbast]);
+  }, [pronto, camada, dia, periodo]);
 
   function aplicar(r: RespMapa) {
     const m = mapa.current!;
@@ -193,8 +201,8 @@ export default function Mapa({ camada }: { camada: Camada }) {
     for (const l of CAMADAS_MAPA) m.setLayoutProperty(l, "visibility", l === fonte || (l === "estacoes" && !!r.estacoes) ? "visible" : "none");
     m.setLayoutProperty("sem-area", "visibility", fonte === "areas" ? "visible" : "none");
     m.setLayoutProperty("areas-sem-agua", "visibility", fonte === "areas" ? "visible" : "none");
-    m.setPaintProperty(fonte, fonte === "estacoes" ? "circle-color" : "fill-color", cor(camada));
-    if (r.estacoes) m.setPaintProperty("estacoes", "circle-color", cor(camada));
+    m.setPaintProperty(fonte, fonte === "estacoes" ? "circle-color" : "fill-color", cor(camada, periodo));
+    if (r.estacoes) m.setPaintProperty("estacoes", "circle-color", cor(camada, periodo));
   }
 
   useEffect(() => {
@@ -205,11 +213,16 @@ export default function Mapa({ camada }: { camada: Camada }) {
 
   const atual = useMemo(() => resumo.find((x) => x.data === dia), [resumo, dia]);
   const antes = useMemo(() => (dia ? resumo.find((x) => x.data === somaDias(dia, -7)) : undefined), [resumo, dia]);
-  const chuva7 = useMemo(() => {
+  const chuvaPeriodo = useMemo(() => {
     if (!dia) return null;
-    const janela = resumo.filter((x) => x.data <= dia && x.data > somaDias(dia, -7) && x.chuva_mm !== null);
-    return janela.length === 7 ? janela.reduce((t, x) => t + Number(x.chuva_mm), 0) : null;
-  }, [resumo, dia]);
+    const janela = resumo.filter((x) => x.data <= dia && x.data > somaDias(dia, -periodo) && x.chuva_mm !== null);
+    return janela.length === periodo ? janela.reduce((t, x) => t + Number(x.chuva_mm), 0) : null;
+  }, [resumo, dia, periodo]);
+  const tempPeriodo = useMemo(() => {
+    if (!dia) return null;
+    const janela = resumo.filter((x) => x.data <= dia && x.data > somaDias(dia, -periodo) && x.tmed_c !== null);
+    return janela.length >= Math.ceil(periodo * 0.7) ? janela.reduce((t, x) => t + Number(x.tmed_c), 0) / janela.length : null;
+  }, [resumo, dia, periodo]);
   const variacao = (campo: string, un: string) => {
     if (atual?.[campo] == null || antes?.[campo] == null) return "sem comparação";
     const d = Number(atual[campo]) - Number(antes[campo]);
@@ -218,16 +231,16 @@ export default function Mapa({ camada }: { camada: Camada }) {
   const niveis = camada === "abastecimento" ? resp?.resumo ?? [] : [];
   const emRisco = niveis.filter((n) => n.nivel >= 2);
   const criticas = niveis.find((n) => n.nivel === 4)?.areas ?? 0;
-  const periodoAbast = janelaAbast === 1 ? "no dia" : `nos últimos ${janelaAbast} dias`;
+  const periodoAbast = `nos últimos ${periodo} dias`;
   const manchete = camada === "abastecimento"
     ? { valor: resp?.areas ? `${num(emRisco.reduce((t, n) => t + n.areas, 0), 0)} de ${num(resp.areas, 0)}` : "—", rotulo: "áreas com tendência a estocar água", apoio: resp?.areas ? `${num(emRisco.reduce((t, n) => t + Number(n.pct), 0))}% das economias · ${num(criticas, 0)} com 3+ dias seguidos sem água · ${periodoAbast}` : "sem calendário publicado neste período" }
     : camada === "chuva"
-      ? { valor: `${num(atual?.chuva_mm)} mm`, rotulo: "de chuva no dia", apoio: `${chuva7 == null ? "acumulado de 7 dias indisponível" : `${num(chuva7)} mm em 7 dias`} · ${atual?.chuva_fonte === "apac" ? "estações APAC" : "modelo Open-Meteo"}` }
-      : { valor: `${num(atual?.tmed_c)} °C`, rotulo: "de temperatura média", apoio: `${atual?.tmin_c != null ? `${num(atual.tmin_c)} a ${num(atual.tmax_c)} °C` : "sem dados"} · ${variacao("tmed_c", "°C")}` };
+      ? { valor: chuvaPeriodo == null ? "—" : `${num(chuvaPeriodo)} mm`, rotulo: `de chuva em ${periodo} dias`, apoio: `${num(atual?.chuva_mm)} mm no dia · ${atual?.chuva_fonte === "apac" ? "estações APAC" : "modelo Open-Meteo"}` }
+      : { valor: tempPeriodo == null ? "—" : `${num(tempPeriodo)} °C`, rotulo: `de média em ${periodo} dias`, apoio: atual?.tmed_c != null ? `${num(atual.tmed_c)} °C no dia · ${num(atual.tmin_c)} a ${num(atual.tmax_c)} °C` : "sem dados no dia" };
   const campoGrafico = camada === "chuva" ? "chuva_mm" : camada === "temperatura" ? "tmed_c" : "horas_agua";
   const unidadeGrafico = camada === "chuva" ? "mm" : camada === "temperatura" ? "°C" : "h/dia";
-  const tituloGrafico = camada === "chuva" ? (chuva7 == null ? "Chuva diária em Recife" : `Chuva: ${num(chuva7)} mm nos últimos 7 dias`)
-    : camada === "temperatura" ? `Temperatura média: ${variacao("tmed_c", "°C")}` : `Água programada: ${variacao("horas_agua", "h/dia")}`;
+  const tituloGrafico = camada === "chuva" ? "Chuva diária em Recife"
+    : camada === "temperatura" ? "Temperatura média diária" : `Água programada: ${variacao("horas_agua", "h/dia")}`;
   const linhasTabela = useMemo(() => resumo.filter((x) => x.data <= dia).slice(-14).reverse(), [resumo, dia]);
   const textoGrafico = `${tituloGrafico}. Valor em ${dataBR(dia)}: ${num(atual?.[campoGrafico])} ${unidadeGrafico}. A tabela a seguir traz os últimos 14 dias.`;
 
@@ -258,17 +271,12 @@ export default function Mapa({ camada }: { camada: Camada }) {
       <div class="mapa-area">
         <div ref={alvo} class="mapa" role="application" aria-label="Mapa de Recife" />
         <BotaoExpandir />
-        {camada === "abastecimento" && <div class="abast-controles">
-          <span>Período</span>
-          <div class="janelas" role="group" aria-label="Período de análise">
-            {JANELAS_ABAST.map(([j, n]) => <button key={j} class={j === janelaAbast ? "ativo" : ""} aria-pressed={j === janelaAbast} onClick={() => setJanelaAbast(j)}>{n}</button>)}
-          </div>
-        </div>}
+        <div class="abast-controles"><span>Período</span><SeletorPeriodo /></div>
         <div class="legenda">
-          <span>{camada === "abastecimento" ? "Tendência a estocar água" : c.un}</span>
+          <span>{camada === "abastecimento" ? "Tendência a estocar água" : camada === "chuva" ? `mm em ${periodo} dias` : `°C, média de ${periodo} dias`}</span>
           {camada === "abastecimento" ? <ul class="classes">{[...NIVEIS].reverse().map((n) => <li key={n.nome}><i style={{ background: n.cor }} />{n.nome}</li>)}</ul> : <>
             <div class="barra-legenda" style={{ background: `linear-gradient(90deg, ${c.escala.map((e) => e[1]).join(",")})` }} />
-            <div class="rotulos"><span>{c.escala[0][0]}</span><span>{c.escala[c.escala.length - 1][0]}</span></div>
+            <div class="rotulos"><span>{escalaDe(camada, periodo)[0][0]}</span><span>{escalaDe(camada, periodo)[c.escala.length - 1][0]}</span></div>
             <small class="linha-legenda">escala contínua</small></>}
           <small class="linha-legenda"><i class="sem" /> sem dados</small>
           {camada === "abastecimento" && <small class="linha-legenda"><i class="pendente" /> calendário não publicado</small>}
@@ -291,7 +299,7 @@ export default function Mapa({ camada }: { camada: Camada }) {
           })}</ul>
           <p class="sub">% das economias. A relação com criadouros é uma hipótese e ainda precisa ser validada com as ovitrampas.</p>
         </section>}
-        {sel && dia && <Serie key={`${sel.tipo}/${sel.id}`} sel={sel} dia={dia} camada={camada} expandida={expandida} metricas={camada === "abastecimento" && sel.tipo === "area" ? resp?.detalhe?.[sel.id] : undefined} diasMetricas={janelaAbast} onFechar={voltarAoGeral} />}
+        {sel && dia && <Serie key={`${sel.tipo}/${sel.id}`} sel={sel} dia={dia} camada={camada} expandida={expandida} metricas={camada === "abastecimento" && sel.tipo === "area" ? resp?.detalhe?.[sel.id] : undefined} diasMetricas={periodo} onFechar={voltarAoGeral} />}
         <h2>{tituloGrafico}</h2>
         <div ref={grafico} class="grafico" role="img" aria-label={textoGrafico} />
         <details class="tabela-alt"><summary>Ver dados em tabela</summary>
