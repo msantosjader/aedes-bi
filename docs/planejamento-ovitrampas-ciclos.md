@@ -65,7 +65,7 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Nenhuma carga de Pernambuco ou de leituras de ovos deve começar sem pedido explícito.
 
-**Próximo passo:** O06, criar pessoas com matrícula e nome. As tarefas O01 a O05 e O38 estão concluídas.
+**Próximo passo:** O07, criar ciclos e calendários. As tarefas O01 a O06 e O38 estão concluídas.
 
 ## 4. Regras de dados
 
@@ -178,6 +178,16 @@ Fórmulas das [Diretrizes Nacionais de 2025](https://bvsms.saude.gov.br/bvs/publ
 - Pessoas começam só com **matrícula e nome**. O técnico de laboratório pode ficar sem matrícula até ser preenchida.
 - Agente, técnico e aprovador ficam registrados em cada visita, leitura e aprovação.
 - Quem contou uma palheta não aprova a própria leitura.
+
+### Pessoas
+
+- A **matrícula** identifica a pessoa. Mesmo nome com matrículas diferentes continua como pessoas diferentes.
+- A mesma matrícula com nome abreviado é ligada automaticamente, e o cadastro usa a versão mais completa.
+- Vão para revisão: nome divergente na mesma matrícula, variação de escrita, matrícula fora do padrão e registro sem matrícula.
+- Matrícula fora do padrão não é corrigida por suposição.
+- Toda grafia original fica em `org.pessoa_alias`.
+
+Na simulação com as planilhas, 896 das 1.055 grafias de agentes foram ligadas automaticamente, e 159 ficaram para revisão. Os 11 técnicos de laboratório aparecem sem matrícula. A lista está em `base/ovitrampas/pessoas_revisao.csv`, fora do Git, por conter dados pessoais.
 
 ### Endereços e coordenadas com histórico
 
@@ -296,7 +306,7 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 |---|---|---|---|
 | O04 | Criar distritos, bairros, microáreas e relação com hexágonos | `feat/territorio-distritos` | Concluída: 8 DS, 94 bairros e 401 hexágonos com frações que somam 1 |
 | O05 | Versionar o cadastro `vig` | `feat/cadastro-ovitrampas` | Concluída: estrutura final na migração 036 e schema provisório preservado |
-| O06 | Criar pessoas com matrícula e nome | `feat/pessoas-matricula` | Grafias ligadas por alias, com conflitos em lista de revisão |
+| O06 | Criar pessoas com matrícula e nome | `feat/pessoas-matricula` | Concluída: estrutura na migração 037 e normalizador testado. Nomes entram pelo ETL |
 | O07 | Criar ciclos e calendários | `feat/ciclos-calendario` | Ciclos de 2024 a 2026 com instalação e coleta previstas |
 | O08 | Criar palheta, visita, remessa, leitura e aprovação | `feat/modelo-palheta` | Restrições impedem duplicidade e autoaprovação |
 | O09 | Criar o modelo de EDL | `feat/modelo-edl` | Ponto, instalação, unidade e manutenção separados |
