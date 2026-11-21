@@ -4,13 +4,15 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { api, dataBR, num, rotuloPeriodo, somaDias } from "./api";
 import BotaoExpandir from "./BotaoExpandir";
 import Epi, { DOENCAS } from "./Epi";
-import { useDia, useExpandida } from "./estado";
+import { useDia, useExpandida, usePeriodo } from "./estado";
 import LinhaTempo from "./LinhaTempo";
-import { VISTA_RECIFE } from "./mapaBase";
+import { sincronizarVista, vistaInicial } from "./mapaBase";
+import SeletorPeriodo from "./SeletorPeriodo";
 
 const CLASSES: [number, string, string][] = [[0, "#eef6ff", "0"], [0.001, "#c9e4ff", "até 10"], [10, "#8ccbff", "10 a 50"], [50, "#3c9df2", "50 a 100"], [100, "#0a63bd", "100 a 300"], [300, "#05234b", "300 ou mais"]];
 const COR: any = ["case", ["==", ["feature-state", "v"], null], "#9aa6b5", ["step", ["to-number", ["feature-state", "v"]], CLASSES[0][1], ...CLASSES.slice(1).flatMap((c) => [c[0], c[1]])]];
-const JANELAS = [[1, "1 sem."], [4, "4 sem."], [12, "12 sem."], [52, "52 sem."]] as const;
+// Os dados são semanais: cada período usa as semanas fechadas mais próximas.
+const SEMANAS = { 7: 1, 15: 2, 30: 4 } as const;
 const RECIFE = "2611606";
 
 function Multiplos({ dia, municipio }: { dia: string; municipio: string }) {
@@ -46,7 +48,8 @@ export default function Arboviroses() {
   const [dia, setDia] = useDia();
   const [expandida] = useExpandida();
   const [doenca, setDoenca] = useState("todas");
-  const [janela, setJanela] = useState(4);
+  const [diasPeriodo] = usePeriodo();
+  const janela = SEMANAS[diasPeriodo];
   const [municipio, setMunicipio] = useState(RECIFE);
   const [res, setRes] = useState<any>(null);
   const [erro, setErro] = useState("");
@@ -54,9 +57,10 @@ export default function Arboviroses() {
 
   useEffect(() => { api("/api/v1/meta").then((m) => { setMeta(m); setDia((d) => d || m.hoje); }).catch((e) => setErro(e.message)); }, []);
   useEffect(() => {
-    const m = new maplibregl.Map({ container: alvo.current!, style: "https://tiles.openfreemap.org/styles/positron", ...VISTA_RECIFE, attributionControl: { compact: true } });
+    const m = new maplibregl.Map({ container: alvo.current!, style: "https://tiles.openfreemap.org/styles/positron", ...vistaInicial(alvo.current!), attributionControl: { compact: true } });
     mapa.current = m;
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    sincronizarVista(m);
     const ajuste = new ResizeObserver(() => m.resize());
     ajuste.observe(alvo.current!);
     m.on("load", async () => {
@@ -111,7 +115,7 @@ export default function Arboviroses() {
       <section class="arbo-mapa">
         <div class="arbo-filtros">
           <div class="janelas" role="group" aria-label="Doença">{DOENCAS.map(([k, n]) => <button key={k} class={k === doenca ? "ativo" : ""} aria-pressed={k === doenca} onClick={() => setDoenca(k)}>{n}</button>)}</div>
-          <div class="janelas" role="group" aria-label="Período acumulado">{JANELAS.map(([j, n]) => <button key={j} class={j === janela ? "ativo" : ""} aria-pressed={j === janela} onClick={() => setJanela(j)}>{n}</button>)}</div>
+          <SeletorPeriodo />
         </div>
         <div class="arbo-canvas">
           <div ref={alvo} class="mapa" role="application" aria-label={`Mapa de Pernambuco: ${nomeDoenca}, incidência por 100 mil habitantes, ${periodo}`} />

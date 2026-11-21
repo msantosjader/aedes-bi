@@ -42,3 +42,26 @@ export function useExpandida(): [boolean, typeof definirExpandida] {
   }, []);
   return [v, definirExpandida];
 }
+
+export const PERIODOS = [7, 15, 30] as const;
+export type Periodo = (typeof PERIODOS)[number];
+const CHAVE_PERIODO = "aedes.periodo";
+let periodo: Periodo = (() => { try { const v = Number(localStorage.getItem(CHAVE_PERIODO)); return PERIODOS.includes(v as Periodo) ? (v as Periodo) : 7; } catch { return 7; } })();
+const ouvintesPeriodo = new Set<(p: Periodo) => void>();
+
+function definirPeriodo(p: Periodo) {
+  periodo = p;
+  try { localStorage.setItem(CHAVE_PERIODO, String(p)); } catch { /* preferência opcional */ }
+  ouvintesPeriodo.forEach((f) => f(p));
+}
+
+/** Período de análise, compartilhado entre as abas com mapa. */
+export function usePeriodo(): [Periodo, (p: Periodo) => void] {
+  const [v, setV] = useState(periodo);
+  useEffect(() => {
+    ouvintesPeriodo.add(setV);
+    setV(periodo);
+    return () => { ouvintesPeriodo.delete(setV); };
+  }, []);
+  return [v, definirPeriodo];
+}
