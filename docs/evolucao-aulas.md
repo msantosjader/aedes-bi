@@ -1,5 +1,8 @@
 # Evolução a partir das aulas
 
+> Registro histórico. Para o funcionamento e as decisões vigentes em 21/11/2026, consulte o [guia operacional](guia-operacional.md).
+
+
 Análise de 21/11/2026 do material de Engenharia de Dados e de Análise e Visualização de Dados (AVD), aplicada ao Aedes BI.
 
 ## 1. Resumo
