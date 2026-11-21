@@ -1,0 +1,364 @@
+# Planejamento: ovitrampas, EDLs e ciclos de leitura
+
+Plano de 21/11/2026. Ele organiza o histórico da GEVACZ e a passagem do trabalho das planilhas para o Aedes BI. Complementa o [plano de Pernambuco](planejamento-pernambuco-fila-redis.md), sem alterar suas tarefas.
+
+## 1. Objetivo
+
+1. Ter um cadastro único e auditável de ovitrampas, EDLs, ciclos e pessoas.
+2. Importar o histórico de 2024 a 2026 sem perder o valor original.
+3. Permitir abrir e fechar ciclos e registrar palhetas no web app.
+4. Transformar a Visão Geral no painel de vigilância entomológica.
+5. Oferecer a visão por **hexágono ou distrito sanitário** em todos os dados em que isso for válido.
+
+## 2. Regras de trabalho
+
+- **Nenhuma carga de leituras sem autorização explícita.** A carga é a tarefa O15.
+- Uma tarefa por branch, com merge `--no-ff` em `main`.
+- `base/`, `.env` e segredos não entram no Git.
+- Todo valor corrigido mantém o original, a regra aplicada e a confiança.
+- Leituras aprovadas não são sobrescritas. Correções geram nova versão.
+- Endereço, nome e matrícula não aparecem em painéis abertos.
+- Interface em português, datas em dd/mm/aaaa, acessível em tema claro e escuro.
+
+## 3. Situação atual
+
+### Fontes
+
+| Fonte | Conteúdo |
+|---|---|
+| Planilhas 2024 e 2025 | Um arquivo por DS, uma aba por bairro, três colunas por ciclo |
+| Planilha 2026 | Formato longo, 12 ciclos digitados, com datas do fluxo do laboratório |
+| Georreferenciamento 2026 | ID, endereço, quarteirão, agente e coordenadas |
+| Shapefiles 2026 | Posição das ovitrampas, por DS e bairro |
+| Base de distritos | 8 distritos e 94 bairros |
+| Total de EDL | Locais, unidades e parte das datas de instalação |
+| Treinamentos | Fichas, calendário, fluxo e índices |
+
+### Resultado da auditoria
+
+| Item | Resultado |
+|---|---:|
+| Ovitrampas | 2.871 |
+| Leituras com ovos em 2024 | 50.301 |
+| Leituras com ovos em 2025 | 50.405 |
+| Leituras com ovos em 2026 | 29.462 |
+| Códigos históricos ligados ao código atual | 278 |
+| Ovitrampas novas em 2026 | 621 |
+| Posições pelo shapefile | 2.867 |
+| Posições pelo Excel, validadas por bairro e rua | 4 |
+| Ovitrampas sem posição | 0 |
+| Pendências de cadastro com as regras da seção 4 | 0 |
+| EDLs na planilha / no PDF | 1.431 / 1.416, em 379 locais na planilha |
+
+### Estado no banco
+
+O schema `vig` contém apenas o cadastro: `armadilha`, `armadilha_codigo`, `armadilha_local` e `pendencia_cadastro`. **Ele foi criado fora das migrações e ainda não está versionado.** As leituras de ovos **não** foram carregadas.
+
+O banco ainda mostra 47 pendências e 31 posições pelo Excel, anteriores às regras finais desta seção e da seção 4. **Esse cadastro é provisório.** O ETL das tarefas O10 a O14 e O41 deve reconstruí-lo a partir dos arquivos originais, sem depender dos scripts avulsos.
+
+Os scripts de geração e as listas de pendências estão em `base/ovitrampas/`, fora do Git.
+
+### Relação com o plano de Pernambuco
+
+- As tarefas T30 a T32 estão concluídas, e a última migração da `main` é a `034`. As migrações deste plano começam na `035`.
+- As frentes são independentes. Este plano não depende da T13 nem da carga histórica de Pernambuco (T18 e T19).
+- O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
+- Nenhuma carga de Pernambuco ou de leituras de ovos deve começar sem pedido explícito.
+
+**Próximo passo:** O02, validar as regras com a GEVACZ. As tarefas O04 a O09, O38 e O39 podem começar em paralelo, porque só criam estrutura.
+
+## 4. Regras de dados
+
+### Identificação
+
+- Código oficial: **3 letras e 4 números**, como `AFG5001`.
+- Leitura do ID no shapefile, nesta ordem: `ID_OVT`, `OVITRAMPA`, `Name` e `FolderPath`.
+- Em alguns distritos, `FolderPath` contém o bairro, e não o ID.
+
+| Código antigo | Código atual | Quantidade |
+|---|---|---:|
+| `ND`, `VG`, `EM`, `IR`, `MG`, `ZU` | `NDT`, `VGM`, `EME`, `IRE`, `MGR`, `ZUM` | 181 |
+| `MC` em Morro da Conceição | `MCN` | 16 |
+| `VAR7xxxx` | `VARxxxx` | 76 |
+| `MCZ7026` a `MCZ7030` | `MCX7026` a `MCX7030` | 5 |
+
+### Coordenadas
+
+**Decisão: quando a ovitrampa se relaciona ao shapefile, vale o shapefile.** Divergência com o Excel, endereço sem número ou ponto perto de um limite não geram pendência. Se a GEVACZ apontar um erro, a posição é corrigida depois e a anterior fica no histórico.
+
+Sem relação com o shapefile, a ordem é: Excel convertido e validado pela rua, geocodificador e ponto representativo da rua.
+
+**Mangueira:** os 15 pontos do shapefile não têm ID, e as 15 ovitrampas são relacionadas uma a uma. Treze se ligam pela coordenada do Excel, a até 26 m. `MGR5012` e `MGR5013` têm coordenada inválida no Excel e ficam com os 2 pontos restantes, atribuídos pela rua do endereço (46 e 48 m). Essas duas entram com confiança média.
+
+**Sem shapefile:** `IMB6009`, `IMB6016`, `IPS6029` e `IBU8074` usam o Excel convertido, dentro do bairro e a até 68 m da rua.
+
+Limpeza do Excel: trocar vírgula por ponto, remover espaços e letras, recolocar o separador decimal quando faltar (`-81164942` → `-8.1164942`) e forçar latitude e longitude negativas.
+
+**Graus, minutos e segundos:** uma longitude entre `34.51` e `34.59` indica esse formato. Os valores vêm juntos, sem zero à esquerda, e terminam em milésimos de segundo:
+
+```text
+-7. 5954795   → 7° 59' 54,795"
+-34. 5516959  → 34° 55' 16,959"
+-8. 017729    → 8° 0' 17,729"
+```
+
+Fora do shapefile, a posição é validada pela rua do endereço, pelo bairro e pelo distrito.
+
+### Ciclos e datas
+
+- O calendário oficial marca a **instalação**. A coleta do ciclo N ocorre na data do ciclo N+1.
+- Em 2026, 92,9% das coletas ficam a até 3 dias dessa data.
+- Em 2024 e 2025, a referência é a mediana do ciclo até recebermos os calendários oficiais.
+- Para cada data, testar o mesmo dia e mês no ano anterior, atual e seguinte, e escolher o mais próximo da referência.
+
+| Resultado em 100.673 datas de 2024 e 2025 | Quantidade |
+|---|---:|
+| Ano corrigido | 11.029 |
+| Até 20 dias da referência: aceitar | 99.555 |
+| De 21 a 30 dias: aceitar com alerta | 592 |
+| Acima de 30 dias: revisão humana | 526 |
+
+Coletas de janeiro nos últimos ciclos pertencem legitimamente ao ano seguinte.
+
+### Status
+
+| Planilha | Ficha | Registro no sistema |
+|---|---|---|
+| F | Fechado | Visita sem acesso |
+| R | Recusado | Visita sem acesso |
+| D | Não aparece | Visita sem acesso |
+| E | OVT extraviada ou palheta extraviada | No histórico, `extraviada_nao_especificada`. No app, separar |
+| Não aparece | OVT seca | Palheta sem leitura válida |
+| REC, REC-2025, REC-2026 | Palheta recuperada | Recuperada, com ciclo de origem |
+
+### Indicadores
+
+- **IPO** = armadilhas positivas / examinadas × 100.
+- **IDO** = ovos / armadilhas positivas. Essa fórmula reproduz 93,8% das 1.214 células bairro-ciclo do consolidado de 2025.
+- **Ovos por armadilha examinada** entra como indicador complementar.
+- Um hexágono sem armadilha aparece como “sem armadilha”, nunca como zero.
+
+## 5. Modelo de dados
+
+| Área | Tabelas |
+|---|---|
+| Território | `ref.distrito_sanitario`, `ref.bairro`, `ref.microarea`, `ref.hexagono_distrito` |
+| Pessoas | `org.pessoa` (matrícula e nome), `org.pessoa_alias` |
+| Locais | `vig.local`, `vig.local_versao` (endereço e coordenadas de ovitrampas e EDLs) |
+| Cadastro | `vig.armadilha`, `vig.armadilha_codigo`, `vig.armadilha_instalacao`, `vig.armadilha_responsavel`, `vig.pendencia_cadastro` |
+| Ciclo | `vig.ciclo`, `vig.ciclo_distrito` |
+| Operação | `vig.palheta`, `vig.visita`, `vig.remessa`, `vig.remessa_palheta` |
+| Laboratório | `vig.leitura`, `vig.aprovacao` |
+| EDL | `vig.edl_ponto`, `vig.edl_instalacao`, `vig.edl_unidade`, `vig.edl_manutencao` |
+| Auditoria | `vig.evento`, `vig.processamento` |
+| Importação | `stg.gevacz_arquivo`, `stg.gevacz_linha`, `stg.correcao`, `stg.decisao_manual`, `stg.pendencia` |
+| Publicação | `gold.ovt_palheta_ciclo`, `gold.ovt_territorio_ciclo`, `gold.ovt_contexto_ciclo`, `gold.ciclo_operacao` |
+
+- A unidade central é a **palheta em um ciclo**, única por armadilha e ciclo.
+- Pessoas começam só com **matrícula e nome**. O técnico de laboratório pode ficar sem matrícula até ser preenchida.
+- Agente, técnico e aprovador ficam registrados em cada visita, leitura e aprovação.
+- Quem contou uma palheta não aprova a própria leitura.
+
+### Endereços e coordenadas com histórico
+
+Ovitrampas e EDLs usam a mesma estrutura:
+
+| Tabela | Papel | Campos principais |
+|---|---|---|
+| `vig.local` | Um lugar físico | id, tipo |
+| `vig.local_versao` | O que sabemos sobre esse lugar | local_id, versão, endereço, número, bairro, quarteirão, geom, tipo_alteracao, motivo, procedência, autor, registrado_em, vigente |
+| `vig.armadilha_instalacao` | Período da ovitrampa em um lugar | armadilha_id, local_id, início, fim, precisão da data, motivo |
+| `vig.edl_instalacao` | Período da EDL em um lugar | edl_ponto_id, local_id, início, fim, precisão da data, motivo |
+
+A palheta e a manutenção da EDL apontam para a **instalação**. Assim, o sistema distingue os dois casos:
+
+| Caso | O que muda | Efeito nas análises |
+|---|---|---|
+| **Correção:** o ponto estava registrado errado | Nova versão do **mesmo local** | Todo o histórico passa a ser analisado no ponto corrigido |
+| **Mudança de local:** a armadilha foi fisicamente movida | Fecha a instalação e abre outra em **novo local** | Cada leitura fica no local em que foi feita, e a série mostra a mudança |
+
+- Nenhuma versão é apagada. A anterior deixa de ser vigente e continua consultável.
+- Uma correção reprocessa os ciclos afetados e gera nova versão publicada.
+- Uma mudança não reprocessa o passado.
+- O código da armadilha continua o mesmo nos dois casos.
+- Se a data exata da mudança for desconhecida, registra-se o ciclo e a precisão da data.
+
+### Procedência
+
+Todo dado responde de onde veio e o que foi feito com ele:
+
+- **Arquivo:** caminho no object storage, hash, data de recebimento e fonte.
+- **Registro:** aba, linha, coluna, ou arquivo e feição do shapefile. No app: usuário e tela.
+- **Valor:** original e final.
+- **Tratamento:** regra, versão da regra, confiança e, se houver, decisão manual.
+- **Processamento:** `vig.processamento` guarda execução do Prefect, versão do código, regras, insumos, totais, status e ciclo. Cada linha `gold` aponta para esse registro.
+
+### ETL automático
+
+O pipeline decide sozinho o destino de cada registro, sem script manual:
+
+```text
+RustFS (originais) → leitura → normalização → regras e validação
+  → aceito | aceito com alerta | pendência | rejeitado com motivo
+  → tabelas finais → gold
+```
+
+- Roda pelo Prefect, com modo de **simulação** que gera o relatório sem gravar nas tabelas finais.
+- É idempotente: repetir o mesmo arquivo com as mesmas regras não duplica nem altera dados.
+- Detecta arquivo novo ou alterado pelo hash.
+- Registros com problema não interrompem a carga dos demais e ficam em pendência.
+- **Decisões manuais ficam em `stg.decisao_manual`** e são reaplicadas em toda execução, para uma nova rodada não desfazer correções.
+- De-para de códigos, calendários e regras ficam versionados no projeto, não dentro de planilhas ou scripts avulsos.
+- A publicação só ocorre se os totais conciliarem.
+
+## 6. Fluxo do ciclo
+
+```text
+planejado → em campo → em coleta → no laboratório → em conferência
+          → fechado por DS → publicado → reaberto com motivo → nova versão
+```
+
+**Ao fechar um ciclo:**
+
+1. Validar pendências, datas, duplicidades e desfecho de todas as palhetas.
+2. Congelar a versão e registrar quem fechou.
+3. Enfileirar o fluxo `ciclo-fechado` no Prefect.
+4. Exportar a versão para Parquet no RustFS.
+5. Calcular IPO, IDO, ovos por examinada, cobertura e perdas.
+6. Agregar por hexágono, bairro, DS e município.
+7. Cruzar chuva, temperatura e abastecimento entre instalação e coleta.
+8. Calcular a exposição às EDLs ativas na data.
+9. Validar os totais e publicar de forma atômica.
+10. Registrar a qualidade, invalidar o cache e avisar os responsáveis.
+
+O processamento é idempotente por `ciclo + versão`. Uma recuperação tardia reabre o ciclo e gera nova versão.
+
+## 7. Hexágono e distrito
+
+Dos 401 hexágonos de Recife, 300 ficam em um único DS e 101 cruzam limites. O distrito **não** é a soma dos hexágonos.
+
+| Dado | Agregação por distrito |
+|---|---|
+| Ovitrampas | Distrito do cadastro |
+| EDLs | Distrito do local |
+| Chuva e temperatura | Média ponderada pela fração de área |
+| Abastecimento | Economias × fração da área no DS |
+| InfoDengue | Não existe por distrito. Mostrar o valor municipal identificado |
+
+## 8. Tarefas
+
+### Fase 0. Regras
+
+| ID | Tarefa | Branch | Pronto quando |
+|---|---|---|---|
+| O01 | Documentar plano e tarefas | `docs/planejamento-ovitrampas` | Concluída: plano e situação atual na `main` |
+| O02 | Validar as regras com a GEVACZ | `docs/regras-gevacz` | Perguntas da seção 10 respondidas e registradas |
+| O03 | Registrar as decisões de dados | `docs/decisoes-ovitrampas` | Regras aprovadas em `decisoes-dados.md` |
+
+### Fase 1. Estrutura versionada
+
+| ID | Tarefa | Branch | Pronto quando |
+|---|---|---|---|
+| O04 | Criar distritos, bairros, microáreas e relação com hexágonos | `feat/territorio-distritos` | 8 DS, 94 bairros e 401 hexágonos com frações que somam 1 |
+| O05 | Versionar o cadastro `vig` | `feat/cadastro-ovitrampas` | Migração cria a estrutura final e substitui com segurança o schema provisório |
+| O06 | Criar pessoas com matrícula e nome | `feat/pessoas-matricula` | Grafias ligadas por alias, com conflitos em lista de revisão |
+| O07 | Criar ciclos e calendários | `feat/ciclos-calendario` | Ciclos de 2024 a 2026 com instalação e coleta previstas |
+| O08 | Criar palheta, visita, remessa, leitura e aprovação | `feat/modelo-palheta` | Restrições impedem duplicidade e autoaprovação |
+| O09 | Criar o modelo de EDL | `feat/modelo-edl` | Ponto, instalação, unidade e manutenção separados |
+| O38 | Criar locais versionados de ovitrampas e EDLs | `feat/locais-historico` | Correção e mudança de local testadas, sem perder versões |
+| O39 | Criar a estrutura de procedência e processamento | `feat/procedencia` | Todo registro final leva à origem, à regra e à execução |
+
+### Fase 2. Importação do histórico
+
+| ID | Tarefa | Branch | Pronto quando |
+|---|---|---|---|
+| O40 | **Subir os arquivos históricos da GEVACZ para o object storage** | `feat/gevacz-bronze` | Planilhas, shapefiles e PDFs no RustFS, em área privada, com manifesto e hash, sem arquivos temporários |
+| O10 | Implementar leitores e normalização de IDs e coordenadas | `feat/gevacz-leitores` | Leem do RustFS, com testes de formatos, graus e de-para |
+| O11 | Implementar a correção de datas | `feat/gevacz-datas` | Resultado confere com a seção 4, com original preservado |
+| O12 | Implementar o mapeamento de status | `feat/gevacz-status` | Todo status tem destino ou pendência |
+| O13 | Criar a simulação de importação | `feat/gevacz-simulacao` | Relatório completo sem gravar em tabelas finais |
+| O14 | Conciliar com os consolidados | `analise/gevacz-conciliacao` | Diferenças explicadas por bairro e ciclo |
+| O41 | Orquestrar o ETL completo no Prefect | `feat/gevacz-etl` | Executa sozinho do RustFS às tabelas, com simulação, idempotência, pendências e decisões manuais preservadas |
+| O15 | **Carregar as leituras pelo ETL, com autorização** | `feat/gevacz-carga` | 130.168 leituras com origem rastreável e carga idempotente |
+| O16 | Importar as EDLs | `feat/gevacz-edls` | Locais e unidades conciliados com a GEVACZ |
+
+### Fase 3. Processamento
+
+| ID | Tarefa | Branch | Pronto quando |
+|---|---|---|---|
+| O17 | Calcular os indicadores por palheta e território | `feat/ovt-gold` | IPO e IDO conferem com a conciliação |
+| O18 | Agregar por hexágono, bairro, DS e município | `feat/ovt-territorio` | Totais fecham entre os níveis |
+| O19 | Cruzar clima, abastecimento e EDLs no período de exposição | `feat/ovt-contexto` | Janelas usam instalação e coleta reais |
+| O20 | Integrar a etapa aos motores | `feat/ovt-motor` | Validação e publicação atômica no contrato atual |
+| O42 | Reprocessar os ciclos afetados por correção de local | `feat/ovt-reprocessamento` | Correção recalcula o histórico, e mudança de local preserva o passado |
+
+### Fase 4. Painéis
+
+| ID | Tarefa | Branch | Pronto quando |
+|---|---|---|---|
+| O21 | Criar o filtro global Hexágono ou Distrito | `feat/filtro-territorial` | Vale nos mapas e mantém a escolha ao recarregar |
+| O22 | Transformar a Visão Geral em vigilância entomológica | `feat/visao-entomologica` | Situação do ciclo, cobertura, perdas e DS críticos |
+| O23 | Criar o mapa de ovitrampas | `feat/mapa-ovitrampas` | Ciclo, indicador e “sem armadilha” corretos |
+| O24 | Criar o painel de operação | `feat/painel-operacao` | Andamento, pendências e tempos por DS |
+| O25 | Criar o painel de EDLs | `feat/painel-edl` | Locais, cobertura e manutenção atrasada |
+
+### Fase 5. Operação no web app
+
+| ID | Tarefa | Branch | Pronto quando |
+|---|---|---|---|
+| O26 | Definir e implementar o acesso | `feat/acesso-operacional` | Área operacional protegida e painéis sem dados pessoais |
+| O27 | Criar a auditoria de eventos | `feat/auditoria-eventos` | Toda alteração registra autor, antes e depois |
+| O28 | Abrir e administrar ciclos | `feat/ciclos-admin` | Abertura gera as palhetas das armadilhas ativas |
+| O29 | Registrar instalação, coleta, visita e recuperação | `feat/ciclo-campo` | Funciona no celular e aplica as regras da ficha |
+| O30 | Registrar remessas e leituras do laboratório | `feat/ciclo-laboratorio` | Lançamento em lote com alerta de valor atípico |
+| O31 | Aprovar e devolver leituras | `feat/ciclo-aprovacao` | Autoaprovação bloqueada e motivo obrigatório na devolução |
+| O32 | Fechar e publicar o ciclo | `feat/ciclo-fechamento` | Fluxo completo da seção 6, testado e idempotente |
+| O33 | Reabrir com nova versão | `feat/ciclo-reabertura` | Versão anterior preservada e painéis atualizados |
+| O34 | Criar a tela de pendências de cadastro | `feat/pendencias-cadastro` | Pendências do ETL podem ser resolvidas no app e viram decisões manuais |
+| O43 | Atualizar endereço e coordenadas no app | `feat/locais-edicao` | Usuário escolhe correção ou mudança de local, informa motivo e consulta o histórico |
+
+### Fase 6. Implantação
+
+| ID | Tarefa | Branch | Pronto quando |
+|---|---|---|---|
+| O35 | Fazer o piloto em um DS por 2 ou 3 ciclos | `chore/piloto-ds` | Resultado confere com a planilha paralela |
+| O36 | Expandir aos 8 DS | `chore/expansao-ds` | Todos os DS operando no app |
+| O37 | Fechar guia operacional e treinamento | `docs/guia-ovitrampas` | Guia por papel publicado |
+
+## 9. Ordem de execução
+
+1. **O01 a O03:** documentação e regras.
+2. **O04 a O09, O38 e O39:** estrutura versionada, locais e procedência.
+3. **O40:** originais no object storage.
+4. **O10 a O14 e O41:** ETL automático, simulado e conciliado.
+5. **O15 e O16:** somente com autorização.
+6. **O17 a O20 e O42:** processamento.
+7. **O21 a O25:** painéis.
+8. **O26 a O34 e O43:** operação.
+9. **O35 a O37:** piloto e expansão.
+
+## 10. Perguntas para a GEVACZ
+
+1. `QT` é quarteirão?
+2. O que significam `REC-2025` e `REC-2026`, com e sem ovos? A contagem pertence ao ciclo original ou ao do resgate?
+3. Existem calendários oficiais de 2024 e 2025?
+4. `E` na planilha é armadilha ou palheta extraviada? O que conta como “perdida”?
+5. Tipo de imóvel: o que significam O, C e R?
+6. Quem aprova os valores hoje, e em qual etapa?
+7. Quem pode fechar e reabrir um ciclo? O fechamento é por DS?
+8. O IDO oficial multiplica por 100?
+9. Palheta seca ou com zero conta como examinada?
+10. Qual total de EDLs vale, 1.416 ou 1.431? Há histórico de instalação e retirada?
+11. O campo terá celular e internet, ou o app precisa funcionar sem conexão?
+12. Podem confirmar a posição de `MGR5012` e `MGR5013`?
+13. Quando uma ovitrampa muda de lugar, como isso é registrado hoje, e em qual data passa a valer?
+
+## 11. Decisões pendentes
+
+| Decisão | Recomendação | Quando |
+|---|---|---|
+| Acesso à área operacional | Painel agregado aberto e área operacional com login | Antes da O26 |
+| Tratamento de dados pessoais | Validar com a Prefeitura (LGPD) | Antes da O26 |
+| Publicação do ciclo | Parcial por DS, consolidado com os 8 fechados | Antes da O32 |
+| Uso em campo | Web responsiva, com modo offline avaliado após o piloto | Antes da O29 |
+| Autorização da carga histórica | Somente após a conciliação | Na O15 |
