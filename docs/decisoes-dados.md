@@ -83,3 +83,28 @@ Medições e comandos estão em [evolucao-aulas.md](evolucao-aulas.md#3-pyspark-
 **Decisão:** o fluxo `qualidade-dados` roda diariamente e registra 15 verificações de atualidade, validade, completude e consistência em `ops.qualidade_resultado`. O painel mostra o resumo e lista o que não passou.
 
 Alertas não bloqueiam a coleta, porque um dado bruto perdido não volta. O bloqueio acontece só na publicação de gold, quando a carga viola o contrato.
+
+## D07. Modelo canônico por território e fonte
+
+**Decisão:** as tabelas passam a ter nome de assunto, não de fornecedor. Estações, células e áreas guardam `municipio_ibge` e `fonte_id`, e os fatos herdam esse contexto pela chave da dimensão.
+
+| Camada | Tabelas principais |
+|---|---|
+| Referência | `ref.municipio`, `ref.fonte`, `ref.fonte_municipio`, `ref.estacao`, `ref.ponto_clima`, `ref.area_abastecimento`, `ref.grade_chuva` |
+| Silver | `chuva_estacao_dia_versao`, `chuva_estacao_leitura`, `chuva_estacao_qc`, `clima_celula_dia_versao`, `clima_celula_previsao`, `abastecimento_captura`, `abastecimento_evento`, `abastecimento_relatorio_versao`, `arbovirose_semana_versao` |
+| Gold | `chuva_celula_dia`, `abastecimento_area_dia`, `abastecimento_conferencia_mes`, `estacao_qc`, `v_clima_dia` |
+
+**Para incluir uma fonte:**
+
+1. Cadastrar em `ref.fonte` e os municípios atendidos em `ref.fonte_municipio`, com os parâmetros próprios.
+2. Criar um adaptador que grave a resposta original no bronze e traduza os campos para a silver canônica.
+3. Usar um id interno estável e guardar o id do fornecedor em `codigo_externo` ou `id_externo`.
+4. Manter campos exclusivos da fonte em JSON até que mais de uma fonte precise deles.
+
+**Limite atual:** APAC e InfoDengue já leem os parâmetros por município. Compesa, Open-Meteo e a grade de chuva ainda assumem Recife e precisam ser generalizados ao incluir outro município.
+
+## D08. Abastecimento vem do calendário diário da API
+
+O mapa usa os períodos do calendário (`ID_DIAS`), convertidos em horas por dia. Essa granularidade permite agregar por semana epidemiológica, mesmo atravessando meses. O relatório mensal serve só para conferência.
+
+As classes do mapa são: **0 h**, **até 3 h**, **até 12 h**, **mais de 12 h** e **24 h**. Períodos publicados até 23:59 contam como 24 h.
