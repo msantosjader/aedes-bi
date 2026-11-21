@@ -98,7 +98,7 @@ function App() {
         </div>
         <nav class="lateral-itens" aria-label="Análises">
           <div class="menu-linha">
-            {item("visao", "Visão geral", "menu-pai", aba === "visao" || (emPainel && !paineisAbertos))}
+            {item("visao", "Visão geral", `menu-pai${emPainel && !paineisAbertos ? " indireto" : ""}`, aba === "visao" || (emPainel && !paineisAbertos))}
             <button class="menu-grupo" aria-expanded={paineisAbertos} aria-controls="menu-paineis" aria-label={paineisAbertos ? "Recolher painéis" : "Mostrar painéis"} title={paineisAbertos ? "Recolher painéis" : "Mostrar painéis"} onClick={alternarPaineis}><Icone d={paineisAbertos ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} /></button>
           </div>
           <div id="menu-paineis" class={`menu-sub${paineisAbertos ? "" : " fechado"}`} role="group" aria-label="Painéis da Visão geral">{PAINEIS.map(([k, n]) => item(k, n))}</div>
