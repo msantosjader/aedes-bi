@@ -58,3 +58,28 @@ A API só lista períodos **com água**. Não existe registro de "sem água" nem
 - **Mês não publicado:** vale o período que existir. O restante aparece como "calendário não publicado".
 - **Dia não consultado:** sem dados.
 - **Manutenções:** são sinalizadas e não descontam horas.
+
+## D05. Motor de transformação plugável
+
+**Decisão:** a superfície de chuva é gerada por um motor escolhido no interruptor da aba **Processamento**, salvo em `ops.configuracao`. O padrão é `postgres`, e `spark` é opcional. Os dois gravam no mesmo contrato, e a API lê sempre `gold.chuva_celula_dia`.
+
+**Por quê:**
+
+- O volume atual não justifica Spark: com 402.203 linhas, o Postgres levou 3,9 s e o Spark 9,0 s.
+- O projeto precisa estar pronto para escalar. Em cerca de 4 milhões de linhas, os dois empataram neste ambiente.
+- O Spark exige Java e uma imagem de 3,68 GB, então não deve ser obrigatório para rodar a solução.
+
+**Regras:**
+
+- Motores são intercambiáveis somente se produzirem o mesmo resultado. Na validação, as 402.203 linhas foram idênticas.
+- O Spark roda em worker e fila próprios, ativados pelo perfil `spark` do Compose.
+- Se o Spark estiver indisponível ou falhar, o fluxo avisa e conclui em Postgres.
+- A publicação valida a carga e troca os dados em uma única transação.
+
+Medições e comandos estão em [evolucao-aulas.md](evolucao-aulas.md#3-pyspark-como-motor-plugável).
+
+## D06. Qualidade como etapa do pipeline
+
+**Decisão:** o fluxo `qualidade-dados` roda diariamente e registra 15 verificações de atualidade, validade, completude e consistência em `ops.qualidade_resultado`. O painel mostra o resumo e lista o que não passou.
+
+Alertas não bloqueiam a coleta, porque um dado bruto perdido não volta. O bloqueio acontece só na publicação de gold, quando a carga viola o contrato.
