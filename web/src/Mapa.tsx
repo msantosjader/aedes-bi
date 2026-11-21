@@ -13,7 +13,7 @@ import { CURSOR, eixosTempo } from "./grafico";
 import Serie, { type Selecao } from "./Serie";
 
 type Camada = "chuva" | "temperatura" | "abastecimento";
-type RespMapa = { estacoes?: Record<string, number>; entidade: "estacao" | "celula" | "area" | "grade"; fonte: string; status: string; valores: Record<string, number>; pendentes?: Record<string, number | null>; conferencia?: Record<string, "confirma" | "contradiz">; detalhe?: Record<string, any>; resumo?: any[]; areas?: number; dias?: number };
+type RespMapa = { estacoes?: Record<string, number>; entidade: "estacao" | "celula" | "area" | "grade"; fonte: string; status: string; valores: Record<string, number>; pendentes?: Record<string, number | null>; detalhe?: Record<string, any>; resumo?: any[]; areas?: number; dias?: number };
 
 const CAMADAS: Record<Camada, { nome: string; un: string; escala: [number, string][]; classes?: [string, string][] }> = {
   chuva: { nome: "Chuva", un: "mm", escala: [[0, "#e6f3ff"], [5, "#8ccbff"], [20, "#0587ff"], [50, "#054173"], [100, "#05234b"]] },
@@ -91,7 +91,6 @@ export default function Mapa({ camada }: { camada: Camada }) {
       m.addSource("grade", { type: "geojson", data: "/geo/grade.json?v=1", promoteId: "id" });
       m.addLayer({ id: "grade", type: "fill", source: "grade", layout: { visibility: "none" }, paint: { "fill-opacity": 0.78, "fill-outline-color": "rgba(255,255,255,0.28)" } });
       m.addLayer({ id: "areas-sem-agua", type: "line", source: "areas", "source-layer": "areas", layout: { visibility: "none" }, paint: { "line-color": "#4a0d0a", "line-width": 1.4, "line-opacity": ["case", ["boolean", ["feature-state", "z"], false], 1, 0] } });
-      m.addLayer({ id: "areas-contradiz", type: "line", source: "areas", "source-layer": "areas", layout: { visibility: "none" }, paint: { "line-color": "#d946ef", "line-width": 2.5, "line-opacity": ["case", ["boolean", ["feature-state", "c"], false], 1, 0] } });
       m.addLayer({ id: "limite", type: "line", source: "limite", paint: { "line-color": "#05234b", "line-width": 2 } });
       m.addLayer({ id: "estacoes", type: "circle", source: "estacoes", layout: { visibility: "none" }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 5, 13, 13], "circle-stroke-color": "#05234b", "circle-stroke-width": 1 } });
       for (const l of CAMADAS_MAPA) {
@@ -113,11 +112,6 @@ export default function Mapa({ camada }: { camada: Camada }) {
           const d = document.createElement("div"); d.textContent = det ? `${NIVEIS[det.nivel].nome} · ${num(det.h)} h/dia` : estado.p ? `Calendário não publicado${estado.u != null ? ` · último regime ${num(estado.u)} h/dia` : ""}` : v === null || v === undefined ? "Sem dados neste dia" : camadaAtual.current === "abastecimento" && v === 0 ? "Sem água (0 h)" : `${num(v)} ${CAMADAS[camadaAtual.current].un}`;
           el.append(t, d);
           if (det) { const x = document.createElement("small"); x.textContent = `${num(det.dias_sem, 0)} de ${num(det.dias, 0)} dias sem água · até ${num(det.seq_sem, 0)} seguidos`; el.append(x); }
-          if (camadaAtual.current === "abastecimento") {
-            const conf = dadosDia?.conferencia?.[idFeicao], r = document.createElement("small");
-            r.textContent = conf === "confirma" ? "Relatório da Compesa confirma o mês" : conf === "contradiz" ? "Relatório da Compesa contradiz o calendário" : "Relatório do mês ainda não disponível";
-            el.append(r);
-          }
           if (p.bairros) { const b = document.createElement("small"); b.textContent = p.bairros; el.append(b); }
           fecharPopup();
           const novo = new maplibregl.Popup({ maxWidth: "260px", closeOnClick: false });
@@ -190,15 +184,14 @@ export default function Mapa({ camada }: { camada: Camada }) {
     const atuais = new Map<string, Set<string>>([[fonte, new Set([...Object.keys(r.valores), ...Object.keys(pendentes)])]]);
     if (r.estacoes && fonte !== "estacoes") atuais.set("estacoes", new Set(Object.keys(r.estacoes)));
     for (const [f, ids] of aplicado.current) for (const id of ids) {
-      if (!atuais.get(f)?.has(id)) m.setFeatureState({ source: f, sourceLayer: camadaFonte(f), id }, { v: null, p: false, u: null, c: false, z: false });
+      if (!atuais.get(f)?.has(id)) m.setFeatureState({ source: f, sourceLayer: camadaFonte(f), id }, { v: null, p: false, u: null, z: false });
     }
-    for (const id of Object.keys(r.valores)) m.setFeatureState({ source: fonte, sourceLayer: camadaFonte(fonte), id }, { v: r.valores[id], p: false, u: null, c: r.conferencia?.[id] === "contradiz", z: r.detalhe?.[id]?.nivel === 4 });
-    for (const id of Object.keys(pendentes)) m.setFeatureState({ source: fonte, sourceLayer: camadaFonte(fonte), id }, { v: null, p: true, u: pendentes[id], c: r.conferencia?.[id] === "contradiz", z: false });
-    if (r.estacoes && fonte !== "estacoes") for (const id of Object.keys(r.estacoes)) m.setFeatureState({ source: "estacoes", id }, { v: r.estacoes[id], p: false, u: null, c: false });
+    for (const id of Object.keys(r.valores)) m.setFeatureState({ source: fonte, sourceLayer: camadaFonte(fonte), id }, { v: r.valores[id], p: false, u: null, z: r.detalhe?.[id]?.nivel === 4 });
+    for (const id of Object.keys(pendentes)) m.setFeatureState({ source: fonte, sourceLayer: camadaFonte(fonte), id }, { v: null, p: true, u: pendentes[id], z: false });
+    if (r.estacoes && fonte !== "estacoes") for (const id of Object.keys(r.estacoes)) m.setFeatureState({ source: "estacoes", id }, { v: r.estacoes[id], p: false, u: null });
     aplicado.current = [...atuais].map(([f, ids]) => [f, [...ids]]);
     for (const l of CAMADAS_MAPA) m.setLayoutProperty(l, "visibility", l === fonte || (l === "estacoes" && !!r.estacoes) ? "visible" : "none");
     m.setLayoutProperty("sem-area", "visibility", fonte === "areas" ? "visible" : "none");
-    m.setLayoutProperty("areas-contradiz", "visibility", fonte === "areas" ? "visible" : "none");
     m.setLayoutProperty("areas-sem-agua", "visibility", fonte === "areas" ? "visible" : "none");
     m.setPaintProperty(fonte, fonte === "estacoes" ? "circle-color" : "fill-color", cor(camada, indicador));
     if (r.estacoes) m.setPaintProperty("estacoes", "circle-color", cor(camada, indicador));
@@ -283,7 +276,6 @@ export default function Mapa({ camada }: { camada: Camada }) {
             <small class="linha-legenda">escala contínua</small></>}
           <small class="linha-legenda"><i class="sem" /> sem dados</small>
           {camada === "abastecimento" && <small class="linha-legenda"><i class="pendente" /> calendário não publicado</small>}
-          {camada === "abastecimento" && <small class="linha-legenda"><i class="contorno" /> contradiz o relatório</small>}
           {camada === "abastecimento" && <small class="linha-legenda"><i class="hachura" /> fora das áreas da Compesa</small>}
         </div>
       </div>

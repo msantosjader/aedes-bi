@@ -44,7 +44,7 @@ A superfície é uma estimativa. Ela não representa medição por bairro e pode
 | Quando existe | Antes e durante o mês | Só depois que o mês fecha |
 | Uso no Aedes BI | **Fonte do mapa** | **Conferência** do calendário |
 
-Em outubro de 2026, os dois coincidiram em 7.125 de 7.125 dias-área comparados. Uma diferença acima de 1 h em qualquer dia marca o mês da área como "contradiz o relatório".
+Em outubro de 2026, os dois coincidiram em 7.125 de 7.125 dias-área comparados. Uma diferença acima de 1 h em qualquer dia marca o mês da área como "contradiz o relatório". Essa conferência fica fora do painel analítico e permanece em `gold.abastecimento_conferencia_mes` para análise posterior.
 
 Ambos descrevem o abastecimento **programado**. Nenhum mede a água que chegou à torneira.
 
