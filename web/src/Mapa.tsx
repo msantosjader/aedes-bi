@@ -41,6 +41,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
   const cache = useRef(new Map<string, RespMapa>());
   const aplicado = useRef<[string, string[]][]>([]);
   const [pronto, setPronto] = useState(false);
+  const [viewBounds, setViewBounds] = useState("");
   const popup = useRef<maplibregl.Popup | null>(null);
   const painel = useRef<HTMLElement>(null);
   const respAtual = useRef<RespMapa | null>(null);
@@ -148,6 +149,11 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
         const visiveis = CAMADAS_MAPA.filter((l) => m.getLayoutProperty(l, "visibility") === "visible");
         if (!m.queryRenderedFeatures(e.point, { layers: visiveis }).length) voltarAoGeral();
       });
+      m.on("moveend", () => {
+        if (m.getZoom() < 11) { setViewBounds(""); return; }
+        const b = m.getBounds();
+        setViewBounds([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((v) => v.toFixed(4)).join(","));
+      });
       setPronto(true);
     });
     const ajuste = new ResizeObserver(() => m.resize());
@@ -195,23 +201,24 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
       }, cacheJanela.current.has(k) ? 0 : 90);
       return () => { vivo = false; clearTimeout(t); };
     }
-    const sufixo = `?dias=${periodo}&${consulta}`;
+    const bbox = viewBounds ? `&bbox=${encodeURIComponent(viewBounds)}` : "";
+    const sufixo = `?dias=${periodo}&${consulta}${bbox}`;
     const chave = `${camada}/${dia}${sufixo}`;
     const t = setTimeout(async () => {
       try {
-        const r = cache.current.get(chave) ?? (await api<RespMapa>(`/api/v1/mapa/${chave}`));
-        cache.current.set(chave, r);
+        const r = (viewBounds ? undefined : cache.current.get(chave)) ?? (await api<RespMapa>(`/api/v1/mapa/${chave}`));
+        if (!viewBounds) cache.current.set(chave, r);
         if (!vivo) return;
         aplicar(r);
         setResp(r); setErro("");
-        for (const n of [-1, 1]) {
+        if (!viewBounds) for (const n of [-1, 1]) {
           const d = somaDias(dia, n), k = `${camada}/${d}${sufixo}`;
           if (!cache.current.has(k) && meta && d >= meta.min && d <= meta.max) api<RespMapa>(`/api/v1/mapa/${k}`).then((x) => cache.current.set(k, x)).catch(() => {});
         }
       } catch (e: any) { if (vivo) setErro(e.message); }
     }, cache.current.has(chave) ? 0 : 90);
     return () => { vivo = false; clearTimeout(t); };
-  }, [pronto, camada, dia, periodo, consulta]);
+  }, [pronto, camada, dia, periodo, consulta, viewBounds]);
 
   function aplicar(r: RespMapa) {
     const m = mapa.current!;

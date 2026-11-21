@@ -5,8 +5,10 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log"
+	"math"
 	"net/http"
 	"os"
 	"strconv"
@@ -195,7 +197,34 @@ func (a *App) mapa(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	a.mapaJanela(w, r, camada, d, dias, ids)
+	bbox, err := mapaBBox(r.URL.Query().Get("bbox"))
+	if err != nil {
+		erro(w, 400, "área do mapa inválida")
+		return
+	}
+	a.mapaJanela(w, r, camada, d, dias, ids, bbox)
+}
+
+func mapaBBox(s string) (string, error) {
+	if s == "" {
+		return "", nil
+	}
+	partes := strings.Split(s, ",")
+	if len(partes) != 4 {
+		return "", errors.New("bbox inválido")
+	}
+	var v [4]float64
+	for i, p := range partes {
+		x, err := strconv.ParseFloat(p, 64)
+		if err != nil || math.IsNaN(x) || math.IsInf(x, 0) {
+			return "", errors.New("bbox inválido")
+		}
+		v[i] = x
+	}
+	if v[0] < -180 || v[2] > 180 || v[1] < -90 || v[3] > 90 || v[0] >= v[2] || v[1] >= v[3] {
+		return "", errors.New("bbox inválido")
+	}
+	return fmt.Sprintf("POLYGON((%f %f,%f %f,%f %f,%f %f,%f %f))", v[0], v[1], v[2], v[1], v[2], v[3], v[0], v[3], v[0], v[1]), nil
 }
 
 func (a *App) cidade(w http.ResponseWriter, r *http.Request) {
