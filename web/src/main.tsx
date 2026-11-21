@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { api, inicioSemana, type MetaAnalise } from "./api";
 import { definirDia } from "./estado";
 import LinhaTempo from "./LinhaTempo";
+import SeletorTerritorio from "./SeletorTerritorio";
+import { consultaTerritorio, useMunicipios, useTerritorio, type FonteCobertura } from "./territorio";
 import { alternarTema, useTema } from "./tema";
 import "./style.css";
 
@@ -89,17 +91,21 @@ function App() {
   const emPainel = PAINEIS.some((a) => a[0] === aba);
   const infodengue = aba === "infodengue";
   const compesa = aba === "abastecimento";
+  const [territorio, setTerritorio] = useTerritorio();
+  const municipios = useMunicipios();
+  const consulta = consultaTerritorio(territorio);
+  const cobertura: Record<string, FonteCobertura> = { chuva: "chuvas", temperatura: "clima", abastecimento: "compesa", infodengue: "infodengue" };
   useEffect(() => {
     if (!emPainel) return;
     let vivo = true;
-    api<MetaAnalise>("/api/v1/meta").then((dados) => {
+    api<MetaAnalise>(`/api/v1/meta?${consulta}`).then((dados) => {
       if (!vivo) return;
       setMeta(dados);
       setErroMeta("");
       definirDia((dia) => dia || dados.hoje);
     }).catch((e) => { if (vivo) setErroMeta(e.message); });
     return () => { vivo = false; };
-  }, [emPainel]);
+  }, [emPainel, consulta]);
   const semanaAtiva = meta && (meta.infodengue_ultima_semana ?? inicioSemana(meta.hoje));
   const max = infodengue ? semanaAtiva : meta?.max;
   const min = infodengue ? meta?.infodengue_inicio ?? semanaAtiva : meta?.min;
@@ -127,7 +133,7 @@ function App() {
         <nav class="lateral-admin" aria-label="Administração">{item("administracao", "Administração", "", aba === "administracao" || !!secaoAdmin)}</nav>
         <div class="lateral-base">
           <BotaoTema />
-          <span class="local rotulo">Recife, PE</span>
+          <span class="local rotulo">Pernambuco</span>
           <button class="lateral-alternar" aria-expanded={!recolhido} aria-label={recolhido ? "Expandir menu" : "Recolher menu"} title={recolhido ? "Expandir menu" : "Recolher menu"} onClick={alternar}><Icone d={recolhido ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6"} /></button>
         </div>
       </aside>
@@ -147,7 +153,8 @@ function App() {
             passo={infodengue ? 7 : 1} provisorioDesde={infodengue ? meta.infodengue_consolidacao_desde ?? undefined : undefined}
             previsaoDesde={infodengue || compesa ? null : meta.previsao_desde}
             pendencias={compesa ? meta.compesa_pendencias : undefined}
-            rotulos={infodengue ? { consolidado: "semanas anteriores", provisorio: "em consolidação" } : compesa ? null : undefined} />}
+            rotulos={infodengue ? { consolidado: "semanas anteriores", provisorio: "em consolidação" } : compesa ? null : undefined}
+            antes={<SeletorTerritorio valor={territorio} onChange={setTerritorio} municipios={municipios} cobertura={cobertura[aba]} />} />}
           {emPainel && !meta && erroMeta && <p class="alerta" role="alert">{erroMeta}</p>}
           <Suspense fallback={<p class="vazio">Carregando…</p>}>
             {CAMADAS.includes(aba) ? <Mapa camada={aba as any} meta={meta} /> : aba === "visao" ? <VisaoGeral /> : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses meta={meta} /> : <Tela />}

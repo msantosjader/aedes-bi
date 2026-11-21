@@ -73,10 +73,12 @@ def publicar(escopo: Escopo = Escopo()) -> int:
             FROM gold.chuva_celula_dia_carga""", (municipios,)).fetchone()
         atual = c.execute("""SELECT count(*) FROM gold.chuva_celula_dia d JOIN ref.grade_chuva g ON g.id = d.celula_id
                              WHERE g.municipio_ibge = ANY(%s)""", (municipios,)).fetchone()[0]
-        if not n or duplicadas or invalidas or fora:
+        if (not n and atual) or duplicadas or invalidas or fora:
             raise ValueError(f"carga rejeitada: linhas={n}, duplicadas={duplicadas}, inválidas={invalidas}, fora do escopo={fora}")
         if n < 0.9 * atual:
             raise ValueError(f"carga rejeitada: {n} linhas contra {atual} publicadas")
+        if not n:
+            return 0  # Território sem rede suficiente: o painel usa o modelo e indica a origem.
         c.execute("""DELETE FROM gold.chuva_celula_dia d USING ref.grade_chuva g
                      WHERE g.id = d.celula_id AND g.municipio_ibge = ANY(%s)""", (municipios,))
         c.execute("""INSERT INTO gold.chuva_celula_dia (celula_id, data, chuva_mm, n_estacoes, dist_media_km)

@@ -9,8 +9,8 @@ import importlib
 import logging
 import os
 
-from ..comum import conectar
-from .contrato import Escopo
+from ..comum import conectar, parametros_fonte
+from .contrato import MUNICIPIO_PADRAO, Escopo
 
 log = logging.getLogger("aedes.motores")
 MOTORES = ("postgres", "spark")
@@ -22,6 +22,11 @@ ETAPAS = {
     "chuva_qc": {"postgres": ("chuva_qc", "executar_postgres"), "spark": ("chuva_qc", "executar_spark")},
     "chuva_superficie": {"postgres": ("postgres", "executar"), "spark": ("spark", "executar")},
 }
+
+
+def municipios_ativos(fonte: str) -> tuple[str, ...]:
+    """Municípios mantidos pela atualização recorrente dessa fonte."""
+    return tuple(sorted(parametros_fonte(fonte))) or (MUNICIPIO_PADRAO,)
 
 
 def motor_configurado() -> str:

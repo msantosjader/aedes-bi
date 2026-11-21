@@ -19,7 +19,7 @@ export default function Epi({ dia, expandida, municipio = "2611606", doenca = "t
   useEffect(() => {
     let vivo = true;
     const t = setTimeout(() => {
-      api<any[]>(`/api/v1/epi?doenca=${doenca}&ate=${dia}&municipio=${municipio}`).then((l) => { if (vivo) { setLinhas(l); setErro(""); } }).catch((e) => vivo && setErro(e.message));
+      api<any[]>(`/api/v1/epi?doenca=${doenca}&ate=${dia}&municipios=${municipio}`).then((l) => { if (vivo) { setLinhas(l); setErro(""); } }).catch((e) => vivo && setErro(e.message));
     }, 200);
     return () => { vivo = false; clearTimeout(t); };
   }, [doenca, dia, municipio]);

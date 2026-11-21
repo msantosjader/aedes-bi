@@ -1,5 +1,8 @@
 # Decisões de dados
 
+> Registro histórico. Para o funcionamento e as decisões vigentes em 21/11/2026, consulte o [guia operacional](guia-operacional.md).
+
+
 Registro das escolhas que mudam os números exibidos no Aedes BI. Medições feitas em 21/11/2026.
 
 ## D01. Superfície de chuva usa somente estações automáticas
@@ -180,3 +183,16 @@ Toda etapa recebe um **território** (município ou UF), calcula em tabelas de c
 - O QC recalcula sempre o histórico do território, porque o teste de zero falso depende do mês e da rede.
 
 **Quando o processamento acontece:** a coleta agendada e a importação histórica já processam os dados ao final, sem ação manual. O botão **Processar agora** serve para recalcular depois de mudar uma regra ou o motor.
+
+## D16. Seleção territorial
+
+A importação e os painéis aceitam Recife, um ou vários municípios ou Pernambuco inteiro. As duas escolhas são independentes. Recife é o padrão e continua destacado.
+
+- Uma importação processa só os municípios escolhidos e roda uma por vez.
+- Ao terminar sem falha em uma fonte, os municípios passam a receber a atualização recorrente dessa fonte.
+- A APAC usa uma exportação estadual e separa as estações pelos seis primeiros dígitos do código, iguais aos do IBGE.
+- Fora de Recife, o clima usa um ponto do Open-Meteo por município.
+- Uma área da Compesa que cruza municípios tem uma parte em cada um. O mês publicado é avaliado no município dono da área. A coleta dessa área fica com o município dono.
+- Até 25 municípios, chuva e temperatura aparecem em hexágonos. Acima disso, aparecem por município.
+
+**Regra provisória de chuva fora de Recife:** um município com menos de 5 automáticas usa vizinhas a até 20 km. Ela deve ser substituída por um método que combine estações e Open-Meteo, porque chuvas localizadas tornam 20 km um raio grande demais.

@@ -42,7 +42,7 @@ def t_infodengue(doenca: str, semanas: int) -> dict:
 
 @task(name="qc-chuva", retries=1, retry_delay_seconds=120)
 def t_qc_chuva() -> dict:
-    return motores.executar_etapa("chuva_qc")
+    return motores.executar_etapa("chuva_qc", municipios=motores.municipios_ativos("apac"))
 
 
 @flow(name="apac-api")
@@ -56,7 +56,7 @@ def fluxo_apac_api() -> dict:
 def fluxo_apac_diario(dias: int = 62) -> dict:
     r = t_apac_diario(dias)
     q = t_qc_chuva()
-    g = motores.executar_etapa("chuva_superficie")
+    g = motores.executar_etapa("chuva_superficie", municipios=motores.municipios_ativos("apac"))
     get_run_logger().info("APAC diário: %s | QC: %s | Gold: %s", r, q, g)
     return r
 
@@ -64,7 +64,7 @@ def fluxo_apac_diario(dias: int = 62) -> dict:
 @flow(name="qc-chuva")
 def fluxo_qc_chuva() -> dict:
     r = t_qc_chuva()
-    g = motores.executar_etapa("chuva_superficie")
+    g = motores.executar_etapa("chuva_superficie", municipios=motores.municipios_ativos("apac"))
     get_run_logger().info("QC chuva: %s | Gold: %s", r, g)
     return r
 
@@ -79,7 +79,7 @@ def fluxo_qualidade() -> dict:
 
 @flow(name="gold-chuva")
 def fluxo_gold_chuva(motor: str | None = None) -> dict:
-    r = motores.executar_etapa("chuva_superficie", motor)
+    r = motores.executar_etapa("chuva_superficie", motor, municipios=motores.municipios_ativos("apac"))
     get_run_logger().info("Gold chuva: %s", r)
     return r
 

@@ -1,5 +1,8 @@
 # Aedes BI: plano inicial (chuva, temperatura e Compesa)
 
+> Registro histórico. Para o funcionamento e as decisões vigentes em 21/11/2026, consulte o [guia operacional](guia-operacional.md).
+
+
 Versão de 21/11/2026. Baseado em `base/` e em consultas somente leitura às APIs públicas feitas nesta data.
 
 ## 1. Objetivo do primeiro ciclo

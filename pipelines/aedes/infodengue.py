@@ -82,6 +82,7 @@ def coletar(doenca: str, inicio: date, fim: date, municipios: list[str] | None =
                                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""", novas)
         ing.gravadas = len(novas)
         return {"linhas": ing.lidas, "gravadas": ing.gravadas, "municipios": len(por_municipio), "falhas": len(falhas),
+                "municipios_falha": sorted(falhas),
                 "ultima_se": max((int(x["SE"]) for v in por_municipio.values() for x in v), default=None)}
 
 

@@ -1,0 +1,139 @@
+# Decisões e operação do Aedes BI
+
+Referência do código em 21/11/2026. O estado efetivo dos serviços, dos dados e do motor selecionado pode mudar. Consulte também o [planejamento de expansão](planejamento-pyspark-pe.md) e o [histórico das decisões de dados](decisoes-dados.md).
+
+## Escopo e arquitetura
+
+Os painéis e a importação aceitam Recife, um ou vários municípios ou Pernambuco inteiro, com Recife como padrão e sempre destacado. A carga completa do estado ainda não foi executada. Veja a decisão D16 em [decisões de dados](decisoes-dados.md). A grade de referência de Recife tem 401 hexágonos de 500 m de lado, compartilhados por chuva e temperatura e escolhidos para futuros cruzamentos com EDLs e ovitrampas. A grade não aumenta a resolução original das medições nem das previsões.
+
+As fontes são APAC, Open-Meteo, Compesa e InfoDengue. Respostas originais são armazenadas em Bronze no RustFS. Dados tratados e versões ficam em Silver no Postgres. Tabelas e visões Gold alimentam a API e os painéis. O Prefect orquestra tarefas e agendamentos.
+
+O Compose define Postgres/PostGIS, RustFS, servidor Prefect, aplicação e workers. Os serviços locais são expostos em loopback. O banco atende em 5433, RustFS em 9000 e 9001, Prefect em 4200 e aplicação em 8080. As variáveis necessárias estão em [../.env.example](../.env.example). O arquivo .env contém credenciais e não deve entrar no Git.
+
+## Processamento e PySpark
+
+O interruptor em Administração → Processamento grava o motor em ops.configuracao, na chave motor_transformacao. O padrão é postgres. A escolha do motor e a disponibilidade da fila Spark são estados distintos. A opção Spark exige o worker do perfil spark.
+
+| Etapa | Motor padrão | Alternativa |
+|---|---|---|
+| Coleta das fontes | Python e Prefect | A coleta continua em Python |
+| QC de chuva | Python | PySpark por rede |
+| Superfície de chuva | SQL no Postgres | PySpark |
+| Clima diário | Postgres | PySpark |
+| Consolidado InfoDengue | Python | PySpark |
+| Calendário e horas Compesa | Postgres | Ainda sem etapa PySpark |
+
+O worker Spark tem limite de quatro CPUs e 5 GB no Compose. Os padrões da sessão são local[4], 3 GB para o driver e oito partições de shuffle, configuráveis por SPARK_MASTER, SPARK_DRIVER_MEMORY e SPARK_SHUFFLE_PARTITIONS. O prazo padrão de espera é 1.800 segundos, ajustável por SPARK_TIMEOUT_S. Os workers de ingestão, transformação e Spark têm limites de concorrência de 3, 1 e 1.
+
+Quando a fila Spark está indisponível ou a execução retorna falha ou expira, o fluxo tenta o motor padrão e registra o motivo. Uma exceção ao iniciar a chamada ao Prefect pode falhar a etapa. A publicação usa tabelas de carga e validações próprias de cada etapa. A comparação entre motores foi realizada em testes e não acontece automaticamente em toda execução.
+
+Em Recife foram comparadas 402.203 linhas da superfície, 1.293 de InfoDengue e 9.639 de clima, com resultados idênticos entre motores nos testes registrados. Essas medições descrevem aquele ambiente e conjunto de dados. A Compesa continua pendente de implementação equivalente em Spark. Os detalhes estão no [planejamento](planejamento-pyspark-pe.md).
+
+A tela Processamento mostra a escolha, a disponibilidade do serviço, o progresso e o histórico. O botão Processar agora aciona o fluxo da superfície de chuva. O texto introdutório do interruptor menciona somente chuva, embora a tabela da tela também liste clima e InfoDengue.
+
+## Importação
+
+Em Administração → Importar, escolha o território, as fontes e o período. Roda uma importação por vez. O sistema cria etapas em ordem e registra progresso, contagens, tentativas e mensagens. Uma etapa com erro não impede a tentativa das seguintes. O resultado pode ser concluída, concluída com erros, falha ou cancelada. Retomar considera etapas pendentes, em execução, com falha ou canceladas. Cancelamento depende dos pontos de verificação de cada tarefa.
+
+| Fonte | Etapas planejadas |
+|---|---|
+| Chuva | Coleta APAC dividida por ano, QC e superfície. O QC e a superfície recalculam o histórico disponível do município. |
+| Clima | Histórico Open-Meteo até ontem, em blocos anuais, seguido da previsão de 16 dias. Cada coleta chama a publicação de clima. |
+| Compesa | Áreas, calendário por ano com margem de 14 dias e limite de 21 dias à frente, e relatório mensal por ano. O calendário atualiza horas diárias e conferência. |
+| InfoDengue | Coleta separada de dengue, chikungunya e zika, com publicação após cada doença. Na abrangência estadual, atualiza a referência de municípios de PE. |
+
+O período escolhido controla as coletas, com as exceções de previsão e margens acima. Confira mensagens e contagens por etapa. Coletas sem linhas podem terminar com aviso. Uma coleta InfoDengue pode registrar falhas parciais por município no resultado do adaptador.
+
+## Chuva e controle de qualidade
+
+A superfície usa leituras OK de estações automáticas sem alerta de viés. Em cada dia são exigidas pelo menos cinco automáticas aprovadas na rede. Para cada hexágono usa até quatro estações em um raio de 20 km, com peso inversamente proporcional ao quadrado da distância e distância mínima de 50 m. Convencionais continuam acessíveis como pontos. Na ausência de superfície, a camada usa chuva do Open-Meteo associada aos mesmos hexágonos. O dia corrente da APAC é excluído do QC diário por estar incompleto.
+
+O QC compara cada estação com a mediana de pelo menos três outras estações. Exige 180 dias válidos para avaliar uma estação. Marca pico quando ultrapassa 80 mm e a mediana da rede fica abaixo de 5 mm. Detecta meses de possível zero falso quando o total da estação fica abaixo de 15% da referência, com pelo menos 40 mm na rede. Há duas iterações e uma regra de ponte de até quatro meses. A razão acumulada em relação à rede fora de 0,70 a 1,60 gera alerta de viés quando há base suficiente. As flags e limiares estão em [../pipelines/aedes/qc_chuva.py](../pipelines/aedes/qc_chuva.py).
+
+O teste que oculta cada estação automática encontrou erro absoluto médio de 1,50 mm em 9.446 pares e de 6,44 mm em 1.101 pares com pelo menos 10 mm observados. Os números descrevem a validação registrada.
+
+## Clima
+
+O histórico observado e as previsões Open-Meteo são versionados por ponto. Na tabela diária, observações têm prioridade até a última data observada de cada ponto. Para datas posteriores, usa-se a previsão de captura mais recente para cada dia.
+
+Cada hexágono é associado ao ponto cuja região fica mais próxima de seu ponto interno. Hexágonos associados ao mesmo ponto compartilham o valor do modelo. São preservados fonte, coordenadas de grade e instante de captura. O coletor atual não registra a identificação da rodada nem a resolução nativa da previsão automática. Temperatura ainda não tem correção de viés com INMET.
+
+## Compesa
+
+O mapa usa períodos programados de abastecimento e serviços obtidos da Compesa. O calendário representa a programação. A API lista períodos com água. Se o mês é considerado publicado, um dia sem período da área é tratado como zero hora. Em mês não publicado, dias sem período são marcados como calendário não publicado. Manutenções são sinalizadas.
+
+A classificação em contínuo, regular, pouca água, intermitente ou crítico resume a janela de 7, 15 ou 30 dias encerrada na data escolhida. Ela exige cobertura de pelo menos 70% dos dias. Se a data selecionada não tem calendário publicado, a área aparece em lilás e não entra nas classes do resumo. A faixa lilás no slider indica datas em que pelo menos uma área tem calendário não publicado. A tendência a estocar água é uma hipótese que ainda precisa ser validada com ovitrampas.
+
+O relatório mensal é usado para conferência. Diferença superior a uma hora em qualquer dia comparado marca a área e o mês como contraditórios. A coleta programada consulta de 45 dias antes até 21 dias depois da data atual, duas vezes ao dia.
+
+## InfoDengue
+
+O sistema coleta dengue, chikungunya e zika por município e semana epidemiológica. A Gold mantém também o consolidado todas. Casos e estimativas são somados. Rt e intervalos ficam nulos no consolidado. A doença associada ao maior nível e à maior estimativa determina o destaque.
+
+O painel destaca as oito semanas mais recentes como em consolidação. Esse corte é uma convenção do Aedes BI. A API do InfoDengue informa que casos e estimativas podem ser atualizados retrospectivamente toda semana, e seus boletins explicam que a série pode ser recalculada. Semanas anteriores também podem mudar. [Documentação da API InfoDengue](https://info.dengue.mat.br/services/api).
+
+O slider avança por semana epidemiológica, de domingo a sábado, e termina na última semana disponível na base. A seleção por data encontra a semana correspondente. O painel permite selecionar município e doença e visualizar incidência, série e ranking.
+
+## Telas da Visão geral
+
+- Chuva mostra a superfície por hexágono, estações, séries e valores acumulados de 7, 15 ou 30 dias. O intervalo inclui a data selecionada e é exibido no painel e no popup.
+- Temperatura usa os mesmos hexágonos e apresenta a média da janela, a série e os valores do ponto Open-Meteo associado.
+- Abastecimento mostra áreas da Compesa, classificação da janela, detalhes e calendário mensal. A rolagem é preservada ao trocar de área.
+- InfoDengue mostra municípios, incidência, casos por doença, séries semanais e semanas recentes em consolidação.
+
+As abas de análise compartilham o slider e a data selecionada. Chuva, temperatura e abastecimento compartilham o limite final. Os dias de previsão são identificados para chuva e temperatura. O InfoDengue tem limite e passo próprios, por semana.
+
+Na Administração, Importar inicia e acompanha cargas, Dados oferece acesso às tabelas, Arquivos consulta objetos, Processamento controla o motor e mostra execuções, e Qualidade apresenta as verificações registradas.
+
+## Qualidade operacional
+
+A verificação diária roda às 11h e registra resultados em ops.qualidade_resultado. Atualidade passa a alerta depois dos seguintes limites em horas: APAC API 3, APAC diário 30, calendário Compesa 14, relatório Compesa 30, clima observado 30, previsão 8 e InfoDengue 30. Sem sucesso registrado ou com idade superior ao dobro do limite, o resultado é falha.
+
+As demais verificações contam chuva fora de 0–500 mm, temperatura mínima abaixo de 10 °C, máxima acima de 45 °C ou mínima superior à máxima, horas de água fora de 0–24, dias sem todos os hexágonos, pontos climáticos sem área ou peso, divergências com relatório, estações com alerta de viés e importações presas. Até um alerta de viés é aceito pela regra atual. O detector de importações presas também altera o status daquelas cujo flow run já terminou. Os limites estão em [../pipelines/aedes/qualidade.py](../pipelines/aedes/qualidade.py).
+
+## Do Prefect ao mapa
+
+O Prefect agenda e acompanha fluxos. O servidor mantém os agendamentos e o estado das execuções. Os workers retiram trabalho das filas e executam as tarefas. Cada fluxo chama os coletores e transformações definidos no projeto, registra o resultado e pode repetir tarefas após uma falha conforme a configuração. O Prefect e os workers precisam estar ativos para os horários serem cumpridos.
+
+O caminho até o painel depende da fonte:
+
+1. A coleta em Python consulta a fonte, guarda a resposta original no RustFS e grava os registros tratados ou versionados em Silver no Postgres.
+2. A transformação prepara os dados para consumo. Quando a etapa está entre as quatro etapas com motor selecionável, usa Postgres/Python ou pede ao Prefect uma execução na fila Spark. A Compesa transforma seu calendário no Postgres durante a coleta.
+3. A etapa valida e publica o resultado na camada Gold. A execução diária de Qualidade verifica os dados e registra alertas separadamente. Ela não é uma aprovação obrigatória anterior à publicação.
+4. A API da aplicação consulta o Postgres e devolve valores, fonte e estado para a data ou período solicitado. O navegador combina esses valores com as geometrias das áreas ou dos hexágonos para colorir o mapa e montar séries e detalhes.
+
+A API não consulta o Spark para desenhar o mapa. O Spark é um motor de transformação opcional acionado pelo Prefect, e seus resultados publicados também vão para o Postgres. Ativar o interruptor não inicia o worker Spark. A coleta continua em Python. As etapas configuradas para usar Spark podem recorrer ao motor padrão nas condições descritas na seção Processamento e PySpark.
+
+O caminho específico de cada fonte é o seguinte:
+
+| Fonte | Ação agendada | Resultado usado no painel |
+|---|---|---|
+| APAC API | Coleta leituras recentes de estações a cada hora e grava em Silver. Esse fluxo, isoladamente, não recalcula QC ou superfície. | As séries e a superfície diária dependem do fluxo diário e de suas etapas de QC e superfície. |
+| APAC diário | Coleta os últimos 62 dias, executa QC e depois superfície. | A API consulta a superfície Gold para chuva interpolada. Quando ela falta, o mapa usa o clima Open-Meteo. |
+| Open-Meteo | Coleta histórico recente ou previsão e chama a etapa de clima diário. | A API consulta clima Gold e associa cada ponto aos hexágonos para chuva e temperatura. |
+| Compesa | Coleta calendário ou relatório. O calendário atualiza abastecimento Gold e a conferência. | A API calcula os resumos por área e a aplicação colore as geometrias. O relatório serve à conferência. |
+| InfoDengue | Coleta as últimas 12 semanas de cada doença e publica o consolidado após cada coleta. | A API consulta arboviroses Gold para incidência, séries e ranking. |
+
+A publicação torna os dados disponíveis à API. O navegador atualiza a visualização ao consultar novamente a data ou o período. Algumas respostas usam cache, e uma tela aberta pode exigir nova consulta ou atualização para refletir uma execução recém-concluída.
+
+## Agendamentos
+
+Os horários usam America/Recife e dependem do Prefect e dos workers estarem ativos.
+
+| Fluxo | Frequência |
+|---|---|
+| APAC API | minuto 05 de cada hora |
+| APAC diário, QC e superfície | diariamente às 08h15 |
+| Calendário Compesa | diariamente às 06h e 18h |
+| Relatório Compesa | diariamente às 07h30, janela padrão de três meses |
+| Qualidade | diariamente às 11h |
+| Previsão Open-Meteo | a cada seis horas, no minuto 20 |
+| Observado Open-Meteo | diariamente às 09h |
+| InfoDengue | diariamente às 10h |
+| Importação histórica e etapas sob demanda | sem horário fixo |
+
+Os horários e filas estão em [../pipelines/prefect.yaml](../pipelines/prefect.yaml). A execução real pode atrasar ou falhar. Consulte Prefect, Importar e Qualidade para conferir resultados.
+
+## Trabalho pendente
+
+A expansão para Pernambuco exige decidir a rede de referência do QC, a cobertura no Sertão, a estratégia de clima e a resolução adequada. Compesa ainda precisa de contrato de carga e implementação Spark equivalente. Permanecem a validação da hipótese de armazenamento com ovitrampas, a avaliação da temperatura com INMET e a identificação de rodada e resolução da previsão quando a fonte as fornecer. EDLs e ovitrampas ainda não têm integração implementada neste plano.

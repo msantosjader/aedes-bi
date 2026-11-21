@@ -5,17 +5,17 @@ import { api, difDias, inicioSemana, num, rotuloPeriodo, rotuloNumeroSemana, som
 import BotaoExpandir from "./BotaoExpandir";
 import Epi, { DOENCAS } from "./Epi";
 import { useDia, useExpandida } from "./estado";
-import { sincronizarVista, vistaInicial } from "./mapaBase";
+import { enquadrarTerritorio, sincronizarVista, vistaInicial } from "./mapaBase";
+import { consultaTerritorio, idsTerritorio, limitesTerritorio, RECIFE, rotuloTerritorio, useMunicipios, useTerritorio } from "./territorio";
 
 const CLASSES: [number, string, string][] = [[0, "#eef6ff", "0"], [0.001, "#c9e4ff", "até 10"], [10, "#8ccbff", "10 a 50"], [50, "#3c9df2", "50 a 100"], [100, "#0a63bd", "100 a 300"], [300, "#05234b", "300 ou mais"]];
 const COR: any = ["case", ["==", ["feature-state", "v"], null], "#9aa6b5", ["step", ["to-number", ["feature-state", "v"]], CLASSES[0][1], ...CLASSES.slice(1).flatMap((c) => [c[0], c[1]])]];
-const RECIFE = "2611606";
 
 function Multiplos({ dia, municipio }: { dia: string; municipio: string }) {
   const [series, setSeries] = useState<Record<string, any[]>>({});
   useEffect(() => {
     let vivo = true;
-    Promise.all(["dengue", "chikungunya", "zika"].map((d) => api<any[]>(`/api/v1/epi?doenca=${d}&ate=${dia}&municipio=${municipio}`).then((l) => [d, l] as const)))
+    Promise.all(["dengue", "chikungunya", "zika"].map((d) => api<any[]>(`/api/v1/epi?doenca=${d}&ate=${dia}&municipios=${municipio}`).then((l) => [d, l] as const)))
       .then((r) => vivo && setSeries(Object.fromEntries(r))).catch(() => {});
     return () => { vivo = false; };
   }, [dia, municipio]);
@@ -38,7 +38,12 @@ export default function Arboviroses({ meta }: { meta: MetaAnalise | null }) {
   const alvo = useRef<HTMLDivElement>(null);
   const mapa = useRef<MLMap | null>(null);
   const aplicados = useRef<string[]>([]);
-  const selecionado = useRef(RECIFE);
+  const selecionado = useRef<string | null>(null);
+  const [territorio] = useTerritorio();
+  const listaMunicipios = useMunicipios();
+  const consulta = consultaTerritorio(territorio);
+  const ids = idsTerritorio(territorio, listaMunicipios);
+  const nomeTerritorio = rotuloTerritorio(territorio, listaMunicipios);
   const [pronto, setPronto] = useState(false);
   const [diaSelecionado, setDia] = useDia();
   const semanaAtiva = meta && (meta.infodengue_ultima_semana ?? inicioSemana(meta.hoje));
@@ -50,7 +55,7 @@ export default function Arboviroses({ meta }: { meta: MetaAnalise | null }) {
   }
   const [expandida] = useExpandida();
   const [doenca, setDoenca] = useState("todas");
-  const [municipio, setMunicipio] = useState(RECIFE);
+  const [detalhe, setDetalhe] = useState<string | null>(null);
   const [res, setRes] = useState<any>(null);
   const [erro, setErro] = useState("");
   const [nomes, setNomes] = useState<Record<string, string>>({});
@@ -66,10 +71,10 @@ export default function Arboviroses({ meta }: { meta: MetaAnalise | null }) {
       const geo = await api<any>("/geo/municipios.json?v=1");
       setNomes(Object.fromEntries(geo.features.map((f: any) => [f.id, f.properties.nome])));
       m.addSource("municipios", { type: "geojson", data: geo, promoteId: "id" });
-      m.addLayer({ id: "municipios", type: "fill", source: "municipios", paint: { "fill-color": COR, "fill-opacity": 0.88 } });
+      m.addLayer({ id: "municipios", type: "fill", source: "municipios", paint: { "fill-color": COR, "fill-opacity": ["case", ["boolean", ["feature-state", "f"], false], 0.88, 0.22] } });
       m.addLayer({ id: "municipios-linha", type: "line", source: "municipios", paint: { "line-color": "#ffffff", "line-width": 0.6 } });
+      m.addLayer({ id: "recife-destaque", type: "line", source: "municipios", filter: ["==", ["id"], RECIFE], paint: { "line-color": "#05234b", "line-width": 2 } });
       m.addLayer({ id: "municipio-ativo", type: "line", source: "municipios", paint: { "line-color": "#e8590c", "line-width": 2.5, "line-opacity": ["case", ["boolean", ["feature-state", "s"], false], 1, 0] } });
-      m.setFeatureState({ source: "municipios", id: RECIFE }, { s: true });
       m.on("mouseenter", "municipios", () => (m.getCanvas().style.cursor = "pointer"));
       m.on("mouseleave", "municipios", () => (m.getCanvas().style.cursor = ""));
       m.on("click", "municipios", (e) => { const id = e.features?.[0]?.id; if (id) escolher(String(id)); });
@@ -81,19 +86,35 @@ export default function Arboviroses({ meta }: { meta: MetaAnalise | null }) {
   function escolher(id: string) {
     const m = mapa.current;
     if (m?.getSource("municipios")) {
-      m.setFeatureState({ source: "municipios", id: selecionado.current }, { s: false });
+      if (selecionado.current) m.setFeatureState({ source: "municipios", id: selecionado.current }, { s: false });
       m.setFeatureState({ source: "municipios", id }, { s: true });
     }
     selecionado.current = id;
-    setMunicipio(id);
+    setDetalhe(id);
   }
+
+  function voltarConjunto() {
+    const m = mapa.current;
+    if (selecionado.current && m?.getSource("municipios")) m.setFeatureState({ source: "municipios", id: selecionado.current }, { s: false });
+    selecionado.current = null;
+    setDetalhe(null);
+  }
+
+  useEffect(() => { voltarConjunto(); }, [consulta]);
+  useEffect(() => {
+    const m = mapa.current;
+    if (!pronto || !m || !listaMunicipios.length) return;
+    const marcados = new Set(ids);
+    for (const x of listaMunicipios) m.setFeatureState({ source: "municipios", id: x.ibge }, { f: marcados.has(x.ibge) });
+    enquadrarTerritorio(m, consulta, limitesTerritorio(territorio, listaMunicipios));
+  }, [pronto, consulta, listaMunicipios]);
 
   useEffect(() => {
     if (!dia) return;
     let vivo = true;
-    const t = setTimeout(() => api(`/api/v1/arboviroses/mapa?doenca=${doenca}&ate=${dia}&semanas=1`).then((r) => { if (vivo) { setRes(r); setErro(""); } }).catch((e) => vivo && setErro(e.message)), 120);
+    const t = setTimeout(() => api(`/api/v1/arboviroses/mapa?doenca=${doenca}&ate=${dia}&semanas=1&${consulta}`).then((r) => { if (vivo) { setRes(r); setErro(""); } }).catch((e) => vivo && setErro(e.message)), 120);
     return () => { vivo = false; clearTimeout(t); };
-  }, [dia, doenca]);
+  }, [dia, doenca, consulta]);
 
   useEffect(() => {
     const m = mapa.current;
@@ -105,8 +126,11 @@ export default function Arboviroses({ meta }: { meta: MetaAnalise | null }) {
   }, [pronto, res]);
 
   const nomeDoenca = DOENCAS.find(([k]) => k === doenca)?.[1];
-  const m = res?.valores?.[municipio];
-  const nomeMun = nomes[municipio] ?? "Recife";
+  const municipio = detalhe ?? ids.join(",");
+  const unico = detalhe ?? (ids.length === 1 ? ids[0] : null);
+  const m = unico ? res?.valores?.[unico] : null;
+  const nomeMun = unico ? nomes[unico] ?? nomeTerritorio : nomeTerritorio;
+  const semDados = res?.com_dados ? ids.filter((x) => !res.com_dados.includes(x)).length : 0;
   const periodo = res?.data_ini ? rotuloPeriodo(res.se_ini, res.se_fim, res.data_ini, res.data_fim) : "—";
   const atras = res?.data_ini && res?.data_ultima ? Math.round(difDias(res.data_ini, res.data_ultima) / 7) : null;
   const posicao = atras === null ? "" : atras === 0 ? "Última semana" : atras === 1 ? "Penúltima semana" : `${atras} semanas antes da última`;
@@ -116,7 +140,7 @@ export default function Arboviroses({ meta }: { meta: MetaAnalise | null }) {
     <div class={`tela-arbo${expandida ? " expandida" : ""}`}>
       <section class="arbo-mapa">
         <div class="arbo-canvas">
-          <div ref={alvo} class="mapa" role="application" aria-label={`Mapa de Pernambuco: ${nomeDoenca}, incidência por 100 mil habitantes, ${periodo}`} />
+          <div ref={alvo} class="mapa" role="application" aria-label={`Mapa de Pernambuco com destaque para ${nomeTerritorio}: ${nomeDoenca}, incidência por 100 mil habitantes, ${periodo}`} />
           <BotaoExpandir />
           <div class="mapa-controles">
             <div class="janelas" role="group" aria-label="Doença">{DOENCAS.map(([k, n]) => <button key={k} class={k === doenca ? "ativo" : ""} aria-pressed={k === doenca} onClick={() => setDoenca(k)}>{n}</button>)}</div>
@@ -139,19 +163,20 @@ export default function Arboviroses({ meta }: { meta: MetaAnalise | null }) {
         </div>
         {erro && <p class="alerta" role="alert">{erro}</p>}
         <section class="manchete" aria-live="polite">
-          <strong>{res?.inc_estado == null ? "—" : num(res.inc_estado)}</strong><span>casos por 100 mil em Pernambuco</span>
-          <small>{nomeDoenca} · {num(res?.total_est, 0)} {res?.em_consolidacao ? "casos estimados" : "casos"} · {periodo}{res ? ` · ${res.municipios} municípios` : ""}</small>
+          <strong>{res?.inc_estado == null ? "—" : num(res.inc_estado)}</strong><span>casos por 100 mil em {nomeTerritorio}</span>
+          <small>{nomeDoenca} · {num(res?.total_est, 0)} {res?.em_consolidacao ? "casos estimados" : "casos"} · {periodo}{res ? ` · ${res.municipios} ${res.municipios === 1 ? "município" : "municípios"}` : ""}</small>
         </section>
+        {semDados > 0 && <p class="aviso-cobertura">{semDados} {semDados === 1 ? "município selecionado não tem" : "municípios selecionados não têm"} dados nesta semana.</p>}
         <p class="sub"><strong>Em consolidação.</strong> Destacamos as oito semanas mais recentes da base porque ainda podem receber notificações atrasadas e ter as estimativas revisadas. O InfoDengue também pode atualizar semanas anteriores.</p>
         <section class="arbo-mun">
-          <h2>{nomeMun}</h2>
-          <p class="sub">{m ? (res.em_consolidacao ? `${num(m.inc)} por 100 mil · ${num(m.est, 0)} estimados · ${num(m.casos, 0)} notificados até agora · ${num(m.pop, 0)} habitantes` : `${num(m.inc)} por 100 mil · ${num(m.est, 0)} casos · ${num(m.pop, 0)} habitantes`) : "Sem dados neste período."}</p>
+          <div class="cab"><h2>{nomeMun}</h2>{detalhe && ids.length > 1 && <button onClick={voltarConjunto}>Ver {nomeTerritorio}</button>}</div>
+          <p class="sub">{!unico ? `${num(res?.total_est, 0)} ${res?.em_consolidacao ? "estimados" : "casos"} no conjunto selecionado` : m ? (res.em_consolidacao ? `${num(m.inc)} por 100 mil · ${num(m.est, 0)} estimados · ${num(m.casos, 0)} notificados até agora · ${num(m.pop, 0)} habitantes` : `${num(m.inc)} por 100 mil · ${num(m.est, 0)} casos · ${num(m.pop, 0)} habitantes`) : "Sem dados neste período."}</p>
         </section>
-        {dia && <Epi dia={dia} expandida={expandida} municipio={municipio} doenca={doenca} nome={nomeMun} />}
-        {doenca === "todas" && dia && <Multiplos dia={dia} municipio={municipio} />}
-        <details class="ranking" open><summary>Maiores incidências (20 mil habitantes ou mais)</summary>
+        {dia && municipio && <Epi dia={dia} expandida={expandida} municipio={municipio} doenca={doenca} nome={nomeMun} />}
+        {doenca === "todas" && dia && municipio && <Multiplos dia={dia} municipio={municipio} />}
+        {ids.length > 1 && <details class="ranking" open><summary>Maiores incidências (20 mil habitantes ou mais)</summary>
           <ol>{(res?.ranking ?? []).map((r: any) => <li key={r.id}><button class={r.id === municipio ? "ativo" : ""} onClick={() => escolher(r.id)}><span>{r.nome}</span><b>{num(r.inc)}</b><small>{num(r.est, 0)} casos</small></button></li>)}</ol>
-        </details>
+        </details>}
       </aside>
     </div>
   );

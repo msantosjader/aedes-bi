@@ -1,4 +1,4 @@
-"""APAC, só Recife: leituras da API de 24 h e exportação diária em xlsx."""
+"""APAC por município: leituras da API de 24 h e exportação diária em xlsx."""
 from __future__ import annotations
 
 import io
@@ -54,6 +54,9 @@ def coletar_api() -> dict:
         if not isinstance(registros, list):
             raise ValueError("resposta da API da APAC não é uma lista")
         linhas = interpretar_api(registros, tuple(p["prefixo_estacao"] for p in parametros_fonte(FONTE).values()))
+        with conectar() as c:
+            conhecidas = {r[0] for r in c.execute("SELECT codigo FROM ref.estacao")}
+        linhas = [l for l in linhas if l[0] in conhecidas]
         ing.lidas = len(linhas)
         with conectar() as c, c.cursor() as cur:
             antes = cur.execute("SELECT count(*) FROM silver.chuva_estacao_leitura").fetchone()[0]
@@ -66,17 +69,20 @@ def coletar_api() -> dict:
         return {"registros_api": len(registros), "recife": ing.lidas, "novas": ing.gravadas, "ultimo": str(ing.ultimo_dado)}
 
 
-def interpretar_xlsx(conteudo: bytes, limite: date, municipio: str = "Recife") -> tuple[pd.DataFrame, pd.DataFrame]:
+def interpretar_xlsx(conteudo: bytes, limite: date, municipios: tuple[str, ...] = (MUNICIPIO_PADRAO,)) -> tuple[pd.DataFrame, pd.DataFrame]:
     df = pd.read_excel(io.BytesIO(conteudo), dtype=str)
     df.columns = [str(c).strip() for c in df.columns]
     faltando = {"Código GMMC", "Município", "Estação", "Latitude", "Longitude", "Bacia", "Ano/Mês"} - set(df.columns)
     if faltando:
         raise ValueError(f"xlsx da APAC sem as colunas {sorted(faltando)}")
-    df = df[df["Município"].str.strip() == municipio].copy()
-    df["codigo"] = df["Código GMMC"].str.strip()
+    # Os seis primeiros dígitos do código GMMC são os do IBGE. Os nomes têm grafias diferentes.
+    ibge_por_prefixo = {m[:6]: m for m in municipios}
+    df["codigo"] = df["Código GMMC"].astype(str).str.strip()
+    df = df[df["codigo"].str[:6].isin(ibge_por_prefixo)].copy()
     df["nome"] = df["Estação"].str.strip()
     estacoes = df.groupby("codigo", as_index=False).agg(nome=("nome", "last"), bacia=("Bacia", "last"),
                                                         lat=("Latitude", "last"), lon=("Longitude", "last"))
+    estacoes["municipio_ibge"] = estacoes["codigo"].str[:6].map(ibge_por_prefixo)
     estacoes["lat"] = estacoes["lat"].map(_numero)
     estacoes["lon"] = estacoes["lon"].map(_numero)
     estacoes["tipo"] = estacoes["nome"].map(lambda n: "convencional" if "[Convencional]" in n else
@@ -92,7 +98,7 @@ def interpretar_xlsx(conteudo: bytes, limite: date, municipio: str = "Recife") -
     return estacoes, longo[["codigo", "data", "valor_bruto", "chuva_mm"]].drop_duplicates(["codigo", "data"])
 
 
-def gravar_diario(estacoes: pd.DataFrame, longo: pd.DataFrame, ingestao_id: int, capturado_em, municipio_ibge: str = MUNICIPIO_PADRAO) -> int:
+def gravar_diario(estacoes: pd.DataFrame, longo: pd.DataFrame, ingestao_id: int, capturado_em) -> int:
     """Grava só o que mudou. Um '-' novo não apaga um valor numérico já recebido."""
     with conectar() as c, c.cursor() as cur:
         cur.executemany(
@@ -100,7 +106,7 @@ def gravar_diario(estacoes: pd.DataFrame, longo: pd.DataFrame, ingestao_id: int,
                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
                ON CONFLICT (codigo) DO UPDATE SET nome=EXCLUDED.nome, tipo=EXCLUDED.tipo, bacia=EXCLUDED.bacia,
                  lat=EXCLUDED.lat, lon=EXCLUDED.lon, atualizado_em=now()""",
-            [(r.codigo, r.nome, r.tipo, r.bacia, r.lat, r.lon, municipio_ibge, FONTE, r.codigo) for r in estacoes.itertuples()])
+            [(r.codigo, r.nome, r.tipo, r.bacia, r.lat, r.lon, r.municipio_ibge, FONTE, r.codigo) for r in estacoes.itertuples()])
         atual = {(a, b): (v, x) for a, b, v, x in cur.execute(
             "SELECT codigo, data, valor_bruto, chuva_mm FROM silver.v_chuva_estacao_dia WHERE data BETWEEN %s AND %s",
             (longo["data"].min(), longo["data"].max()))}
@@ -119,24 +125,26 @@ def gravar_diario(estacoes: pd.DataFrame, longo: pd.DataFrame, ingestao_id: int,
     return len(novas)
 
 
-def coletar_diario(inicio: date, fim: date | None = None, municipio_ibge: str = MUNICIPIO_PADRAO) -> dict:
+def coletar_diario(inicio: date, fim: date | None = None, municipios: tuple[str, ...] | None = None) -> dict:
+    """Uma exportação estadual por bloco atende qualquer seleção e reduz as chamadas à APAC."""
     fim = fim or hoje()
-    params = parametros_fonte(FONTE).get(municipio_ibge)
-    if not params:
-        raise ValueError(f"APAC não configurada para o município {municipio_ibge}")
+    municipios = tuple(municipios or sorted(parametros_fonte(FONTE)))
+    if not municipios:
+        raise ValueError("APAC sem municípios ativos")
     with ingestao("apac_xlsx", "apac-diario", inicio, fim) as ing:
         resp = httpx.post(URL_EXPORT, headers={"User-Agent": USER_AGENT}, timeout=300, data={
-            "mesorregiao": params["mesorregiao"], "microrregiao": params["microrregiao"], "municipio": params["municipio"],
+            "mesorregiao": "Todas", "microrregiao": "Todas", "municipio": "Todos",
             "bacia": "Todas", "dataInicial": str(inicio), "dataFinal": str(fim)})
         resp.raise_for_status()
         if not resp.content.startswith(b"PK"):
             raise ValueError("exportação da APAC não retornou um xlsx")
-        ing.bronze(f"{municipio_ibge}_{inicio}_{fim}.xlsx", resp.content)
-        estacoes, longo = interpretar_xlsx(resp.content, min(fim, hoje()), params["municipio"])
+        ing.bronze(f"PE_{inicio}_{fim}.xlsx", resp.content)
+        estacoes, longo = interpretar_xlsx(resp.content, min(fim, hoje()), municipios)
+        sem_estacao = sorted(set(municipios) - set(estacoes["municipio_ibge"]))
         if longo.empty:
-            raise ValueError(f"exportação da APAC veio sem dados de {params['municipio']}")
+            return {"estacoes": 0, "linhas": 0, "gravadas": 0, "ultimo": None, "sem_estacao": sem_estacao}
         ing.lidas = len(longo)
-        ing.gravadas = gravar_diario(estacoes, longo, ing.id, agora(), municipio_ibge)
+        ing.gravadas = gravar_diario(estacoes, longo, ing.id, agora())
         validos = longo[longo["chuva_mm"].notna()]
         ing.ultimo_dado = validos["data"].max() if len(validos) else None
-        return {"estacoes": len(estacoes), "linhas": ing.lidas, "gravadas": ing.gravadas, "ultimo": str(ing.ultimo_dado)}
+        return {"estacoes": len(estacoes), "linhas": ing.lidas, "gravadas": ing.gravadas, "ultimo": str(ing.ultimo_dado), "sem_estacao": sem_estacao}

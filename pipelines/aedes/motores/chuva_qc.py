@@ -32,6 +32,8 @@ def _limites() -> tuple[pd.Timestamp, pd.Timestamp]:
 
 
 def calcular_rede(d: pd.DataFrame, fim: pd.Timestamp, mes_atual: pd.Timestamp) -> tuple[pd.DataFrame, pd.DataFrame]:
+    # A rede pode incluir vizinhas como referência, mas só as estações do município são publicadas.
+    proprias = set(d.loc[d["proprio"].astype(bool), "codigo"]) if "proprio" in d.columns else set(d["codigo"])
     d = d[["codigo", "data", "chuva_mm"]].assign(data=lambda x: pd.to_datetime(x["data"]),
                                                  chuva_mm=lambda x: pd.to_numeric(x["chuva_mm"], errors="coerce"))
     d = d[d["data"] <= fim]
@@ -42,7 +44,12 @@ def calcular_rede(d: pd.DataFrame, fim: pd.Timestamp, mes_atual: pd.Timestamp) -
     dia["chuva_aprovada_mm"] = dia["chuva_bruta_mm"].where(dia["flag_qc"] == "OK")
     dia["provisorio"] = dia["data"] >= mes_atual
     estacao = resumo.rename(columns={"pct": "pct_aprovado", "razao": "razao_rede", "alerta": "alerta_vies"})
-    return dia[COL_DIA], estacao[COL_ESTACAO]
+    return dia.loc[dia["codigo"].isin(proprias), COL_DIA], estacao.loc[estacao["codigo"].isin(proprias), COL_ESTACAO]
+
+
+def _atualizar_redes(c, escopo: Escopo) -> None:
+    for municipio in escopo.municipios:
+        c.execute("SELECT ref.atualizar_rede_chuva(%s)", (municipio,))
 
 
 def _nulo(v):
@@ -107,15 +114,20 @@ def executar_postgres(escopo: Escopo = Escopo(), solicitado: str | None = None, 
         try:
             fim, mes_atual = _limites()
             with conectar() as c:
-                d = pd.DataFrame(c.execute("""SELECT e.municipio_ibge, v.codigo, v.data, v.chuva_mm
-                                              FROM silver.v_chuva_estacao_dia v JOIN ref.estacao e USING (codigo)
-                                              WHERE e.municipio_ibge = ANY(%s)""", (list(escopo.municipios),)).fetchall(),
-                                 columns=["municipio_ibge", "codigo", "data", "chuva_mm"])
+                _atualizar_redes(c, escopo)
+                d = pd.DataFrame(c.execute("""SELECT r.municipio_ibge, v.codigo, v.data, v.chuva_mm, e.municipio_ibge = r.municipio_ibge
+                                              FROM ref.rede_chuva r JOIN ref.estacao e USING (codigo)
+                                              JOIN silver.v_chuva_estacao_dia v USING (codigo)
+                                              WHERE r.municipio_ibge = ANY(%s)""", (list(escopo.municipios),)).fetchall(),
+                                 columns=["municipio_ibge", "codigo", "data", "chuva_mm", "proprio"])
             if d.empty:
                 prog.concluir(0)
                 return {"linhas": 0, "gravadas": 0}
             prog.fase("Calcular QC")
             partes = [calcular_rede(g, fim, mes_atual) for _, g in d.groupby("municipio_ibge")]
+            if not any(not p[0].empty for p in partes):
+                prog.concluir(0)
+                return {"linhas": 0, "gravadas": 0}
             dia = pd.concat([p[0] for p in partes if not p[0].empty], ignore_index=True)
             estacao = pd.concat([p[1] for p in partes if not p[1].empty], ignore_index=True)
             prog.fase("Validar e publicar")
@@ -163,15 +175,21 @@ def executar_spark(escopo: Escopo = Escopo(), solicitado: str | None = None, men
             monitor.start()
             prog.fase("Ler dados")
             url, props = _jdbc()
-            entrada = spark.read.jdbc(url, f"""(SELECT e.municipio_ibge, v.codigo, v.data, v.chuva_mm::double precision AS chuva_mm
-                FROM silver.v_chuva_estacao_dia v JOIN ref.estacao e USING (codigo)
-                WHERE e.municipio_ibge IN ({escopo.sql_lista})) x""", properties=props).cache()
+            with conectar() as c:
+                _atualizar_redes(c, escopo)
+            entrada = spark.read.jdbc(url, f"""(SELECT r.municipio_ibge, v.codigo, v.data, v.chuva_mm::double precision AS chuva_mm,
+                  e.municipio_ibge = r.municipio_ibge AS proprio
+                FROM ref.rede_chuva r JOIN ref.estacao e USING (codigo)
+                JOIN silver.v_chuva_estacao_dia v USING (codigo)
+                WHERE r.municipio_ibge IN ({escopo.sql_lista})) x""", properties=props).cache()
             if not entrada.count():
                 prog.concluir(0)
                 return {"linhas": 0, "gravadas": 0}
             prog.fase("Calcular QC por rede")
             r = entrada.groupBy("municipio_ibge").applyInPandas(por_rede, ESQUEMA_SPARK).cache()
-            r.count()
+            if not r.filter(F.col("tipo") == "dia").count():
+                prog.concluir(0)
+                return {"linhas": 0, "gravadas": 0}
             dia = r.filter(F.col("tipo") == "dia")
             estacao = r.filter(F.col("tipo") == "estacao")
             prog.fase("Gravar Parquet")

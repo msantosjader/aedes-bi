@@ -11,12 +11,16 @@ WITH a AS (
   SELECT q.codigo, q.data, q.chuva_aprovada_mm m FROM silver.chuva_estacao_qc q
   JOIN gold.estacao_qc e USING (codigo) JOIN ref.estacao t USING (codigo)
   WHERE q.flag_qc = 'OK' AND NOT e.alerta_vies AND t.tipo <> 'convencional'
-), d AS (SELECT data FROM a GROUP BY 1 HAVING count(*) >= 5),
+), e AS (
+  SELECT r.municipio_ibge, a.* FROM a JOIN ref.rede_chuva r USING (codigo)
+  WHERE r.municipio_ibge = ANY(%(municipios)s)
+), d AS (SELECT municipio_ibge, data FROM e GROUP BY 1, 2 HAVING count(*) >= 5),
 r AS (
-  SELECT g.celula_id, a.data, a.m, g.dist_m,
-    row_number() OVER (PARTITION BY g.celula_id, a.data ORDER BY g.dist_m, a.codigo) rn
-  FROM a JOIN d USING (data) JOIN ref.grade_estacao g USING (codigo)
-  JOIN ref.grade_chuva c ON c.id = g.celula_id AND c.municipio_ibge = ANY(%(municipios)s)
+  SELECT g.celula_id, e.data, e.m, g.dist_m,
+    row_number() OVER (PARTITION BY g.celula_id, e.data ORDER BY g.dist_m, e.codigo) rn
+  FROM e JOIN d USING (municipio_ibge, data)
+  JOIN ref.grade_chuva c ON c.municipio_ibge = e.municipio_ibge
+  JOIN ref.grade_estacao g ON g.celula_id = c.id AND g.codigo = e.codigo
   WHERE g.dist_m <= 20000
 )
 SELECT celula_id, data,
