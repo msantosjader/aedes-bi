@@ -108,3 +108,27 @@ Alertas não bloqueiam a coleta, porque um dado bruto perdido não volta. O bloq
 O mapa usa os períodos do calendário (`ID_DIAS`), convertidos em horas por dia. Essa granularidade permite agregar por semana epidemiológica, mesmo atravessando meses. O relatório mensal serve só para conferência.
 
 As classes do mapa são: **0 h**, **até 3 h**, **até 12 h**, **mais de 12 h** e **24 h**. Períodos publicados até 23:59 contam como 24 h.
+
+## D09. Navegação por assunto
+
+**Decisão:** o painel separa as análises em **Visão geral, Chuva, Temperatura, Abastecimento e Arboviroses**. Importar, Dados, Arquivos e Processamento ficam em **Administração**. A data selecionada é compartilhada entre as abas.
+
+**Por quê:** cada tela responde a uma pergunta e mantém uma mensagem dominante, como recomenda o material de AVD. "Abastecimento" descreve o assunto, e a Compesa aparece como fonte.
+
+## D10. Arboviroses por município
+
+- O mapa cobre os 185 municípios de Pernambuco e mostra **casos por 100 mil habitantes**, não contagem absoluta.
+- As classes são fixas: 0, até 10, 10 a 50, 50 a 100, 100 a 300 e 300 ou mais. Assim, períodos diferentes continuam comparáveis.
+- O período padrão acumula 4 semanas, porque a taxa semanal oscila muito em municípios pequenos.
+- O ranking considera municípios com 20 mil habitantes ou mais.
+- O **consolidado** soma casos e estimativas. Rt e intervalos não são somados, e o alerta exibido é o maior entre as doenças.
+- Estimativa, mínimo e máximo aparecem só nas **8 semanas mais recentes**. Nas semanas fechadas, eles coincidem com os casos notificados.
+- Cada semana é exibida com número e período, por exemplo `SE 45/2026 · 08/11 a 14/11/2026`. A semana epidemiológica vai de domingo a sábado, e o ano tem 52 ou 53 semanas.
+
+## D11. Alcance atual do PySpark
+
+O interruptor muda somente o cálculo da **superfície de chuva**. Coletas, QC, abastecimento e arboviroses continuam como estão. O PySpark lê silver e referências do Postgres, calcula em paralelo, grava Parquet no RustFS e carrega o resultado em `gold.chuva_celula_dia`, no Postgres, de onde a API lê.
+
+## D12. Tema claro e escuro
+
+O painel segue o tema do sistema até a pessoa escolher outro, e a escolha fica salva no navegador. O tema é aplicado antes da primeira pintura para não piscar. O mapa-base continua claro nos dois temas, para as escalas de cor terem a mesma leitura. A verificação usa as regras WCAG 2 A e AA do axe-core.
