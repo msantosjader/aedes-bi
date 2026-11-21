@@ -103,7 +103,7 @@ Simulação de um corte fixo em 6 km, sem alterar a superfície publicada:
 
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
-| T06 | Generalizar a fila por fonte, município e período | `feat/fila-carga-generica` | O clima migra sem perder blocos e continua passando nos testes da T02; criação e consumo priorizam o bloco mais recente |
+| T06 | Generalizar a fila por fonte, município e período | `feat/fila-carga-generica` | Concluída: blocos do clima preservados, operações isoladas por fonte e prioridade ao período recente |
 | T07 | Levar a APAC para a fila | `feat/fila-apac` | Uma exportação estadual por bloco, seguida de QC e superfície |
 | T08 | Levar a Compesa para a fila | `feat/fila-compesa` | Ritmo baixo, sem bloqueio do servidor, e sem alterar áreas de outro território |
 | T09 | Levar o InfoDengue para a fila | `feat/fila-infodengue` | Retomada apenas dos municípios pendentes |
