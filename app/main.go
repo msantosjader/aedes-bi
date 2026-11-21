@@ -149,13 +149,17 @@ func (a *App) meta(w http.ResponseWriter, r *http.Request) {
 	  SELECT min(data) de, max(data) ate
 	  FROM (SELECT data, data - row_number() OVER (ORDER BY data)::int AS grupo FROM compesa WHERE pendente) d
 	  GROUP BY grupo
+	), semanas_infodengue AS (
+	  SELECT DISTINCT se, data_inicio FROM gold.arbovirose_semana CROSS JOIN h
+	  WHERE doenca = 'todas' AND data_inicio <= h.hoje
 	)
 	SELECT json_build_object('hoje', h.hoje, 'min', COALESCE(lim.ini, h.hoje), 'max', GREATEST(COALESCE(lim.fim, h.hoje), h.hoje),
 	  'previsao_desde', (SELECT min(data) FROM gold.clima_dia WHERE previsto AND data >= h.hoje),
+	  'infodengue_inicio', (SELECT min(data_inicio) FROM semanas_infodengue),
+	  'infodengue_ultima_semana', (SELECT max(data_inicio) FROM semanas_infodengue),
 	  'infodengue_consolidacao_desde', (SELECT min(data_inicio) FROM (
-	    SELECT DISTINCT se, data_inicio FROM gold.arbovirose_semana WHERE doenca = 'todas' ORDER BY se DESC LIMIT 8
+	    SELECT data_inicio FROM semanas_infodengue ORDER BY se DESC LIMIT 8
 	  ) semanas),
-	  'compesa_ate', GREATEST((SELECT max(data) FROM compesa), h.hoje),
 	  'compesa_pendencias', (SELECT COALESCE(json_agg(i ORDER BY de), '[]') FROM intervalos_compesa i),
 	  'fontes', (SELECT COALESCE(json_agg(f ORDER BY fonte), '[]') FROM (SELECT fonte, ultimo_sucesso, ultima_falha, ultimo_dado FROM ops.fonte_status) f))::text
 	FROM h, lim`)

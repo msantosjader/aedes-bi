@@ -13,10 +13,10 @@ const paraISO = (br: string) => {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso ? iso : null;
 };
 
-type Props = { valor: string; min?: string; max?: string; rotulo: string; classe?: string; onChange: (iso: string) => void };
+type Props = { valor: string; min?: string; max?: string; rotulo: string; classe?: string; normalizar?: (iso: string) => string; onChange: (iso: string) => void };
 
 /** Data sempre em dd/mm/aaaa, independentemente do idioma do navegador. */
-export default function CampoData({ valor, min, max, rotulo, classe = "", onChange }: Props) {
+export default function CampoData({ valor, min, max, rotulo, classe = "", normalizar, onChange }: Props) {
   const [texto, setTexto] = useState(paraBR(valor));
   const [invalido, setInvalido] = useState(false);
   const nativo = useRef<HTMLInputElement>(null);
@@ -24,7 +24,13 @@ export default function CampoData({ valor, min, max, rotulo, classe = "", onChan
   const valida = (iso: string | null) => !!iso && (!min || iso >= min) && (!max || iso <= max);
   const confirmar = () => {
     const iso = paraISO(texto);
-    if (valida(iso)) { setInvalido(false); if (iso !== valor) onChange(iso!); return; }
+    if (iso && valida(iso)) {
+      const data = normalizar?.(iso) ?? iso;
+      setTexto(paraBR(data));
+      setInvalido(false);
+      if (data !== valor) onChange(data);
+      return;
+    }
     setTexto(paraBR(valor));
     setInvalido(false);
   };
@@ -40,7 +46,7 @@ export default function CampoData({ valor, min, max, rotulo, classe = "", onChan
         <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M2 3.5h12v10.5H2zM2 7h12M5 1.5v3M11 1.5v3" /></svg>
       </button>
       <input ref={nativo} class="nativo" type="date" tabIndex={-1} aria-hidden="true" value={valor} min={min} max={max}
-        onChange={(e) => { const v = (e.target as HTMLInputElement).value; if (v) onChange(v); }} />
+        onChange={(e) => { const v = (e.target as HTMLInputElement).value; if (v) onChange(normalizar?.(v) ?? v); }} />
     </span>
   );
 }
