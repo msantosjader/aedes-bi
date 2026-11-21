@@ -1,0 +1,48 @@
+{
+  "data": "2026-11-21",
+  "envelopes_areas": {
+    "PE": 4161,
+    "Petrolina": 72,
+    "Recife": 687
+  },
+  "amostra_areas": 3,
+  "amostra_eventos": {
+    "periodos": 6,
+    "servicos": 9,
+    "relatorios": 30
+  },
+  "chamadas": [
+    {
+      "camada": 0,
+      "segundos": 0.397
+    },
+    {
+      "camada": 0,
+      "segundos": 0.057
+    },
+    {
+      "camada": 0,
+      "segundos": 0.085
+    },
+    {
+      "camada": 0,
+      "segundos": 0.193
+    },
+    {
+      "camada": 0,
+      "segundos": 0.058
+    },
+    {
+      "camada": 5,
+      "segundos": 0.061
+    },
+    {
+      "camada": 2,
+      "segundos": 0.057
+    },
+    {
+      "camada": 7,
+      "segundos": 0.564
+    }
+  ]
+}

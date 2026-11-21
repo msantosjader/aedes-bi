@@ -120,7 +120,7 @@ Simulação de um corte fixo em 6 km, sem alterar a superfície publicada:
 
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
-| T11 | Medir volume e duração da Compesa em PE | `analise/volume-compesa-pe` | Áreas, chamadas e tempo documentados, com poucas consultas |
+| T11 | Medir volume e duração da Compesa em PE | `analise/volume-compesa-pe` | Concluída com amostra limitada: [contagens, chamadas e tempos](medicao-compesa-pe.md); duração estadual depende do piloto |
 | T12 | Criar um fluxo diário único, com falha isolada por fonte | `feat/fluxo-diario-unico` | Uma falha não bloqueia as demais e a fila só roda depois |
 | T13 | Ativar os 185 municípios na rotina diária | `feat/diaria-pernambuco` | Primeira rodada completa dentro da janela definida |
 
@@ -218,6 +218,6 @@ Postgres/PostGIS
 | Decisão | Recomendação | Bloqueia |
 |---|---|---|
 | Método da chuva | Decidido: IDW até 20 km; modelo na ausência de superfície | T04 |
-| Horário da rodada diária | Definir depois da T11 | T12 |
+| Horário da rodada diária | 10h30 proposto após T11; confirmar duração no piloto e evitar duplicar os agendamentos | T12 |
 | Autorização da carga completa | Depois do piloto | T19 |
 | Entrada do Redis | Depois da medição da T21 | T22 |
