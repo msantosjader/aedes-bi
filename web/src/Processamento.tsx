@@ -103,7 +103,7 @@ export default function Processamento() {
 
       <section class="cartao">
         <h2>O que este interruptor muda</h2>
-        <p class="sub">Hoje, o interruptor vale para o controle de qualidade (QC), que marca leituras inválidas, e para a superfície de chuva. Os resultados sempre voltam ao Postgres, de onde o painel lê.</p>
+        <p class="sub">Hoje, o interruptor vale para o controle de qualidade (QC), que marca leituras inválidas, para a superfície de chuva, para o consolidado do InfoDengue e para o clima diário. Os resultados sempre voltam ao Postgres, de onde o painel lê.</p>
         <div class="rolavel"><table><caption class="sr-only">Tecnologia usada em cada etapa</caption>
           <thead><tr><th scope="col">Etapa</th><th scope="col">Quem executa</th><th scope="col">Muda com o interruptor?</th></tr></thead>
           <tbody>
@@ -111,7 +111,8 @@ export default function Processamento() {
             <tr><td><b>Controle de qualidade (QC) da chuva</b></td><td><b>{nomeMotor(motorVisual, "chuva_qc")}</b></td><td><b>Sim</b></td></tr>
             <tr><td><b>Superfície de chuva (401 hexágonos de 500 m por dia)</b></td><td><b>{nomeMotor(motorVisual)}</b></td><td><b>Sim</b></td></tr>
             <tr><td>Horas diárias de abastecimento</td><td>Postgres</td><td>Não</td></tr>
-            <tr><td>Consolidado do InfoDengue</td><td>Postgres</td><td>Não</td></tr>
+            <tr><td>Clima diário</td><td>{nomeMotor(motorVisual, "clima_gold")}</td><td>Sim</td></tr>
+            <tr><td>Consolidado do InfoDengue</td><td>{nomeMotor(motorVisual, "infodengue_gold")}</td><td>Sim</td></tr>
             <tr><td>Leitura do mapa e dos gráficos</td><td>Postgres + API</td><td>Não</td></tr>
           </tbody></table></div>
       </section>

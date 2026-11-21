@@ -17,6 +17,8 @@ MOTORES = ("postgres", "spark")
 DEPLOYMENT_SPARK = "spark-etapa/sob-demanda"
 # Etapa -> (módulo, função) em cada motor. Nova etapa entra aqui.
 ETAPAS = {
+    "clima_gold": {"postgres": ("clima", "executar_postgres"), "spark": ("clima", "executar_spark")},
+    "infodengue_gold": {"postgres": ("arboviroses", "executar_postgres"), "spark": ("arboviroses", "executar_spark")},
     "chuva_qc": {"postgres": ("chuva_qc", "executar_postgres"), "spark": ("chuva_qc", "executar_spark")},
     "chuva_superficie": {"postgres": ("postgres", "executar"), "spark": ("spark", "executar")},
 }
@@ -43,14 +45,17 @@ def _spark_disponivel() -> bool:
         return False
 
 
-def executar_etapa(etapa: str, motor: str | None = None, municipio: str | None = None, uf: str | None = None) -> dict:
+def executar_etapa(etapa: str, motor: str | None = None, municipio: str | None = None, uf: str | None = None, *,
+                   municipios: tuple[str, ...] | None = None) -> dict:
     """Roda a etapa no motor escolhido. Se o Spark não estiver ligado ou falhar, conclui no motor padrão."""
     if etapa not in ETAPAS:
         raise ValueError(f"etapa inválida: {etapa}")
     escolhido = (motor or motor_configurado()).strip().lower()
     if escolhido not in MOTORES:
         raise ValueError(f"motor inválido: {escolhido}")
-    escopo = Escopo.resolver(municipio, uf)
+    if municipios is not None and (municipio or uf):
+        raise ValueError("informe municípios, município ou UF")
+    escopo = Escopo(municipios) if municipios is not None else Escopo.resolver(municipio, uf)
     if escolhido == "postgres":
         return {"motor": "postgres", **executar_local(etapa, "postgres", escopo)}
     motivo = "serviço do PySpark parado"

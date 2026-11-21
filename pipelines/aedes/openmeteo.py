@@ -93,3 +93,10 @@ def coletar_previsao() -> dict:
         ing.gravadas = len(linhas)
         ing.ultimo_dado = max((l[1] for l in linhas), default=None)
         return {"linhas": ing.lidas, "gravadas": ing.gravadas}
+
+
+def publicar_clima(resultado: dict) -> dict:
+    from .motores import executar_etapa
+
+    executar_etapa("clima_gold")
+    return resultado

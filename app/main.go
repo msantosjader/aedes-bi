@@ -172,18 +172,18 @@ func (a *App) mapa(w http.ResponseWriter, r *http.Request) {
 		    WHERE q.data=$1::date AND q.flag_qc='OK' AND NOT e.alerta_vies),
 		  a AS (SELECT * FROM v WHERE tipo <> 'convencional'),
 		  i AS (SELECT celula_id::text id, round(chuva_mm::numeric, 1) x FROM gold.chuva_celula_dia WHERE data=$1::date),
-		  c AS (SELECT ponto id, chuva_mm x, status FROM gold.v_clima_dia WHERE data=$1::date AND chuva_mm IS NOT NULL)
+		  c AS (SELECT celula_id::text id, chuva_mm x, status FROM gold.v_clima_hexagono_dia WHERE data=$1::date AND chuva_mm IS NOT NULL)
 		  SELECT CASE WHEN EXISTS (SELECT 1 FROM i) THEN
 		    json_build_object('entidade','grade','fonte',format('APAC automáticas interpoladas (%s estações aprovadas)', (SELECT count(*) FROM a)),'status',
 		      CASE WHEN date_trunc('month',$1::date)=date_trunc('month',(now() AT TIME ZONE 'America/Recife')) THEN 'provisorio' ELSE 'consolidado' END,
 		      'valores',COALESCE((SELECT json_object_agg(id,x) FROM i),'{}'),'estacoes',COALESCE((SELECT json_object_agg(codigo,m) FROM v),'{}'))
-		  ELSE json_build_object('entidade','celula','fonte',format('Open-Meteo (modelo; só %s estações automáticas aprovadas no dia)', (SELECT count(*) FROM a)),
+		  ELSE json_build_object('entidade','grade','fonte',format('Open-Meteo (modelo; só %s estações automáticas aprovadas no dia)', (SELECT count(*) FROM a)),
 		      'status',COALESCE((SELECT min(status) FROM c),'desconhecido'),
 		      'valores',COALESCE((SELECT json_object_agg(id,x) FROM c),'{}'),'estacoes',COALESCE((SELECT json_object_agg(codigo,m) FROM v),'{}')) END::text`
 	case "temperatura":
-		sql = `SELECT json_build_object('entidade','celula','fonte','Open-Meteo (sem correção de viés)',
-		  'status',COALESCE(min(status),'desconhecido'),'valores',COALESCE(json_object_agg(ponto,tmed_c) FILTER (WHERE tmed_c IS NOT NULL),'{}'))::text
-		  FROM gold.v_clima_dia WHERE data=$1::date`
+		sql = `SELECT json_build_object('entidade','grade','fonte','Open-Meteo (valores do modelo associados aos hexágonos)',
+		  'status',COALESCE(min(status),'desconhecido'),'valores',COALESCE(json_object_agg(celula_id::text,tmed_c) FILTER (WHERE tmed_c IS NOT NULL),'{}'))::text
+		  FROM gold.v_clima_hexagono_dia WHERE data=$1::date`
 	case "abastecimento":
 		sql = `SELECT json_build_object('entidade','area','fonte','Compesa (calendário programado)',
 		  'status',COALESCE(min(status) FILTER (WHERE status<>'desconhecido'),'desconhecido'),
