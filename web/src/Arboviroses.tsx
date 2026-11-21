@@ -1,7 +1,7 @@
 import maplibregl, { type Map as MLMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { api, dataBR, difDias, num, rotuloPeriodo, somaDias, type MetaAnalise } from "./api";
+import { api, difDias, inicioSemana, num, rotuloPeriodo, rotuloNumeroSemana, somaDias, type MetaAnalise } from "./api";
 import BotaoExpandir from "./BotaoExpandir";
 import Epi, { DOENCAS } from "./Epi";
 import { useDia, useExpandida } from "./estado";
@@ -41,7 +41,13 @@ export default function Arboviroses({ meta }: { meta: MetaAnalise | null }) {
   const selecionado = useRef(RECIFE);
   const [pronto, setPronto] = useState(false);
   const [diaSelecionado, setDia] = useDia();
-  const dia = meta && diaSelecionado > meta.hoje ? meta.hoje : diaSelecionado;
+  const semanaAtiva = meta && (meta.infodengue_ultima_semana ?? inicioSemana(meta.hoje));
+  const semanaSelecionada = diaSelecionado && inicioSemana(diaSelecionado);
+  let dia = semanaSelecionada;
+  if (dia && semanaAtiva) {
+    const primeira = meta?.infodengue_inicio ?? semanaAtiva;
+    dia = dia < primeira ? primeira : dia > semanaAtiva ? semanaAtiva : dia;
+  }
   const [expandida] = useExpandida();
   const [doenca, setDoenca] = useState("todas");
   const [municipio, setMunicipio] = useState(RECIFE);
@@ -115,7 +121,7 @@ export default function Arboviroses({ meta }: { meta: MetaAnalise | null }) {
           <div class="mapa-controles">
             <div class="janelas" role="group" aria-label="Doença">{DOENCAS.map(([k, n]) => <button key={k} class={k === doenca ? "ativo" : ""} aria-pressed={k === doenca} onClick={() => setDoenca(k)}>{n}</button>)}</div>
             <div class="semana-nav" role="group" aria-label="Semana epidemiológica">
-              <button aria-label="Semana anterior" disabled={!anterior || (!!meta && anterior < meta.min)} onClick={() => setDia(anterior)}>◀</button>
+              <button aria-label="Semana anterior" disabled={!anterior || (!!meta && anterior < (meta.infodengue_inicio ?? meta.min))} onClick={() => setDia(anterior)}>◀</button>
               <span aria-live="polite"><b>{posicao}</b><small>{periodo}</small></span>
               <button aria-label="Próxima semana" disabled={atras === null || atras === 0} onClick={() => setDia(somaDias(res.data_ini, 7))}>▶</button>
             </div>
@@ -129,13 +135,14 @@ export default function Arboviroses({ meta }: { meta: MetaAnalise | null }) {
       </section>
       <aside class="painel">
         <div class="painel-topo">
-          <h1>{dataBR(dia)}</h1>
+          <h1>{dia ? rotuloNumeroSemana(dia) : "InfoDengue"}</h1>
         </div>
         {erro && <p class="alerta" role="alert">{erro}</p>}
         <section class="manchete" aria-live="polite">
           <strong>{res?.inc_estado == null ? "—" : num(res.inc_estado)}</strong><span>casos por 100 mil em Pernambuco</span>
           <small>{nomeDoenca} · {num(res?.total_est, 0)} {res?.em_consolidacao ? "casos estimados" : "casos"} · {periodo}{res ? ` · ${res.municipios} municípios` : ""}</small>
         </section>
+        <p class="sub"><strong>Em consolidação.</strong> Destacamos as oito semanas mais recentes da base porque ainda podem receber notificações atrasadas e ter as estimativas revisadas. O InfoDengue também pode atualizar semanas anteriores.</p>
         <section class="arbo-mun">
           <h2>{nomeMun}</h2>
           <p class="sub">{m ? (res.em_consolidacao ? `${num(m.inc)} por 100 mil · ${num(m.est, 0)} estimados · ${num(m.casos, 0)} notificados até agora · ${num(m.pop, 0)} habitantes` : `${num(m.inc)} por 100 mil · ${num(m.est, 0)} casos · ${num(m.pop, 0)} habitantes`) : "Sem dados neste período."}</p>

@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { api, type MetaAnalise } from "./api";
+import { api, inicioSemana, type MetaAnalise } from "./api";
 import { definirDia } from "./estado";
 import LinhaTempo from "./LinhaTempo";
 import { alternarTema, useTema } from "./tema";
@@ -100,7 +100,9 @@ function App() {
     }).catch((e) => { if (vivo) setErroMeta(e.message); });
     return () => { vivo = false; };
   }, [emPainel]);
-  const max = meta && (infodengue ? meta.hoje : compesa && meta.compesa_ate > meta.max ? meta.compesa_ate : meta.max);
+  const semanaAtiva = meta && (meta.infodengue_ultima_semana ?? inicioSemana(meta.hoje));
+  const max = infodengue ? semanaAtiva : meta?.max;
+  const min = infodengue ? meta?.infodengue_inicio ?? semanaAtiva : meta?.min;
   const atual = aba === "administracao" ? "Administração" : [...ANALISE, ...ADMIN].find((a) => a[0] === aba)?.[1] ?? "Visão geral";
   const item = (k: string, n: string, classe = "", ativo = k === aba) => (
     <a key={k} href={`#${k}`} class={`${classe}${ativo ? " ativa" : ""}`} title={recolhido ? n : undefined} aria-current={k === aba ? "page" : undefined}>
@@ -141,11 +143,11 @@ function App() {
             <a class="admin-voltar" href="#administracao"><span aria-hidden="true">‹</span> Administração</a>
             {ADMIN.map(([k, n]) => <a key={k} href={`#${k}`} class={k === aba ? "ativa" : ""} aria-current={k === aba ? "page" : undefined}>{n}</a>)}
           </nav>}
-          {emPainel && meta && max && <LinhaTempo min={meta.min} hoje={meta.hoje} max={max}
+          {emPainel && meta && min && max && <LinhaTempo min={min} hoje={infodengue ? max : meta.hoje} max={max}
             passo={infodengue ? 7 : 1} provisorioDesde={infodengue ? meta.infodengue_consolidacao_desde ?? undefined : undefined}
             previsaoDesde={infodengue || compesa ? null : meta.previsao_desde}
             pendencias={compesa ? meta.compesa_pendencias : undefined}
-            rotulos={infodengue ? { consolidado: "semanas fechadas", provisorio: "em consolidação" } : compesa ? null : undefined} />}
+            rotulos={infodengue ? { consolidado: "semanas anteriores", provisorio: "em consolidação" } : compesa ? null : undefined} />}
           {emPainel && !meta && erroMeta && <p class="alerta" role="alert">{erroMeta}</p>}
           <Suspense fallback={<p class="vazio">Carregando…</p>}>
             {CAMADAS.includes(aba) ? <Mapa camada={aba as any} meta={meta} /> : aba === "visao" ? <VisaoGeral /> : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses meta={meta} /> : <Tela />}

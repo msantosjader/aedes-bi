@@ -4,7 +4,8 @@ export type MetaAnalise = {
   hoje: string;
   previsao_desde: string | null;
   infodengue_consolidacao_desde: string | null;
-  compesa_ate: string;
+  infodengue_inicio: string | null;
+  infodengue_ultima_semana: string | null;
   compesa_pendencias: { de: string; ate: string }[];
 };
 
@@ -29,6 +30,16 @@ export const difDias = (a: string, b: string) => Math.round((Date.parse(`${b}T00
 
 const diaMes = (d: string) => dataBR(d).slice(0, 5);
 const se = (n: number) => `${String(n % 100).padStart(2, "0")}/${Math.floor(n / 100)}`;
+export const inicioSemana = (dia: string) => somaDias(dia, -new Date(`${dia}T00:00:00Z`).getUTCDay());
+
+export function numeroSemana(inicio: string) {
+  const quarta = somaDias(inicio, 3);
+  const ano = quarta.slice(0, 4);
+  return Number(ano) * 100 + Math.floor(difDias(`${ano}-01-01`, quarta) / 7) + 1;
+}
+
+export const rotuloNumeroSemana = (inicio: string) => `SE ${se(numeroSemana(inicio))}`;
+
 /** Semana epidemiológica: domingo a sábado, numerada de 1 a 52 ou 53. */
 export const rotuloSemana = (n: number, inicio: string) => `SE ${se(n)} · ${diaMes(inicio)} a ${dataBR(somaDias(inicio, 6))}`;
 export const rotuloPeriodo = (ini: number, fim: number, dIni: string, dFim: string) => {

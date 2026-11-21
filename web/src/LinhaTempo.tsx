@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { dataBR, difDias, somaDias } from "./api";
+import { dataBR, difDias, inicioSemana, numeroSemana, rotuloNumeroSemana, rotuloSemana, somaDias } from "./api";
 import { COR_PENDENTE } from "./abastecimento";
 import CampoData from "./CampoData";
 import { useDia } from "./estado";
@@ -14,13 +14,22 @@ const PADRAO = { consolidado: "histórico", previsto: "previsão" };
 /** Slider de datas comum às abas de análise. */
 export default function LinhaTempo({ min, hoje, max, provisorioDesde, previsaoDesde, pendencias, passo = 1, rotulos = PADRAO }: Props) {
   const [diaSelecionado, setDia] = useDia();
-  const dia = diaSelecionado > max ? max : diaSelecionado;
+  const semanal = passo === 7;
+  const limitar = (d: string) => (d < min ? min : d > max ? max : d);
+  const limitarSelecao = (d: string) => limitar(semanal ? inicioSemana(d) : d);
+  const dia = diaSelecionado ? limitarSelecao(diaSelecionado) : "";
   const [janela, setJanela] = useState(90);
-  useEffect(() => { if (min && janela && dia && dia < somaDias(hoje, -janela)) setJanela(0); }, [dia, min]);
-  const inicio = min ? (janela && somaDias(hoje, -janela) > min ? somaDias(hoje, -janela) : min) : "";
-  const total = min ? difDias(inicio, max) : 0;
-  const idx = min && dia ? Math.max(0, Math.min(total, difDias(inicio, dia))) : 0;
+  const inicioJanela = (j: number) => {
+    if (!j) return min;
+    const recuo = semanal ? (j === 90 ? 12 : 51) * passo : j;
+    return limitar(somaDias(hoje, -recuo));
+  };
+  const inicio = inicioJanela(janela);
+  useEffect(() => { if (janela && dia && dia < inicio) setJanela(0); }, [dia, inicio, janela]);
+  const total = difDias(inicio, max);
+  const idx = dia ? Math.max(0, difDias(inicio, dia) / passo) : 0;
   const pct = (d: string) => (total ? Math.max(0, Math.min(100, (difDias(inicio, d) / total) * 100)) : 0);
+  const rotulo = (d: string) => semanal && d ? rotuloNumeroSemana(d) : dataBR(d);
   let faixa = "var(--consolidado)";
   const visiveis = pendencias?.filter(({ de, ate }) => de <= max && ate >= inicio) ?? [];
   const diaPendente = visiveis.some(({ de, ate }) => de <= dia && dia <= ate);
@@ -44,23 +53,32 @@ export default function LinhaTempo({ min, hoje, max, provisorioDesde, previsaoDe
     const corte = pct(previsaoDesde);
     faixa = `linear-gradient(90deg, var(--consolidado) ${corte}%, var(--previsto) ${corte}%)`;
   }
-  const limitar = (x: string) => (x < min ? min : x > max ? max : x);
-  const mudar = (n: number) => min && setDia((d) => { const x = limitar(somaDias(limitar(d), n)); if (x < inicio) setJanela(0); return x; });
-  const trocarJanela = (j: number) => { setJanela(j); if (min && j && dia < somaDias(hoje, -j)) setDia(limitar(somaDias(hoje, -j))); };
+  const mudar = (n: number) => {
+    const x = limitar(somaDias(dia || hoje, n));
+    if (x < inicio) setJanela(0);
+    setDia(x);
+  };
+  const trocarJanela = (j: number) => {
+    setJanela(j);
+    const novoInicio = inicioJanela(j);
+    if (j && dia && dia < novoInicio) setDia(novoInicio);
+  };
+  const rotuloSelecao = semanal && dia ? rotuloSemana(numeroSemana(dia), dia) : dataBR(dia);
+  const janelas = semanal ? [[90, "13 sem"], [365, "52 sem"], [0, "Tudo"]] as const : [[90, "90d"], [365, "1a"], [0, "Tudo"]] as const;
   return (
     <div class="linha-tempo" role="group" aria-label="Data da análise">
       <button aria-label={passo === 7 ? "Semana anterior" : "Dia anterior"} onClick={() => mudar(-passo)}>◀</button>
       <div class="slider">
-        <input type="range" min={0} max={total} value={idx} disabled={!min} style={{ background: faixa }} aria-label="Data" aria-valuetext={diaPendente ? `${dataBR(dia)}, há áreas sem calendário publicado` : dataBR(dia)}
-          onInput={(e) => setDia(somaDias(inicio, Number((e.target as HTMLInputElement).value)))} />
-        <div class="escala"><span>{dataBR(inicio)}</span>{visiveis.length > 0 && <span class="chaves"><i style={{ background: COR_PENDENTE }} />Há áreas sem calendário publicado</span>}{rotulos && <span class="chaves"><i class="consolidado" />{rotulos.consolidado}{provisorioDesde && rotulos.provisorio && <> <i class="provisorio" />{rotulos.provisorio}</>}{previsaoDesde && rotulos.previsto && <> <i class="previsto" />{rotulos.previsto}</>}</span>}<span>{dataBR(max)}</span></div>
+        <input type="range" min={0} max={total / passo} value={idx} disabled={!min} style={{ background: faixa }} aria-label={semanal ? "Semana epidemiológica" : "Data"} aria-valuetext={diaPendente ? `${rotuloSelecao}, há áreas sem calendário publicado` : rotuloSelecao}
+          onInput={(e) => setDia(somaDias(inicio, Number((e.target as HTMLInputElement).value) * passo))} />
+        <div class="escala"><span>{rotulo(inicio)}</span>{visiveis.length > 0 && <span class="chaves"><i style={{ background: COR_PENDENTE }} />Há áreas sem calendário publicado</span>}{rotulos && <span class="chaves"><i class="consolidado" />{rotulos.consolidado}{provisorioDesde && rotulos.provisorio && <> <i class="provisorio" />{rotulos.provisorio}</>}{previsaoDesde && rotulos.previsto && <> <i class="previsto" />{rotulos.previsto}</>}</span>}<span>{rotulo(max)}</span></div>
       </div>
       <button aria-label={passo === 7 ? "Próxima semana" : "Próximo dia"} onClick={() => mudar(passo)}>▶</button>
-      <button class="hoje" onClick={() => min && setDia(hoje)}>Hoje</button>
-      <CampoData classe="ir-data" rotulo="Ir para a data" valor={dia} min={min} max={max}
-        onChange={(v) => { if (min) { if (v < inicio) setJanela(0); setDia(limitar(v)); } }} />
+      <button class="hoje" onClick={() => setDia(hoje)}>{semanal ? "Semana ativa" : "Hoje"}</button>
+      <CampoData classe="ir-data" rotulo={semanal ? "Buscar semana pela data" : "Ir para a data"} valor={dia} min={min} max={semanal ? somaDias(max, 6) : max} normalizar={semanal ? inicioSemana : undefined}
+        onChange={(v) => { const data = limitarSelecao(v); if (data < inicio) setJanela(0); setDia(data); }} />
       <div class="janelas" role="group" aria-label="Período do slider">
-        {([[90, "90d"], [365, "1a"], [0, "Tudo"]] as const).map(([j, n]) => <button key={j} class={janela === j ? "ativo" : ""} aria-pressed={janela === j} onClick={() => trocarJanela(j)}>{n}</button>)}
+        {janelas.map(([j, n]) => <button key={j} class={janela === j ? "ativo" : ""} aria-pressed={janela === j} onClick={() => trocarJanela(j)}>{n}</button>)}
       </div>
     </div>
   );
