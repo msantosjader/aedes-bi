@@ -3,7 +3,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
-import { expressaoCor, INDICADORES, JANELAS_ABAST, NIVEIS, type Indicador } from "./abastecimento";
+import { expressaoCor, JANELAS_ABAST, NIVEIS } from "./abastecimento";
 import { api, dataBR, num, somaDias } from "./api";
 import { useDia, useExpandida } from "./estado";
 import LinhaTempo from "./LinhaTempo";
@@ -26,8 +26,8 @@ const SRC = { estacao: "estacoes", celula: "celulas", area: "areas", grade: "gra
 const CAMADAS_MAPA = ["areas", "estacoes", "celulas", "grade"];
 
 const COR_PENDENTE = "#8b5cf6";
-const cor = (c: Camada, ind: Indicador): any => ["case", ["boolean", ["feature-state", "p"], false], COR_PENDENTE, ["==", ["feature-state", "v"], null], "#9aa6b5",
-  c === "abastecimento" ? expressaoCor(ind)
+const cor = (c: Camada): any => ["case", ["boolean", ["feature-state", "p"], false], COR_PENDENTE, ["==", ["feature-state", "v"], null], "#9aa6b5",
+  c === "abastecimento" ? expressaoCor()
     : ["interpolate", ["linear"], ["to-number", ["feature-state", "v"]], ...CAMADAS[c].escala.flat()]];
 
 export default function Mapa({ camada }: { camada: Camada }) {
@@ -51,7 +51,6 @@ export default function Mapa({ camada }: { camada: Camada }) {
   const [expandida] = useExpandida();
   const tema = useTema();
   const [erro, setErro] = useState("");
-  const [indicador, setIndicador] = useState<Indicador>("nivel");
   const [janelaAbast, setJanelaAbast] = useState(7);
   const cacheJanela = useRef(new Map<string, any>());
 
@@ -134,7 +133,7 @@ export default function Mapa({ camada }: { camada: Camada }) {
   }, []);
 
   useEffect(() => { api<any[]>("/api/v1/qualidade").then(setQualidade).catch(() => {}); }, []);
-  useEffect(() => { fecharPopup(); }, [camada, dia, janelaAbast, indicador]);
+  useEffect(() => { fecharPopup(); }, [camada, dia, janelaAbast]);
   useEffect(() => { setSel(null); }, [camada]);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") voltarAoGeral(); };
@@ -152,7 +151,7 @@ export default function Mapa({ camada }: { camada: Camada }) {
           const j = cacheJanela.current.get(k) ?? await api<any>(`/api/v1/abastecimento/janela?ate=${dia}&dias=${janelaAbast}`);
           cacheJanela.current.set(k, j);
           if (!vivo) return;
-          const r: RespMapa = { ...j, valores: Object.fromEntries(Object.entries<any>(j.detalhe).map(([id, x]) => [id, Number(x[indicador])])) };
+          const r: RespMapa = { ...j, valores: Object.fromEntries(Object.entries<any>(j.detalhe).map(([id, x]) => [id, Number(x.nivel)])) };
           aplicar(r);
           setResp(r); setErro("");
         } catch (e: any) { if (vivo) setErro(e.message); }
@@ -174,7 +173,7 @@ export default function Mapa({ camada }: { camada: Camada }) {
       } catch (e: any) { if (vivo) setErro(e.message); }
     }, cache.current.has(chave) ? 0 : 90);
     return () => { vivo = false; clearTimeout(t); };
-  }, [pronto, camada, dia, janelaAbast, indicador]);
+  }, [pronto, camada, dia, janelaAbast]);
 
   function aplicar(r: RespMapa) {
     const m = mapa.current!;
@@ -194,8 +193,8 @@ export default function Mapa({ camada }: { camada: Camada }) {
     for (const l of CAMADAS_MAPA) m.setLayoutProperty(l, "visibility", l === fonte || (l === "estacoes" && !!r.estacoes) ? "visible" : "none");
     m.setLayoutProperty("sem-area", "visibility", fonte === "areas" ? "visible" : "none");
     m.setLayoutProperty("areas-sem-agua", "visibility", fonte === "areas" ? "visible" : "none");
-    m.setPaintProperty(fonte, fonte === "estacoes" ? "circle-color" : "fill-color", cor(camada, indicador));
-    if (r.estacoes) m.setPaintProperty("estacoes", "circle-color", cor(camada, indicador));
+    m.setPaintProperty(fonte, fonte === "estacoes" ? "circle-color" : "fill-color", cor(camada));
+    if (r.estacoes) m.setPaintProperty("estacoes", "circle-color", cor(camada));
   }
 
   useEffect(() => {
@@ -260,18 +259,14 @@ export default function Mapa({ camada }: { camada: Camada }) {
         <div ref={alvo} class="mapa" role="application" aria-label="Mapa de Recife" />
         <BotaoExpandir />
         {camada === "abastecimento" && <div class="abast-controles">
-          <label>Indicador
-            <select value={indicador} onChange={(e) => setIndicador((e.target as HTMLSelectElement).value as Indicador)}>
-              {(Object.keys(INDICADORES) as Indicador[]).map((k) => <option key={k} value={k}>{INDICADORES[k].nome}</option>)}
-            </select>
-          </label>
+          <span>Período</span>
           <div class="janelas" role="group" aria-label="Período de análise">
             {JANELAS_ABAST.map(([j, n]) => <button key={j} class={j === janelaAbast ? "ativo" : ""} aria-pressed={j === janelaAbast} onClick={() => setJanelaAbast(j)}>{n}</button>)}
           </div>
         </div>}
         <div class="legenda">
-          <span>{camada === "abastecimento" ? INDICADORES[indicador].legenda : c.un}</span>
-          {camada === "abastecimento" ? <ul class="classes">{[...INDICADORES[indicador].classes].reverse().map(([, cor, nome]) => <li key={nome}><i style={{ background: cor }} />{nome}</li>)}</ul> : <>
+          <span>{camada === "abastecimento" ? "Tendência a estocar água" : c.un}</span>
+          {camada === "abastecimento" ? <ul class="classes">{[...NIVEIS].reverse().map((n) => <li key={n.nome}><i style={{ background: n.cor }} />{n.nome}</li>)}</ul> : <>
             <div class="barra-legenda" style={{ background: `linear-gradient(90deg, ${c.escala.map((e) => e[1]).join(",")})` }} />
             <div class="rotulos"><span>{c.escala[0][0]}</span><span>{c.escala[c.escala.length - 1][0]}</span></div>
             <small class="linha-legenda">escala contínua</small></>}

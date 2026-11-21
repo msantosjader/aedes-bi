@@ -137,7 +137,7 @@ O painel segue o tema do sistema até a pessoa escolher outro, e a escolha fica 
 
 **Pergunta:** quais áreas têm pouca água por dia ou passam dias sem água e, por isso, podem armazenar água em recipientes que viram criadouros?
 
-O mapa analisa uma janela de **1, 7, 15 ou 30 dias** encerrada na data selecionada. Os indicadores são horas médias por dia, dias sem água, maior sequência sem água e maior sequência com água.
+O mapa mostra **um único indicador**, a tendência a estocar água, em uma janela de **7, 15 ou 30 dias** encerrada na data selecionada. Horas médias, dias sem água e sequências ficam no detalhe da área. A janela de 1 dia foi removida porque não consegue identificar sequências de 3 dias.
 
 | Nível | Regra |
 |---|---|
@@ -148,6 +148,7 @@ O mapa analisa uma janela de **1, 7, 15 ou 30 dias** encerrada na data seleciona
 | Crítico | 3 ou mais dias seguidos sem água |
 
 - A cor vai de azul (mais água) a laranja e vermelho (falta). Áreas críticas também têm contorno, para não depender só de cor.
+- A regra olha primeiro a sequência sem água e usa as horas só para quem teve água todos os dias. Elevar para Crítico as áreas com 1 ou 2 dias sem água e média de até 6 h foi descartado: em 21/11/2026 (7 dias), isso levaria Crítico de 56 para 120 áreas, e a média baixa dessas áreas já é efeito dos próprios dias sem água.
 - A área só entra se tiver calendário em pelo menos 70% dos dias da janela.
 - Sequências são interrompidas por dias sem calendário conhecido.
 - Os limites e a relação com criadouros são **hipóteses**. Devem ser validados com o índice das ovitrampas antes de virar indicador de risco.
