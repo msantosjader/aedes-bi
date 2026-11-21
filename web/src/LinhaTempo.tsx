@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { dataBR, difDias, inicioSemana, numeroSemana, rotuloNumeroSemana, rotuloSemana, somaDias } from "./api";
 import { COR_PENDENTE } from "./abastecimento";
@@ -8,11 +9,12 @@ type Props = {
   min: string; hoje: string; max: string; provisorioDesde?: string; previsaoDesde?: string | null; passo?: number;
   pendencias?: { de: string; ate: string }[];
   rotulos?: { consolidado: string; provisorio?: string; previsto?: string } | null;
+  antes?: ComponentChildren;
 };
 const PADRAO = { consolidado: "histórico", previsto: "previsão" };
 
 /** Slider de datas comum às abas de análise. */
-export default function LinhaTempo({ min, hoje, max, provisorioDesde, previsaoDesde, pendencias, passo = 1, rotulos = PADRAO }: Props) {
+export default function LinhaTempo({ min, hoje, max, provisorioDesde, previsaoDesde, pendencias, passo = 1, rotulos = PADRAO, antes }: Props) {
   const [diaSelecionado, setDia] = useDia();
   const semanal = passo === 7;
   const limitar = (d: string) => (d < min ? min : d > max ? max : d);
@@ -21,8 +23,8 @@ export default function LinhaTempo({ min, hoje, max, provisorioDesde, previsaoDe
   const [janela, setJanela] = useState(90);
   const inicioJanela = (j: number) => {
     if (!j) return min;
-    const recuo = semanal ? (j === 90 ? 12 : 51) * passo : j;
-    return limitar(somaDias(hoje, -recuo));
+    const inicioBruto = somaDias(hoje, -j);
+    return limitar(semanal ? inicioSemana(inicioBruto) : inicioBruto);
   };
   const inicio = inicioJanela(janela);
   useEffect(() => { if (janela && dia && dia < inicio) setJanela(0); }, [dia, inicio, janela]);
@@ -64,9 +66,10 @@ export default function LinhaTempo({ min, hoje, max, provisorioDesde, previsaoDe
     if (j && dia && dia < novoInicio) setDia(novoInicio);
   };
   const rotuloSelecao = semanal && dia ? rotuloSemana(numeroSemana(dia), dia) : dataBR(dia);
-  const janelas = semanal ? [[90, "13 sem"], [365, "52 sem"], [0, "Tudo"]] as const : [[90, "90d"], [365, "1a"], [0, "Tudo"]] as const;
+  const janelas = [[90, "90d"], [365, "1a"], [0, "Tudo"]] as const;
   return (
     <div class="linha-tempo" role="group" aria-label="Data da análise">
+      {antes}
       <button aria-label={passo === 7 ? "Semana anterior" : "Dia anterior"} onClick={() => mudar(-passo)}>◀</button>
       <div class="slider">
         <input type="range" min={0} max={total / passo} value={idx} disabled={!min} style={{ background: faixa }} aria-label={semanal ? "Semana epidemiológica" : "Data"} aria-valuetext={diaPendente ? `${rotuloSelecao}, há áreas sem calendário publicado` : rotuloSelecao}
