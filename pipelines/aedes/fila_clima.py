@@ -48,8 +48,13 @@ def enfileirar(importacao_id: int, etapa_id: int, inicio: date, fim: date, munic
         return {"linhas": 0, "gravadas": 0, "fila": True, "aviso": "Sem dias passados para colocar na fila"}
     with conectar() as c, c.cursor() as cur:
         openmeteo.garantir_pontos(cur, municipios)
-        pontos = dict(cur.execute("""SELECT municipio_ibge, count(*)::int FROM ref.ponto_clima
-                                     WHERE municipio_ibge = ANY(%s) GROUP BY 1""", (list(municipios),)).fetchall())
+        pontos = dict(cur.execute("""SELECT p.municipio_ibge, count(*)::int FROM ref.ponto_clima p
+                                     WHERE p.municipio_ibge = ANY(%s)
+                                       AND (p.municipio_ibge = '2611606' OR p.tipo = 'terra_20km'
+                                            OR NOT EXISTS (SELECT 1 FROM ref.ponto_clima g
+                                                           WHERE g.municipio_ibge = p.municipio_ibge
+                                                             AND g.tipo = 'terra_20km'))
+                                     GROUP BY p.municipio_ibge""", (list(municipios),)).fetchall())
         lote, n_lote, lotes = [], 0, []
         for m in sorted(pontos):
             if lote and n_lote + pontos[m] > openmeteo.LOTE:
