@@ -128,10 +128,10 @@ Simulação de um corte fixo em 6 km, sem alterar a superfície publicada:
 
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
-| T14 | Pontos de clima a cada 20 km (347) | `feat/clima-pontos-20km` | Grade estadual ligada aos hexágonos; mantém Recife e ponto representativo em municípios sem célula suficiente |
+| T14 | Pontos de clima a cada 20 km (347) | `feat/clima-pontos-20km` | Decisão final: 20 km. Código pronto; a grade entra no banco quando a migração 032 for aplicada |
 | T15 | Hexágonos em vector tiles | `feat/tiles-grade` | MVT por viewport e território; sem baixar o GeoJSON completo de 2,3 MB |
 | T16 | Agregado por município em zoom baixo | `feat/mapa-agregado-zoom` | Concluída: agregado estadual e hexágonos por bbox a partir do zoom 11; [medição](medicao-mapa-pe.md) |
-| T17 | Densificar até 9 km (1.304 pontos) | `feat/clima-pontos-9km` | Fila conclui sem afetar a execução diária |
+| T17 | Densificar até 9 km (1.304 pontos) | `feat/clima-pontos-9km` | Não adotada: 20 km permanece como resolução ativa; 9 km exigiria nova decisão de custo |
 
 | Cobertura | Pontos | Histórico | Por dia | Tempo com 10 mil/dia |
 |---|---:|---:|---:|---:|
@@ -142,6 +142,8 @@ Simulação de um corte fixo em 6 km, sem alterar a superfície publicada:
 A Open-Meteo não documenta como conta vários pontos em uma requisição. Por isso, o cálculo considera cada ponto separadamente.
 
 Os 347 pontos da grade são os recortes municipais de pelo menos 100 km². Municípios sem recorte desse tamanho mantêm o ponto representativo anterior para continuar cobertos; Recife mantém seus nove pontos. Portanto, o total efetivamente consultado pode superar as estimativas acima.
+
+A linha de 9 km é apenas uma estimativa comparativa; não faz parte da resolução escolhida nem da rotina diária.
 
 ### Fase 5. Carga histórica
 
@@ -213,12 +215,13 @@ Postgres/PostGIS
 6. **T18**, piloto.
 7. **T21 a T27**, Redis, se a medição justificar.
 8. **T19 e T20**, carga completa e validação regional.
-9. **T17 e T28 a T32**, densificação e fechamento.
+9. **T28 a T32**, fechamento e melhorias posteriores.
 
 ## 7. Decisões pendentes
 
 | Decisão | Recomendação | Bloqueia |
 |---|---|---|
+| Resolução climática | Decidido: grade de 20 km; 9 km não adotado | T17 |
 | Método da chuva | Decidido: IDW até 20 km; modelo na ausência de superfície | T04 |
 | Horário da rodada diária | 10h30 proposto após T11; confirmar duração no piloto e evitar duplicar os agendamentos | T12 |
 | Autorização da carga completa | Depois do piloto | T19 |
