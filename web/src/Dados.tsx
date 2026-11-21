@@ -60,7 +60,7 @@ export default function Dados() {
   const acoes = pode("editar") || pode("excluir");
 
   return (
-    <div class="pagina lateral">
+    <div class="pagina com-lista">
       <aside class="cartao lista-lateral">
         <label class="so-celular">Tabela
           <select value={tab ? `${tab.schema}.${tab.tabela}` : ""} onChange={(e) => { setTab(tabelas.find((t) => `${t.schema}.${t.tabela}` === (e.target as HTMLSelectElement).value)); setPagina(1); setOrdem(null); }}>
