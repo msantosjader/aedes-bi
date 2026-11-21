@@ -1,14 +1,11 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"strconv"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -37,6 +34,9 @@ func (a *App) verImportacao(w http.ResponseWriter, r *http.Request) {
 	var s *string
 	err = a.db.QueryRow(ctx, `SELECT (to_jsonb(x) || jsonb_build_object(
 	  'lista',(SELECT COALESCE(jsonb_agg(e ORDER BY e.ordem),'[]') FROM ops.importacao_etapa e WHERE e.importacao_id=$1),
+	  'motor_atual',(SELECT to_jsonb(m) FROM ops.importacao_etapa e JOIN ops.motor_execucao m
+	    ON m.iniciado_em >= e.iniciado_em AND m.iniciado_em <= COALESCE(e.finalizado_em, 'infinity')
+	    WHERE e.importacao_id=$1 AND e.descricao='Superfície de chuva' ORDER BY m.id DESC LIMIT 1),
 	  'eventos',(SELECT COALESCE(jsonb_agg(v ORDER BY v.id DESC),'[]') FROM (SELECT id,nivel,mensagem,criado_em FROM ops.importacao_evento WHERE importacao_id=$1 ORDER BY id DESC LIMIT 60) v)))::text
 	  FROM (SELECT `+resumoImportacao+` FROM ops.importacao i JOIN ref.municipio m ON m.ibge=i.municipio_ibge WHERE i.id=$1) x`, id).Scan(&s)
 	if err != nil || s == nil {
@@ -48,38 +48,7 @@ func (a *App) verImportacao(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) dispararPrefect(ctx context.Context, id int64) (string, error) {
-	cli := &http.Client{Timeout: 15 * time.Second}
-	req, _ := http.NewRequestWithContext(ctx, "GET", a.prefect+"/deployments/name/importacao-historica/executar", nil)
-	resp, err := cli.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return "", fmt.Errorf("deployment indisponível (%d)", resp.StatusCode)
-	}
-	var dep struct {
-		ID string `json:"id"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&dep); err != nil {
-		return "", err
-	}
-	corpo, _ := json.Marshal(map[string]any{"parameters": map[string]any{"importacao_id": id}})
-	req, _ = http.NewRequestWithContext(ctx, "POST", a.prefect+"/deployments/"+dep.ID+"/create_flow_run", bytes.NewReader(corpo))
-	req.Header.Set("Content-Type", "application/json")
-	r2, err := cli.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer r2.Body.Close()
-	if r2.StatusCode >= 300 {
-		return "", fmt.Errorf("Prefect recusou o flow run (%d)", r2.StatusCode)
-	}
-	var run struct {
-		ID string `json:"id"`
-	}
-	err = json.NewDecoder(r2.Body).Decode(&run)
-	return run.ID, err
+	return a.criarFlowRun(ctx, "importacao-historica/executar", map[string]any{"importacao_id": id})
 }
 
 func (a *App) disparar(w http.ResponseWriter, ctx context.Context, id int64) {

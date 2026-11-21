@@ -41,10 +41,8 @@ func (a *App) serie(w http.ResponseWriter, r *http.Request) {
 		q AS (SELECT s.data, s.codigo, s.chuva_aprovada_mm m FROM silver.chuva_estacao_qc s JOIN gold.estacao_qc e USING (codigo) JOIN ref.estacao t USING (codigo)
 		      WHERE s.data BETWEEN $2::date AND $3::date AND s.flag_qc='OK' AND NOT e.alerta_vies AND t.tipo <> 'convencional'),
 		rede AS (SELECT data, count(*) n FROM q GROUP BY 1),
-		v AS (SELECT q.data, q.m, g.dist_m, row_number() OVER (PARTITION BY q.data ORDER BY g.dist_m) rn
-		      FROM q JOIN ref.grade_estacao g ON g.codigo=q.codigo AND g.celula_id=$1::int WHERE g.dist_m <= 20000),
-		i AS (SELECT data, round((sum(m / power(GREATEST(dist_m, 50), 2)) / sum(1 / power(GREATEST(dist_m, 50), 2)))::numeric, 1) idw, count(*) n, round(avg(dist_m / 1000)::numeric, 1) dist
-		      FROM v WHERE rn <= 4 GROUP BY 1),
+		i AS (SELECT data, round(chuva_mm::numeric, 1) idw, n_estacoes n, round(dist_media_km::numeric, 1) dist FROM gold.chuva_celula_dia
+		      WHERE celula_id=$1::int AND data BETWEEN $2::date AND $3::date),
 		m AS (SELECT data, chuva_mm, status FROM gold.v_clima_dia WHERE ponto=(SELECT id FROM c))
 		SELECT json_build_object(
 		  'info', (SELECT json_build_object('id', x.id, 'celula', (SELECT id FROM c), 'area_km2', round(x.area_km2::numeric, 2)) FROM x),
