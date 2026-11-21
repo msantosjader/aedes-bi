@@ -45,7 +45,8 @@ def _linhas(dados: list[dict]) -> list[tuple]:
 
 
 def _garantir_pontos(cur) -> None:
-    cur.executemany("INSERT INTO ref.ponto_clima (id, lat, lon) VALUES (%s,%s,%s) ON CONFLICT (id) DO NOTHING", PONTOS)
+    cur.executemany("""INSERT INTO ref.ponto_clima (id, lat, lon, municipio_ibge, fonte_id, codigo_externo)
+                       VALUES (%s,%s,%s,'2611606','openmeteo',%s) ON CONFLICT (id) DO NOTHING""", [(i, la, lo, i) for i, la, lo in PONTOS])
     cur.execute("SELECT ref.atualizar_celulas()")
 
 
@@ -62,11 +63,11 @@ def coletar_observado(inicio: date, fim: date) -> dict:
         with conectar() as c, c.cursor() as cur:
             _garantir_pontos(cur)
             atual = {(r[0], r[1]): r[2:] for r in cur.execute(
-                """SELECT ponto, data, chuva_mm, tmax_c, tmin_c, tmed_c, umid_med_pct FROM silver.v_clima_obs
+                """SELECT ponto, data, chuva_mm, tmax_c, tmin_c, tmed_c, umid_med_pct FROM silver.v_clima_celula_dia
                    WHERE fonte=%s AND data BETWEEN %s AND %s""", (FONTE, inicio, fim))}
             novas = [l for l in linhas if atual.get((l[0], l[1])) != tuple(l[2:7])]
             cur.executemany(
-                """INSERT INTO silver.clima_obs_versao (fonte, ponto, data, capturado_em, chuva_mm, tmax_c, tmin_c, tmed_c,
+                """INSERT INTO silver.clima_celula_dia_versao (fonte, ponto, data, capturado_em, chuva_mm, tmax_c, tmin_c, tmed_c,
                      umid_med_pct, modelo, lat_grade, lon_grade, ingestao_id)
                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
                 [(FONTE, l[0], l[1], t, *l[2:7], MODELO, l[7], l[8], ing.id) for l in novas])
@@ -85,7 +86,7 @@ def coletar_previsao() -> dict:
         with conectar() as c, c.cursor() as cur:
             _garantir_pontos(cur)
             cur.executemany(
-                """INSERT INTO silver.clima_previsao (ponto, emitida_em, data, horizonte_dias, chuva_mm, tmax_c, tmin_c, tmed_c,
+                """INSERT INTO silver.clima_celula_previsao (ponto, emitida_em, data, horizonte_dias, chuva_mm, tmax_c, tmin_c, tmed_c,
                      umid_med_pct, lat_grade, lon_grade, ingestao_id)
                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
                 [(l[0], t, l[1], (l[1] - t.date()).days, *l[2:7], l[7], l[8], ing.id) for l in linhas])

@@ -95,7 +95,7 @@ def aplicar(diario: pd.DataFrame, fim: pd.Timestamp) -> tuple[pd.DataFrame, pd.D
 
 def executar() -> dict:
     with conectar() as c:
-        d = pd.DataFrame(c.execute("SELECT codigo, data, chuva_mm FROM silver.v_apac_diario").fetchall(),
+        d = pd.DataFrame(c.execute("SELECT codigo, data, chuva_mm FROM silver.v_chuva_estacao_dia").fetchall(),
                          columns=["codigo", "data", "chuva_mm"])
     if d.empty:
         return {"linhas": 0, "gravadas": 0}

@@ -11,13 +11,13 @@ ATUALIDADE = [("apac_api", 3), ("apac_xlsx", 30), ("compesa_calendario", 14), ("
 
 # regra, dimensão, SQL que conta violações, limite de alerta, detalhe
 CONTAGENS = [
-    ("chuva_bruta_fora_da_faixa", "validade", "SELECT count(*) FROM silver.v_apac_diario WHERE chuva_mm < 0 OR chuva_mm > 500", 0, "Chuva diária fora de 0 a 500 mm"),
+    ("chuva_bruta_fora_da_faixa", "validade", "SELECT count(*) FROM silver.v_chuva_estacao_dia WHERE chuva_mm < 0 OR chuva_mm > 500", 0, "Chuva diária fora de 0 a 500 mm"),
     ("temperatura_fora_da_faixa", "validade", "SELECT count(*) FROM gold.v_clima_dia WHERE tmin_c < 10 OR tmax_c > 45 OR tmin_c > tmax_c", 0, "Temperatura implausível para Recife"),
-    ("compesa_horas_fora_da_faixa", "validade", "SELECT count(*) FROM gold.compesa_area_dia WHERE horas_agua < 0 OR horas_agua > 24", 0, "Horas de água fora de 0 a 24"),
+    ("compesa_horas_fora_da_faixa", "validade", "SELECT count(*) FROM gold.abastecimento_area_dia WHERE horas_agua < 0 OR horas_agua > 24", 0, "Horas de água fora de 0 a 24"),
     ("superficie_chuva_incompleta", "completude", """SELECT count(*) FROM (SELECT data FROM gold.chuva_celula_dia GROUP BY 1
         HAVING count(*) <> (SELECT count(*) FROM ref.grade_chuva)) x""", 0, "Dias sem todos os hexágonos"),
     ("celulas_clima_sem_area", "completude", "SELECT count(*) FROM ref.ponto_clima WHERE area IS NULL OR peso IS NULL", 0, "Células do modelo sem área de influência"),
-    ("calendario_contradiz_relatorio", "consistencia", "SELECT count(*) FROM gold.compesa_conferencia_mes WHERE resultado = 'contradiz'", 0, "Áreas-mês em que calendário e relatório divergem"),
+    ("calendario_contradiz_relatorio", "consistencia", "SELECT count(*) FROM gold.abastecimento_conferencia_mes WHERE resultado = 'contradiz'", 0, "Áreas-mês em que calendário e relatório divergem"),
     ("estacoes_com_alerta_de_vies", "consistencia", "SELECT count(*) FROM gold.estacao_qc WHERE alerta_vies", 1, "Estações fora da faixa de viés"),
 ]
 

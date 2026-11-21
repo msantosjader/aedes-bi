@@ -20,7 +20,7 @@ def executar(automaticas: bool = False) -> None:
         e = pd.DataFrame(c.execute("SELECT codigo, lat, lon, tipo FROM ref.estacao").fetchall(), columns=["codigo", "lat", "lon", "tipo"]).set_index("codigo")
         m = pd.DataFrame(c.execute("""SELECT e.codigo, o.data, o.chuva_mm FROM ref.estacao e
             CROSS JOIN LATERAL (SELECT p.id FROM ref.ponto_clima p WHERE p.area IS NOT NULL ORDER BY ST_Distance(p.area, e.geom) LIMIT 1) p
-            JOIN silver.v_clima_obs o ON o.ponto = p.id""").fetchall(), columns=["codigo", "data", "modelo"])
+            JOIN silver.v_clima_celula_dia o ON o.ponto = p.id""").fetchall(), columns=["codigo", "data", "modelo"])
     v = q.assign(x=q["x"].astype(float)).pivot(index="data", columns="codigo", values="x")
     v = v[v.notna().sum(axis=1) >= 6]
     mod = m.assign(modelo=m["modelo"].astype(float)).pivot(index="data", columns="codigo", values="modelo").reindex(index=v.index, columns=v.columns)
