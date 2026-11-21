@@ -43,6 +43,13 @@ def enfileirar(importacao_id, etapa_id, inicio, fim, municipios):
 
 def processar():
     """Uma exportação por rodada; a diária bem-sucedida tem prioridade."""
+    with fila_carga.prioridade_diaria() as livre:
+        if not livre:
+            return {'status': 'aguardando_diaria_unica'}
+        return _processar_com_trava()
+
+
+def _processar_com_trava():
     with conectar() as trava:
         trava.autocommit = True
         if not trava.execute('SELECT pg_try_advisory_lock(%s)', (TRAVA,)).fetchone()[0]:

@@ -16,6 +16,7 @@ from .comum import conectar, hoje
 log = logging.getLogger("aedes.fila_clima")
 TRAVA = 748210
 MAX_TENTATIVAS = 3
+MAX_BLOCOS_RODADA = 1
 DEPLOYMENT = "fila-clima/horaria"
 FONTE = "openmeteo"
 
@@ -69,6 +70,13 @@ def enfileirar(importacao_id: int, etapa_id: int, inicio: date, fim: date, munic
 
 def processar() -> dict:
     """Consome a fila até acabar o saldo. Só começa depois da atualização diária de hoje."""
+    with fila_carga.prioridade_diaria() as livre:
+        if not livre:
+            return {"status": "aguardando_diaria_unica"}
+        return _processar_com_trava()
+
+
+def _processar_com_trava() -> dict:
     with conectar() as trava:
         trava.autocommit = True
         if not trava.execute("SELECT pg_try_advisory_lock(%s)", (TRAVA,)).fetchone()[0]:
@@ -86,7 +94,7 @@ def _processar() -> dict:
             return {"status": "aguardando_diaria", "pendentes": pendentes}
         fila_carga.recuperar(c, FONTE)
     feitos, afetados, motivo = 0, set(), "fila vazia"
-    while True:
+    while feitos < MAX_BLOCOS_RODADA:
         with conectar() as c:
             bloco = fila_carga.proximo(c, FONTE)
             if not bloco:
@@ -116,6 +124,8 @@ def _processar() -> dict:
             fila_carga.concluir(c, FONTE, bid, r.get("linhas", 0))
         feitos += 1
         afetados.update(municipios)
+    if feitos == MAX_BLOCOS_RODADA:
+        motivo = 'limite por execução'
     if afetados:
         openmeteo.publicar_clima({}, tuple(sorted(afetados)))
     return {"status": motivo, "blocos": feitos, "municipios": len(afetados)}

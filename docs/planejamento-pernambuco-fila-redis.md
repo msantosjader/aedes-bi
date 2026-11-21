@@ -121,7 +121,7 @@ Simulação de um corte fixo em 6 km, sem alterar a superfície publicada:
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
 | T11 | Medir volume e duração da Compesa em PE | `analise/volume-compesa-pe` | Concluída com amostra limitada: [contagens, chamadas e tempos](medicao-compesa-pe.md); duração estadual depende do piloto |
-| T12 | Criar um fluxo diário único, com falha isolada por fonte | `feat/fluxo-diario-unico` | Uma falha não bloqueia as demais e a fila só roda depois |
+| T12 | Criar um fluxo diário único, com falha isolada por fonte | `feat/fluxo-diario-unico` | Concluída: 10h30, falhas isoladas, filas bloqueadas durante a diária e agendamentos antigos removidos |
 | T13 | Ativar os 185 municípios na rotina diária | `feat/diaria-pernambuco` | Primeira rodada completa dentro da janela definida |
 
 ### Fase 4. Clima e mapas estaduais

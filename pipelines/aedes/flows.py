@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from prefect import flow, get_run_logger, task
 from prefect.runtime import flow_run as contexto
 
-from . import apac, compesa, fila_apac, fila_clima, fila_compesa, fila_infodengue, importacao, infodengue, motores, openmeteo, qualidade
+from . import apac, compesa, diaria_unica, fila_apac, fila_clima, fila_compesa, fila_infodengue, importacao, infodengue, motores, openmeteo, qualidade
 from .comum import hoje
 
 
@@ -154,6 +154,24 @@ def fluxo_infodengue(semanas: int = 12) -> dict:
 def fluxo_fila_infodengue() -> dict:
     r = fila_infodengue.processar()
     get_run_logger().info("Fila InfoDengue: %s", r)
+    return r
+
+
+@flow(name="diaria-unica")
+def fluxo_diario_unico() -> dict:
+    def clima():
+        r = t_clima_diario(15)
+        fila_clima.marcar_diaria()
+        return r
+
+    fontes = [('apac', fluxo_apac_diario), ('openmeteo', clima),
+              ('compesa-calendario', fluxo_compesa), ('compesa-relatorio', fluxo_compesa_relatorio),
+              ('infodengue', fluxo_infodengue)]
+    disparos = [('apac', fila_apac.disparar), ('openmeteo', fila_clima.disparar),
+                ('compesa', fila_compesa.disparar), ('infodengue', fila_infodengue.disparar)]
+    r = diaria_unica.executar(fontes, disparos)
+    logger = get_run_logger()
+    (logger.warning if any(x['status'] != 'sucesso' for x in r.values()) else logger.info)("Diária única: %s", r)
     return r
 
 

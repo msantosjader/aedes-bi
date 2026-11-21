@@ -61,7 +61,8 @@ func (a *App) filaClima(w http.ResponseWriter, r *http.Request) {
 	    'falhas', COALESCE((SELECT n FROM f WHERE status = 'falha'), 0),
 	    'chamadas_pendentes', round((SELECT c FROM pend)),
 	    'consumo_hoje', round((SELECT n FROM u)), 'limite_dia', (SELECT dia FROM l), 'recorrente_dia', round((SELECT n FROM rec)),
-	    'dias_estimados', ceil((SELECT c FROM pend) / GREATEST((SELECT dia FROM l) - (SELECT n FROM rec), 1)),
+	    'dias_estimados', GREATEST(ceil((SELECT c FROM pend) / GREATEST((SELECT dia FROM l) - (SELECT n FROM rec), 1)),
+	      ceil(COALESCE((SELECT sum(n) FROM f WHERE status IN ('pendente','rodando')), 0)::numeric / 24)),
 	    'diaria_hoje', (SELECT valor FROM ops.configuracao WHERE chave = 'clima_diario_ultima') = (SELECT d::text FROM h),
 	    'aviso', (SELECT mensagem FROM ops.fila_clima WHERE status = 'pendente' AND mensagem IS NOT NULL ORDER BY id DESC LIMIT 1))::text`)
 }

@@ -91,7 +91,7 @@ Na Administração, Importar inicia e acompanha cargas, Dados oferece acesso às
 
 ## Qualidade operacional
 
-A verificação diária roda às 11h e registra resultados em ops.qualidade_resultado. Atualidade passa a alerta depois dos seguintes limites em horas: APAC API 3, APAC diário 30, calendário Compesa 14, relatório Compesa 30, clima observado 30, previsão 30 e InfoDengue 30. Sem sucesso registrado ou com idade superior ao dobro do limite, o resultado é falha.
+A rodada única começa às 10h30 e tenta APAC, clima, calendário e relatório Compesa e InfoDengue, isolando falhas por tarefa. As filas de histórico só avançam depois das tentativas diárias e não rodam em paralelo com a rodada. A verificação de qualidade permanece às 11h e registra resultados em ops.qualidade_resultado. Atualidade passa a alerta depois dos seguintes limites em horas: APAC API 3, APAC diário 30, calendário Compesa 14, relatório Compesa 30, clima observado 30, previsão 30 e InfoDengue 30. Sem sucesso registrado ou com idade superior ao dobro do limite, o resultado é falha.
 
 As demais verificações contam chuva fora de 0–500 mm, temperatura mínima abaixo de 10 °C, máxima acima de 45 °C ou mínima superior à máxima, horas de água fora de 0–24, dias sem todos os hexágonos, pontos climáticos sem área ou peso, divergências com relatório, estações com alerta de viés e importações presas. Até um alerta de viés é aceito pela regra atual. O detector de importações presas também altera o status daquelas cujo flow run já terminou. Os limites estão em [../pipelines/aedes/qualidade.py](../pipelines/aedes/qualidade.py).
 
@@ -128,8 +128,8 @@ Os horários usam America/Recife e dependem do Prefect e dos workers estarem ati
 |---|---|
 | APAC API | minuto 05 de cada hora |
 | APAC diário, QC e superfície | diariamente às 08h15 |
-| Calendário Compesa | diariamente às 06h e 18h |
-| Relatório Compesa | diariamente às 07h30, janela padrão de três meses |
+| Rodada única | diariamente às 10h30; inclui calendário Compesa |
+| Relatório Compesa | incluído na rodada única, janela padrão de três meses |
 | Qualidade | diariamente às 11h |
 | Clima Open-Meteo (observado e previsão) | diariamente às 09h |
 | Fila do histórico de clima | a cada hora, no minuto 40, depois da execução diária |
