@@ -65,7 +65,7 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Nenhuma carga de Pernambuco ou de leituras de ovos deve começar sem pedido explícito.
 
-**Próximo passo:** O07, criar ciclos e calendários. As tarefas O01 a O06 e O38 estão concluídas.
+**Próximo passo:** O08, criar palheta, visita, remessa, leitura e aprovação. As tarefas O01 a O07 e O38 estão concluídas.
 
 ## 4. Regras de dados
 
@@ -115,7 +115,12 @@ Fora do shapefile, a posição é validada pela rua do endereço, pelo bairro e 
 
 - O calendário oficial marca a **instalação**. A coleta do ciclo N ocorre na data do ciclo N+1.
 - Em 2026, 92,9% das coletas ficam a até 3 dias dessa data.
-- Em 2024 e 2025 não há calendário oficial disponível. A referência é a mediana de cada ciclo, com as regras de ajuste abaixo.
+- Em 2024 e 2025 não há calendário oficial disponível. A coleta prevista é a mediana das coletas de cada ciclo, e a instalação é a coleta do ciclo anterior.
+- O calendário está versionado em `pipelines/aedes/dados/calendario_ciclos.csv` e é carregado por `python -m aedes.ciclos`.
+- A mediana da coleta do ciclo 24 de 2025 é 14/01/2026, igual à instalação oficial do ciclo 1 de 2026.
+- Só duas datas são estimadas em 15 dias: a instalação do ciclo 1 de 2024 e a coleta do ciclo 24 de 2026.
+- A duração dos ciclos varia de 9 a 25 dias, com mediana de 15. A exposição usa a duração real de cada ciclo.
+- Situação inicial: 60 ciclos históricos, 9 aguardando dados (13 a 21 de 2026) e 3 planejados (22 a 24 de 2026).
 - Para cada data, testar o mesmo dia e mês no ano anterior, atual e seguinte, e escolher o mais próximo da referência.
 
 | Resultado em 100.673 datas de 2024 e 2025 | Quantidade |
@@ -307,7 +312,7 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 | O04 | Criar distritos, bairros, microáreas e relação com hexágonos | `feat/territorio-distritos` | Concluída: 8 DS, 94 bairros e 401 hexágonos com frações que somam 1 |
 | O05 | Versionar o cadastro `vig` | `feat/cadastro-ovitrampas` | Concluída: estrutura final na migração 036 e schema provisório preservado |
 | O06 | Criar pessoas com matrícula e nome | `feat/pessoas-matricula` | Concluída: estrutura na migração 037 e normalizador testado. Nomes entram pelo ETL |
-| O07 | Criar ciclos e calendários | `feat/ciclos-calendario` | Ciclos de 2024 a 2026 com instalação e coleta previstas |
+| O07 | Criar ciclos e calendários | `feat/ciclos-calendario` | Concluída: 72 ciclos de 2024 a 2026, contínuos, com a origem de cada data |
 | O08 | Criar palheta, visita, remessa, leitura e aprovação | `feat/modelo-palheta` | Restrições impedem duplicidade e autoaprovação |
 | O09 | Criar o modelo de EDL | `feat/modelo-edl` | Ponto, instalação, unidade e manutenção separados |
 | O38 | Criar locais versionados de ovitrampas e EDLs | `feat/cadastro-ovitrampas` | Concluída junto com a O05: correção e mudança de local testadas, sem perder versões |
