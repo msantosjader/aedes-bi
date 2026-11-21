@@ -317,3 +317,4 @@ summary { cursor: pointer; font-weight: 500; }
 @media (min-width: 861px) { .recolhido .menu-linha > a { padding-right: 6px !important; } .recolhido .menu-grupo { display: none; } .recolhido .lateral .menu-sub.fechado { display: grid; } .recolhido .lateral-admin { padding: 8px 6px; } }
 @media (max-width: 1100px) { .central.tres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 860px) { .lateral-fechar { display: grid; } .central.tres { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 861px) { .recolhido .lateral nav a.menu-pai.indireto { background: transparent; box-shadow: none; color: var(--texto); } }
