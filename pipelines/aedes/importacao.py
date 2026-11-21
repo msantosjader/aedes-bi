@@ -36,7 +36,7 @@ def planejar(fontes: list[str], ini: date, fim: date, abrangencia: str = "munici
     if "clima" in fontes:
         ontem = hoje() - timedelta(days=1)
         if ini <= min(fim, ontem):
-            etapas += [("clima", f"Clima Open-Meteo {a.year}", a, b) for a, b in _anos(ini, min(fim, ontem))]
+            etapas += [("clima", f"Clima Open-Meteo {a.year}", a, b) for a, b in reversed(list(_anos(ini, min(fim, ontem))))]
         etapas.append(("clima", "Previsão de 16 dias", hoje(), hoje() + timedelta(days=15)))
     if "compesa" in fontes:
         etapas.append(("compesa", "Áreas de abastecimento", ini, fim))

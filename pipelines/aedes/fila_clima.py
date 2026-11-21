@@ -10,13 +10,14 @@ from datetime import date
 
 import httpx
 
-from . import openmeteo
+from . import fila_carga, openmeteo
 from .comum import conectar, hoje
 
 log = logging.getLogger("aedes.fila_clima")
 TRAVA = 748210
 MAX_TENTATIVAS = 3
 DEPLOYMENT = "fila-clima/horaria"
+FONTE = "openmeteo"
 
 
 def _config(c, chave: str, padrao: str) -> str:
@@ -61,12 +62,7 @@ def enfileirar(importacao_id: int, etapa_id: int, inicio: date, fim: date, munic
         for grupo, n in lotes:
             custo = openmeteo.custo_chamadas(n, (fim - inicio).days + 1)
             custo_total += custo
-            cur.execute("""INSERT INTO ops.fila_clima (importacao_id, etapa_id, municipios, inicio, fim, custo)
-                           VALUES (%s,%s,%s,%s,%s,%s)
-                           ON CONFLICT (etapa_id, municipios, inicio, fim) DO UPDATE
-                             SET status='pendente', tentativas=0, mensagem=NULL
-                             WHERE ops.fila_clima.status IN ('falha', 'cancelado')""",
-                        (importacao_id, etapa_id, grupo, inicio, fim, round(custo, 2)))
+            fila_carga.inserir(cur, FONTE, importacao_id, etapa_id, grupo, inicio, fim, custo)
     return {"linhas": 0, "gravadas": 0, "fila": True,
             "aviso": f"Na fila: {len(lotes)} {'bloco' if len(lotes) == 1 else 'blocos'}, cerca de {round(custo_total):,} chamadas".replace(",", ".")}
 
@@ -86,20 +82,19 @@ def processar() -> dict:
 def _processar() -> dict:
     with conectar() as c:
         if _config(c, "clima_diario_ultima", "") != str(hoje()):
-            pendentes = c.execute("SELECT count(*) FROM ops.fila_clima WHERE status='pendente'").fetchone()[0]
+            pendentes = fila_carga.pendentes(c, FONTE)
             return {"status": "aguardando_diaria", "pendentes": pendentes}
-        c.execute("UPDATE ops.fila_clima SET status='pendente' WHERE status='rodando'")
+        fila_carga.recuperar(c, FONTE)
     feitos, afetados, motivo = 0, set(), "fila vazia"
     while True:
         with conectar() as c:
-            bloco = c.execute("""SELECT id, municipios, inicio, fim, custo::float8, tentativas FROM ops.fila_clima
-                                 WHERE status='pendente' ORDER BY fim DESC, id LIMIT 1""").fetchone()
+            bloco = fila_carga.proximo(c, FONTE)
             if not bloco:
                 break
             if bloco[4] > saldo(c):
                 motivo = "saldo de chamadas esgotado"
                 break
-            c.execute("UPDATE ops.fila_clima SET status='rodando', tentativas=tentativas+1, iniciado_em=now(), mensagem=NULL WHERE id=%s", (bloco[0],))
+            fila_carga.iniciar(c, FONTE, bloco[0])
         bid, municipios, inicio, fim, _, tentativas = bloco
         try:
             r = openmeteo.coletar_observado(inicio, fim, tuple(municipios))
@@ -118,7 +113,7 @@ def _processar() -> dict:
             _falhar(bid, tentativas, str(e))
             continue
         with conectar() as c:
-            c.execute("UPDATE ops.fila_clima SET status='concluido', linhas=%s, finalizado_em=now() WHERE id=%s", (r.get("linhas", 0), bid))
+            fila_carga.concluir(c, FONTE, bid, r.get("linhas", 0))
         feitos += 1
         afetados.update(municipios)
     if afetados:
@@ -127,15 +122,11 @@ def _processar() -> dict:
 
 
 def _devolver(bid: int, mensagem: str) -> None:
-    with conectar() as c:
-        c.execute("UPDATE ops.fila_clima SET status='pendente', tentativas=GREATEST(tentativas-1, 0), mensagem=%s WHERE id=%s", (mensagem, bid))
+    fila_carga.devolver(FONTE, bid, mensagem)
 
 
 def _falhar(bid: int, tentativas: int, erro: str) -> None:
-    final = tentativas + 1 >= MAX_TENTATIVAS
-    with conectar() as c:
-        c.execute("UPDATE ops.fila_clima SET status=%s, mensagem=%s, finalizado_em=CASE WHEN %s THEN now() END WHERE id=%s",
-                  ("falha" if final else "pendente", erro[:500], final, bid))
+    fila_carga.falhar(FONTE, bid, tentativas, erro, MAX_TENTATIVAS)
 
 
 def disparar() -> None:

@@ -44,6 +44,8 @@ Em Administração → Importar, escolha o território, as fontes e o período. 
 
 O período escolhido controla as coletas, com as exceções de previsão e margens acima. Confira mensagens e contagens por etapa. Coletas sem linhas podem terminar com aviso. Uma coleta InfoDengue pode registrar falhas parciais por município no resultado do adaptador.
 
+A fila histórica usa blocos por fonte, municípios e período. A fila de clima cria e consome primeiro os períodos mais recentes; em caso de empate, respeita a ordem de entrada. Ela aguarda a atualização diária e o saldo disponível da API. A estrutura aceita as demais fontes, mas APAC, Compesa e InfoDengue só passam a usar a fila nas respectivas tarefas de integração.
+
 ## Chuva e controle de qualidade
 
 A superfície usa leituras OK de estações automáticas sem alerta de viés. Em cada dia são exigidas pelo menos cinco automáticas aprovadas na rede. Para cada hexágono usa até quatro estações em um raio de 20 km, com peso inversamente proporcional ao quadrado da distância e distância mínima de 50 m. Convencionais continuam acessíveis como pontos. Na ausência de superfície em um hexágono e dia, a camada usa o Open-Meteo quando disponível; os acumulados podem combinar as fontes em dias diferentes, identificados no mapa. O dia corrente da APAC é excluído do QC diário por estar incompleto.
