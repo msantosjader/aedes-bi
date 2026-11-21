@@ -128,7 +128,7 @@ Simulação de um corte fixo em 6 km, sem alterar a superfície publicada:
 
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
-| T14 | Pontos de clima a cada 20 km (347) | `feat/clima-pontos-20km` | Cada hexágono ligado ao ponto mais próximo, sem mudar Recife |
+| T14 | Pontos de clima a cada 20 km (347) | `feat/clima-pontos-20km` | Grade estadual ligada aos hexágonos; mantém Recife e ponto representativo em municípios sem célula suficiente |
 | T15 | Hexágonos em vector tiles | `feat/tiles-grade` | Fim do GeoJSON de 2,3 MB |
 | T16 | Agregado por município em zoom baixo | `feat/mapa-agregado-zoom` | PE abre e troca de data sem travar em computador e celular |
 | T17 | Densificar até 9 km (1.304 pontos) | `feat/clima-pontos-9km` | Fila conclui sem afetar a execução diária |
@@ -140,6 +140,8 @@ Simulação de um corte fixo em 6 km, sem alterar a superfície publicada:
 | Grade de 9 km | 1.304 | 234 mil | 2.887 | 33 dias |
 
 A Open-Meteo não documenta como conta vários pontos em uma requisição. Por isso, o cálculo considera cada ponto separadamente.
+
+Os 347 pontos da grade são os recortes municipais de pelo menos 100 km². Municípios sem recorte desse tamanho mantêm o ponto representativo anterior para continuar cobertos; Recife mantém seus nove pontos. Portanto, o total efetivamente consultado pode superar as estimativas acima.
 
 ### Fase 5. Carga histórica
 

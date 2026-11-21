@@ -1,4 +1,4 @@
-"""Open-Meteo: nove células do modelo em Recife e um ponto representativo nos demais municípios."""
+"""Open-Meteo: nove células do modelo em Recife e grade de 20 km em Pernambuco."""
 from __future__ import annotations
 
 import json
@@ -37,7 +37,8 @@ def _registrar_consumo(chamadas: float) -> None:
 
 
 def garantir_pontos(cur, municipios: tuple[str, ...]) -> list[tuple]:
-    """Cria o ponto e a grade de cada município e devolve os pontos da seleção."""
+    """Garante os pontos de referência e devolve a grade climática da seleção."""
+    cur.execute("SELECT ref.atualizar_pontos_clima_20km()")
     if "2611606" in municipios:
         cur.executemany("""INSERT INTO ref.ponto_clima (id, lat, lon, municipio_ibge, fonte_id, codigo_externo)
                            VALUES (%s,%s,%s,'2611606','openmeteo',%s) ON CONFLICT (id) DO NOTHING""", [(i, la, lo, i) for i, la, lo in PONTOS])
@@ -51,7 +52,12 @@ def garantir_pontos(cur, municipios: tuple[str, ...]) -> list[tuple]:
     for m in municipios:
         if m != "2611606" or not cur.execute("SELECT 1 FROM ref.grade_chuva WHERE municipio_ibge=%s LIMIT 1", (m,)).fetchone():
             cur.execute("SELECT ref.atualizar_grade_chuva(%s)", (m,))
-    return cur.execute("SELECT id, lat, lon FROM ref.ponto_clima WHERE municipio_ibge = ANY(%s) ORDER BY id", (list(municipios),)).fetchall()
+    return cur.execute("""SELECT p.id, p.lat, p.lon FROM ref.ponto_clima p
+                         WHERE p.municipio_ibge = ANY(%s)
+                           AND (p.municipio_ibge = '2611606' OR p.tipo = 'terra_20km'
+                                OR NOT EXISTS (SELECT 1 FROM ref.ponto_clima g
+                                               WHERE g.municipio_ibge = p.municipio_ibge AND g.tipo = 'terra_20km'))
+                         ORDER BY p.id""", (list(municipios),)).fetchall()
 
 
 def _baixar(url: str, pontos: list[tuple], **params) -> tuple[bytes, list[dict]]:
