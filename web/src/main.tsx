@@ -13,12 +13,12 @@ const Arquivos = lazy(() => import("./Arquivos"));
 const Processamento = lazy(() => import("./Processamento"));
 const Qualidade = lazy(() => import("./Qualidade"));
 
-const ANALISE = [["visao", "Visão geral"], ["chuva", "Chuva"], ["temperatura", "Temperatura"], ["abastecimento", "Abastecimento"], ["arboviroses", "Arboviroses"]] as const;
+const ANALISE = [["visao", "Visão geral"], ["chuva", "Chuva"], ["temperatura", "Temperatura"], ["abastecimento", "Abastecimento"], ["infodengue", "InfoDengue"]] as const;
 const ADMIN = [["importar", "Importar", Importar], ["dados", "Dados", Dados], ["arquivos", "Arquivos", Arquivos], ["processamento", "Processamento", Processamento], ["qualidade", "Qualidade", Qualidade]] as const;
 const CAMADAS = ["chuva", "temperatura", "abastecimento"];
 const VALIDAS: string[] = [...ANALISE.map((a) => a[0]), ...ADMIN.map((a) => a[0])];
 const lerAba = () => {
-  const h = location.hash.slice(1);
+  const h = location.hash.slice(1) === "arboviroses" ? "infodengue" : location.hash.slice(1);
   return VALIDAS.includes(h) ? h : "visao";
 };
 
@@ -59,7 +59,7 @@ function App() {
       </header>
       <main class="conteudo" tabIndex={0} aria-label="Conteúdo da aba">
         <Suspense fallback={<p class="vazio">Carregando…</p>}>
-          {CAMADAS.includes(aba) ? <Mapa camada={aba as any} /> : aba === "visao" ? <VisaoGeral /> : aba === "arboviroses" ? <Arboviroses /> : <Tela />}
+          {CAMADAS.includes(aba) ? <Mapa camada={aba as any} /> : aba === "visao" ? <VisaoGeral /> : aba === "infodengue" ? <Arboviroses /> : <Tela />}
         </Suspense>
       </main>
     </div>
