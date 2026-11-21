@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, dataBR, dataHora, enviar, num } from "./api";
+import CampoData from "./CampoData";
 import ProgressoMotor from "./ProgressoMotor";
 
 const FONTES = [
@@ -19,6 +20,7 @@ export default function Importar() {
   const [fontes, setFontes] = useState<string[]>(["chuvas", "clima", "compesa", "infodengue"]);
   const [ini, setIni] = useState("2020-01-01");
   const [fim, setFim] = useState(hoje);
+  const [todoEstado, setTodoEstado] = useState(false);
   const [lista, setLista] = useState<any[]>([]);
   const [sel, setSel] = useState<number | null>(null);
   const [det, setDet] = useState<any>(null);
@@ -45,7 +47,7 @@ export default function Importar() {
   async function iniciar(e: Event) {
     e.preventDefault(); setErro(""); setEnviando(true);
     try {
-      const r = await enviar("/api/v1/importacoes", "POST", { municipio, fontes, data_inicial: ini, data_final: fim });
+      const r = await enviar("/api/v1/importacoes", "POST", { municipio, fontes, data_inicial: ini, data_final: fim, abrangencia: todoEstado && fontes.includes("infodengue") ? "uf" : "municipio" });
       await carregar(); setSel(r.id);
     } catch (x: any) { setErro(x.message); } finally { setEnviando(false); }
   }
@@ -80,10 +82,11 @@ export default function Importar() {
               <span><b>{n}</b><small>{d}</small></span>
             </label>
           ))}
+          {fontes.includes("infodengue") && <label class="check sub-opcao"><input type="checkbox" checked={todoEstado} onChange={(e) => setTodoEstado((e.target as HTMLInputElement).checked)} /><span><b>InfoDengue em todo Pernambuco</b><small>185 municípios, para o mapa de Arboviroses</small></span></label>}
         </fieldset>
         <div class="datas">
-          <label>Data inicial<input type="date" value={ini} max={fim} required onInput={(e) => setIni((e.target as HTMLInputElement).value)} /></label>
-          <label>Data final<input type="date" value={fim} min={ini} max={hoje} required onInput={(e) => setFim((e.target as HTMLInputElement).value)} /></label>
+          <div class="campo-rotulo"><span>Data inicial</span><CampoData rotulo="Data inicial" valor={ini} max={fim} onChange={setIni} /></div>
+          <div class="campo-rotulo"><span>Data final</span><CampoData rotulo="Data final" valor={fim} min={ini} max={hoje} onChange={setFim} /></div>
         </div>
         {avisos.length > 0 && <ul class="avisos">{avisos.map((a) => <li key={a!}>{a}</li>)}</ul>}
         {erro && <p class="alerta" role="alert">{erro}</p>}
@@ -96,7 +99,7 @@ export default function Importar() {
             <div><h2>Importação #{det.id}</h2><small>{det.municipio} · {dataBR(det.data_inicial)} a {dataBR(det.data_final)}</small></div>
             <span class={`estado ${det.status}`}>{ROTULO[det.status]}</span>
           </div>
-          <div class="progresso" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
+          <div class="progresso" role="progressbar" aria-label="Progresso da importação" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
           <p class="sub">{feitas} de {etapas.length} etapas · {num(det.gravadas, 0)} linhas novas ou alteradas</p>
           <div class="acoes">
             {["na_fila", "rodando"].includes(det.status) && <button onClick={() => acao("cancelar")}>Cancelar</button>}

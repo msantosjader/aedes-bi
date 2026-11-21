@@ -1,4 +1,8 @@
 import type uPlot from "uplot";
+import "uplot/dist/uPlot.min.css";
+
+/** Mostra valores ao passar o cursor, sem zoom por arraste. O período vem dos controles da tela. */
+export const CURSOR: uPlot.Cursor = { y: false, drag: { x: false, y: false, setScale: false } };
 
 const FONTE = "11px system-ui";
 const FONTE_TITULO = "600 11px system-ui";

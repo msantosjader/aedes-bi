@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#05234b" />
+    <script>
+      (function () {
+        var t = null;
+        try { t = localStorage.getItem("aedes.tema"); } catch (e) {}
+        var escuro = t ? t === "escuro" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme = escuro ? "dark" : "light";
+      })();
+    </script>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <title>Aedes BI</title>
   </head>

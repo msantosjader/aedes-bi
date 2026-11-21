@@ -1,0 +1,148 @@
+import maplibregl, { type Map as MLMap } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { api, dataBR, num, rotuloPeriodo, somaDias } from "./api";
+import BotaoExpandir from "./BotaoExpandir";
+import Epi, { DOENCAS } from "./Epi";
+import { useDia, useExpandida } from "./estado";
+import LinhaTempo from "./LinhaTempo";
+
+const CLASSES: [number, string, string][] = [[0, "#eef6ff", "0"], [0.001, "#c9e4ff", "até 10"], [10, "#8ccbff", "10 a 50"], [50, "#3c9df2", "50 a 100"], [100, "#0a63bd", "100 a 300"], [300, "#05234b", "300 ou mais"]];
+const COR: any = ["case", ["==", ["feature-state", "v"], null], "#9aa6b5", ["step", ["to-number", ["feature-state", "v"]], CLASSES[0][1], ...CLASSES.slice(1).flatMap((c) => [c[0], c[1]])]];
+const JANELAS = [[1, "1 sem."], [4, "4 sem."], [12, "12 sem."], [52, "52 sem."]] as const;
+const RECIFE = "2611606";
+
+function Multiplos({ dia, municipio }: { dia: string; municipio: string }) {
+  const [series, setSeries] = useState<Record<string, any[]>>({});
+  useEffect(() => {
+    let vivo = true;
+    Promise.all(["dengue", "chikungunya", "zika"].map((d) => api<any[]>(`/api/v1/epi?doenca=${d}&ate=${dia}&municipio=${municipio}`).then((l) => [d, l] as const)))
+      .then((r) => vivo && setSeries(Object.fromEntries(r))).catch(() => {});
+    return () => { vivo = false; };
+  }, [dia, municipio]);
+  const max = Math.max(1, ...Object.values(series).flat().map((x) => Number(x.casos_est ?? 0)));
+  return (
+    <section class="multiplos" aria-label="Comparação entre doenças na mesma escala">
+      <h3>Por doença, na mesma escala (até {num(max, 0)} casos/semana)</h3>
+      <div>{["dengue", "chikungunya", "zika"].map((d) => {
+        const l = series[d] ?? [], u = l[l.length - 1];
+        return <figure key={d}><figcaption>{DOENCAS.find(([k]) => k === d)?.[1]}<b>{u?.casos_est == null ? "sem dados" : num(u.casos_est, 0)}</b></figcaption>
+          <svg viewBox="0 0 104 40" preserveAspectRatio="none" role="img" aria-label={`${d}: ${u?.casos_est == null ? "sem dados na semana" : `${num(u.casos_est, 0)} casos estimados na semana`}`}>
+            {l.map((x, i) => x.casos_est == null ? null : <rect key={x.se} x={i} width="0.8" y={40 - (Number(x.casos_est) / max) * 40} height={(Number(x.casos_est) / max) * 40} />)}
+          </svg></figure>;
+      })}</div>
+    </section>
+  );
+}
+
+export default function Arboviroses() {
+  const alvo = useRef<HTMLDivElement>(null);
+  const mapa = useRef<MLMap | null>(null);
+  const aplicados = useRef<string[]>([]);
+  const selecionado = useRef(RECIFE);
+  const [pronto, setPronto] = useState(false);
+  const [meta, setMeta] = useState<any>(null);
+  const [dia, setDia] = useDia();
+  const [expandida] = useExpandida();
+  const [doenca, setDoenca] = useState("todas");
+  const [janela, setJanela] = useState(4);
+  const [municipio, setMunicipio] = useState(RECIFE);
+  const [res, setRes] = useState<any>(null);
+  const [erro, setErro] = useState("");
+  const [nomes, setNomes] = useState<Record<string, string>>({});
+
+  useEffect(() => { api("/api/v1/meta").then((m) => { setMeta(m); setDia((d) => d || m.hoje); }).catch((e) => setErro(e.message)); }, []);
+  useEffect(() => {
+    const m = new maplibregl.Map({ container: alvo.current!, style: "https://tiles.openfreemap.org/styles/positron", bounds: [-41.5, -9.65, -34.75, -7.2], fitBoundsOptions: { padding: 18 }, minZoom: 4, attributionControl: { compact: true } });
+    mapa.current = m;
+    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    const ajuste = new ResizeObserver(() => m.resize());
+    ajuste.observe(alvo.current!);
+    m.on("load", async () => {
+      const geo = await api<any>("/geo/municipios.json?v=1");
+      setNomes(Object.fromEntries(geo.features.map((f: any) => [f.id, f.properties.nome])));
+      m.addSource("municipios", { type: "geojson", data: geo, promoteId: "id" });
+      m.addLayer({ id: "municipios", type: "fill", source: "municipios", paint: { "fill-color": COR, "fill-opacity": 0.88 } });
+      m.addLayer({ id: "municipios-linha", type: "line", source: "municipios", paint: { "line-color": "#ffffff", "line-width": 0.6 } });
+      m.addLayer({ id: "municipio-ativo", type: "line", source: "municipios", paint: { "line-color": "#e8590c", "line-width": 2.5, "line-opacity": ["case", ["boolean", ["feature-state", "s"], false], 1, 0] } });
+      m.setFeatureState({ source: "municipios", id: RECIFE }, { s: true });
+      m.on("mouseenter", "municipios", () => (m.getCanvas().style.cursor = "pointer"));
+      m.on("mouseleave", "municipios", () => (m.getCanvas().style.cursor = ""));
+      m.on("click", "municipios", (e) => { const id = e.features?.[0]?.id; if (id) escolher(String(id)); });
+      setPronto(true);
+    });
+    return () => { ajuste.disconnect(); m.remove(); };
+  }, []);
+
+  function escolher(id: string) {
+    const m = mapa.current;
+    if (m?.getSource("municipios")) {
+      m.setFeatureState({ source: "municipios", id: selecionado.current }, { s: false });
+      m.setFeatureState({ source: "municipios", id }, { s: true });
+    }
+    selecionado.current = id;
+    setMunicipio(id);
+  }
+
+  useEffect(() => {
+    if (!dia) return;
+    let vivo = true;
+    const t = setTimeout(() => api(`/api/v1/arboviroses/mapa?doenca=${doenca}&ate=${dia}&semanas=${janela}`).then((r) => { if (vivo) { setRes(r); setErro(""); } }).catch((e) => vivo && setErro(e.message)), 120);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [dia, doenca, janela]);
+
+  useEffect(() => {
+    const m = mapa.current;
+    if (!pronto || !m || !res) return;
+    const atuais = Object.keys(res.valores);
+    for (const id of aplicados.current) if (!res.valores[id]) m.setFeatureState({ source: "municipios", id }, { v: null });
+    for (const id of atuais) m.setFeatureState({ source: "municipios", id }, { v: res.valores[id].inc });
+    aplicados.current = atuais;
+  }, [pronto, res]);
+
+  const nomeDoenca = DOENCAS.find(([k]) => k === doenca)?.[1];
+  const m = res?.valores?.[municipio];
+  const nomeMun = nomes[municipio] ?? "Recife";
+  const periodo = res?.data_ini ? rotuloPeriodo(res.se_ini, res.se_fim, res.data_ini, res.data_fim) : "—";
+
+  return (
+    <div class={`tela-arbo${expandida ? " expandida" : ""}`}>
+      <section class="arbo-mapa">
+        <div class="arbo-filtros">
+          <div class="janelas" role="group" aria-label="Doença">{DOENCAS.map(([k, n]) => <button key={k} class={k === doenca ? "ativo" : ""} aria-pressed={k === doenca} onClick={() => setDoenca(k)}>{n}</button>)}</div>
+          <div class="janelas" role="group" aria-label="Período acumulado">{JANELAS.map(([j, n]) => <button key={j} class={j === janela ? "ativo" : ""} aria-pressed={j === janela} onClick={() => setJanela(j)}>{n}</button>)}</div>
+        </div>
+        <div class="arbo-canvas">
+          <div ref={alvo} class="mapa" role="application" aria-label={`Mapa de Pernambuco: ${nomeDoenca}, incidência por 100 mil habitantes, ${periodo}`} />
+          <BotaoExpandir />
+          <div class="legenda">
+            <span>Casos por 100 mil hab.</span>
+            <ul class="classes">{CLASSES.map(([, cor, nome]) => <li key={nome}><i style={{ background: cor }} />{nome}</li>)}<li><i style={{ background: "#9aa6b5" }} />sem dados</li></ul>
+            <small class="linha-legenda">classes fixas · {periodo}</small>
+          </div>
+        </div>
+      </section>
+      <aside class="painel">
+        <div class="painel-topo">
+          <h1>{dataBR(dia)}</h1>
+        </div>
+        {erro && <p class="alerta" role="alert">{erro}</p>}
+        <section class="manchete" aria-live="polite">
+          <strong>{res?.inc_estado == null ? "—" : num(res.inc_estado)}</strong><span>casos por 100 mil em Pernambuco</span>
+          <small>{nomeDoenca} · {num(res?.total_est, 0)} {res?.em_consolidacao ? "casos estimados" : "casos"} · {periodo}{res ? ` · ${res.municipios} municípios` : ""}</small>
+        </section>
+        <section class="arbo-mun">
+          <h2>{nomeMun}</h2>
+          <p class="sub">{m ? (res.em_consolidacao ? `${num(m.inc)} por 100 mil · ${num(m.est, 0)} estimados · ${num(m.casos, 0)} notificados até agora · ${num(m.pop, 0)} habitantes` : `${num(m.inc)} por 100 mil · ${num(m.est, 0)} casos · ${num(m.pop, 0)} habitantes`) : "Sem dados neste período."}</p>
+        </section>
+        {dia && <Epi dia={dia} expandida={expandida} municipio={municipio} doenca={doenca} nome={nomeMun} />}
+        {doenca === "todas" && dia && <Multiplos dia={dia} municipio={municipio} />}
+        <details class="ranking" open><summary>Maiores incidências (20 mil habitantes ou mais)</summary>
+          <ol>{(res?.ranking ?? []).map((r: any) => <li key={r.id}><button class={r.id === municipio ? "ativo" : ""} onClick={() => escolher(r.id)}><span>{r.nome}</span><b>{num(r.inc)}</b><small>{num(r.est, 0)} casos</small></button></li>)}</ol>
+        </details>
+      </aside>
+      {meta && <LinhaTempo min={meta.min} hoje={meta.hoje} max={meta.hoje} provisorioDesde={res?.consolidacao_desde ?? somaDias(meta.hoje, -56)} passo={7}
+        rotulos={{ consolidado: "semanas fechadas", provisorio: "em consolidação" }} />}
+    </div>
+  );
+}

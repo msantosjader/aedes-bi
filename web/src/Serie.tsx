@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import uPlot from "uplot";
 import { api, dataBR, num, somaDias } from "./api";
-import { eixosTempo } from "./grafico";
+import { CURSOR, eixosTempo } from "./grafico";
+import { useTema } from "./tema";
 
 export type Selecao = { tipo: "estacao" | "celula" | "area" | "grade"; id: string; nome: string };
-type Props = { sel: Selecao; dia: string; camada: "chuva" | "temperatura" | "compesa"; expandida?: boolean; onFechar: () => void };
+type Props = { sel: Selecao; dia: string; camada: "chuva" | "temperatura" | "abastecimento"; expandida?: boolean; onFechar: () => void };
 const COR = { apac: "#0587ff", modelo: "#e8590c", tmax: "#e02b2b", tmed: "#d99a00", tmin: "#0587ff", horas: "#057373" };
 
 function configurar(tipo: Selecao["tipo"], camada: Props["camada"]) {
@@ -24,6 +25,7 @@ function configurar(tipo: Selecao["tipo"], camada: Props["camada"]) {
 
 export default function Serie({ sel, dia, camada, expandida, onFechar }: Props) {
   const alvo = useRef<HTMLDivElement>(null);
+  const tema = useTema();
   const [janela, setJanela] = useState(180);
   const [res, setRes] = useState<any>(null);
   const [erro, setErro] = useState("");
@@ -48,7 +50,7 @@ export default function Serie({ sel, dia, camada, expandida, onFechar }: Props) 
     const tituloY = sel.tipo === "area" ? "Água programada (h/dia)" : sel.tipo === "celula" && camada !== "chuva" ? "Temperatura (°C)" : "Chuva (mm/dia)";
     const xDia = Date.parse(`${dia}T12:00:00Z`) / 1000;
     const u = new uPlot({
-      width: alvo.current.clientWidth, height: expandida ? 480 : 300, padding: [6, 24, 0, 0], cursor: { y: false },
+      width: alvo.current.clientWidth, height: expandida ? 480 : 300, padding: [6, 24, 0, 0], cursor: CURSOR,
       scales: { x: { time: true }, ...(sel.tipo === "area" ? { y: { range: [0, 24] as [number, number] } } : {}) },
       axes: eixosTempo(x, tituloY),
       series: [{ label: "Data", value: (_u: uPlot, v: number | null) => (v == null ? "—" : new Date(v * 1000).toLocaleDateString("pt-BR", { timeZone: "UTC" })) },
@@ -62,7 +64,7 @@ export default function Serie({ sel, dia, camada, expandida, onFechar }: Props) 
     const ro = new ResizeObserver(() => alvo.current && u.setSize({ width: alvo.current.clientWidth, height: expandida ? 480 : 300 }));
     ro.observe(alvo.current);
     return () => { ro.disconnect(); u.destroy(); };
-  }, [res, camada, expandida]);
+  }, [res, camada, expandida, tema]);
 
   const i = res?.info, comp = res?.comparacao;
   const atual = res?.linhas?.find((l: any) => l.data === dia);
@@ -76,7 +78,7 @@ export default function Serie({ sel, dia, camada, expandida, onFechar }: Props) 
       {erro && <p class="alerta" role="alert">{erro}</p>}
       {sel.tipo === "estacao" && i && <p class="sub">{i.id} · {i.tipo} · bacia {i.bacia ?? "—"} · dados de {dataBR(i.apac_ini)} a {dataBR(i.apac_fim)}</p>}
       {sel.tipo === "grade" && i && <p class="sub">Estimativa por distância a até 4 estações automáticas aprovadas{atual?.n ? ` · ${atual.n} estações a ${num(atual.dist_km)} km em média` : ""}. Dias com menos de 5 automáticas aprovadas na rede ficam sem valor.</p>}
-      {sel.tipo === "celula" && i && <p class="sub">{i.tipo === "costeira" ? "Célula costeira" : "Célula de terra"} de ~9 km · {num(i.peso_pct)}% da área de Recife</p>}
+      {sel.tipo === "celula" && i && <p class="sub">Região mais próxima de um ponto {i.tipo === "costeira" ? "costeiro" : "de terra"} do modelo (grade de ~9 km) · {num(i.peso_pct)}% da área de Recife</p>}
       {sel.tipo === "area" && i && <p class="sub">{i.id} · {i.sistema ?? "—"} · {num(i.economias, 0)} economias<br />{i.bairros}</p>}
       {atual && <p class="valor-dia"><b>{dataBR(dia)}:</b>{" "}
         {sel.tipo === "estacao" || sel.tipo === "grade" ? <>{sel.tipo === "grade" ? "APAC interpolada" : "APAC"} {atual.apac === null ? "sem registro" : `${num(atual.apac)} mm`} · Open-Meteo {num(atual.modelo)} mm</>

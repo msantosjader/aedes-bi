@@ -70,6 +70,7 @@ func (a *App) criarImportacao(w http.ResponseWriter, r *http.Request) {
 		Fontes      []string `json:"fontes"`
 		DataInicial string   `json:"data_inicial"`
 		DataFinal   string   `json:"data_final"`
+		Abrangencia string   `json:"abrangencia"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&b); err != nil {
 		erro(w, 400, "JSON inválido")
@@ -79,12 +80,15 @@ func (a *App) criarImportacao(w http.ResponseWriter, r *http.Request) {
 		erro(w, 400, "informe ao menos uma fonte e um período válido")
 		return
 	}
+	if b.Abrangencia == "" {
+		b.Abrangencia = "municipio"
+	}
 	ctx, c := ctxCurto(r)
 	defer c()
 	var id int64
-	err := a.db.QueryRow(ctx, `INSERT INTO ops.importacao (municipio_ibge, fontes, data_inicial, data_final)
-	  SELECT ibge, $2::text[], $3::date, LEAST($4::date, (now() AT TIME ZONE 'America/Recife')::date) FROM ref.municipio WHERE ibge=$1 AND ativo RETURNING id`,
-		b.Municipio, b.Fontes, b.DataInicial, b.DataFinal).Scan(&id)
+	err := a.db.QueryRow(ctx, `INSERT INTO ops.importacao (municipio_ibge, fontes, data_inicial, data_final, abrangencia)
+	  SELECT ibge, $2::text[], $3::date, LEAST($4::date, (now() AT TIME ZONE 'America/Recife')::date), $5 FROM ref.municipio WHERE ibge=$1 AND ativo RETURNING id`,
+		b.Municipio, b.Fontes, b.DataInicial, b.DataFinal, b.Abrangencia).Scan(&id)
 	if err != nil {
 		var pg *pgconn.PgError
 		if errors.As(err, &pg) && pg.Code == "23505" {

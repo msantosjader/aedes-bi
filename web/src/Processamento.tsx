@@ -73,7 +73,7 @@ export default function Processamento() {
       <section class="cartao interruptor">
         <div>
           <h1>Usar PySpark</h1>
-          <p class="sub">{ligado ? "Ligado. As próximas atualizações da chuva usam o PySpark." : "Desligado. O processamento usa o Postgres, a opção mais rápida para o volume atual."}</p>
+          <p class="sub">{ligado ? "Ligado. O cálculo da superfície de chuva usa o PySpark." : "Desligado. O cálculo da superfície de chuva usa o Postgres, a opção mais rápida para o volume atual."}</p>
           {ligado && d && !d.spark_online && <p class="avisos-linha">O serviço do PySpark está parado. Enquanto isso, o sistema continua em Postgres. Para ligar: <code>docker compose --profile spark up -d worker-spark</code></p>}
         </div>
         <div class="controles">
@@ -99,6 +99,21 @@ export default function Processamento() {
           <li><b>Painel</b><small>Mapa e gráficos</small></li>
         </ol>
         <p class="sub">O motor só muda como o cálculo é feito. O resultado e o painel continuam iguais: nos testes, os dois geraram as mesmas 402.203 linhas.</p>
+      </section>
+
+      <section class="cartao">
+        <h2>O que este interruptor muda</h2>
+        <p class="sub">Hoje, só a etapa mais pesada usa o PySpark. Ele entra depois do controle de qualidade (QC), que marca leituras inválidas, e devolve o resultado ao Postgres, de onde o painel lê.</p>
+        <div class="rolavel"><table><caption class="sr-only">Tecnologia usada em cada etapa</caption>
+          <thead><tr><th scope="col">Etapa</th><th scope="col">Quem executa</th><th scope="col">Muda com o interruptor?</th></tr></thead>
+          <tbody>
+            <tr><td>Coleta de APAC, Compesa, Open-Meteo e InfoDengue</td><td>Python + Prefect</td><td>Não</td></tr>
+            <tr><td>Controle de qualidade (QC) da chuva</td><td>Python</td><td>Não</td></tr>
+            <tr><td><b>Superfície de chuva (401 hexágonos de 500 m por dia)</b></td><td><b>{nomeMotor(motorVisual)}</b></td><td><b>Sim</b></td></tr>
+            <tr><td>Horas diárias de abastecimento</td><td>Postgres</td><td>Não</td></tr>
+            <tr><td>Consolidado de arboviroses</td><td>Postgres</td><td>Não</td></tr>
+            <tr><td>Leitura do mapa e dos gráficos</td><td>Postgres + API</td><td>Não</td></tr>
+          </tbody></table></div>
       </section>
 
       <div class="duas-iguais">

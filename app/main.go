@@ -48,6 +48,7 @@ func main() {
 	m.HandleFunc("GET /api/v1/mapa/{camada}/{data}", a.mapa)
 	m.HandleFunc("GET /api/v1/cidade", a.cidade)
 	m.HandleFunc("GET /api/v1/epi", a.epi)
+	m.HandleFunc("GET /api/v1/arboviroses/mapa", a.arbovirosesMapa)
 	m.HandleFunc("GET /api/v1/qualidade", a.qualidade)
 	m.HandleFunc("GET /api/v1/serie/{tipo}/{id}", a.serie)
 	m.HandleFunc("GET /geo/{nome}", a.geo)
@@ -173,7 +174,7 @@ func (a *App) mapa(w http.ResponseWriter, r *http.Request) {
 		sql = `SELECT json_build_object('entidade','celula','fonte','Open-Meteo (sem correção de viés)',
 		  'status',COALESCE(min(status),'desconhecido'),'valores',COALESCE(json_object_agg(ponto,tmed_c) FILTER (WHERE tmed_c IS NOT NULL),'{}'))::text
 		  FROM gold.v_clima_dia WHERE data=$1::date`
-	case "compesa":
+	case "abastecimento":
 		sql = `SELECT json_build_object('entidade','area','fonte','Compesa (calendário programado)',
 		  'status',COALESCE(min(status) FILTER (WHERE status<>'desconhecido'),'desconhecido'),
 		  'valores',COALESCE(json_object_agg(area_id,horas_agua) FILTER (WHERE horas_agua IS NOT NULL),'{}'),
@@ -224,6 +225,38 @@ func (a *App) qualidade(w http.ResponseWriter, r *http.Request) {
 	  ORDER BY CASE status WHEN 'falha' THEN 0 WHEN 'alerta' THEN 1 ELSE 2 END, regra`)
 }
 
+func (a *App) arbovirosesMapa(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	doenca, ate := q.Get("doenca"), q.Get("ate")
+	semanas, err := strconv.Atoi(q.Get("semanas"))
+	if !dataValida(ate) || err != nil || semanas < 1 || semanas > 104 {
+		erro(w, 400, "parâmetros inválidos")
+		return
+	}
+	if doenca != "todas" && doenca != "dengue" && doenca != "chikungunya" && doenca != "zika" {
+		erro(w, 400, "doença inválida")
+		return
+	}
+	a.jsonSQL(w, r, `WITH s AS (
+	    SELECT se, data_inicio FROM (SELECT DISTINCT se, data_inicio FROM gold.arbovirose_semana WHERE doenca='todas' AND data_inicio <= $2::date) x
+	    ORDER BY se DESC LIMIT $3
+	  ), v AS (
+	    SELECT g.municipio_ibge id, sum(g.casos_est) est, sum(g.casos) casos, max(g.populacao) pop
+	    FROM gold.arbovirose_semana g JOIN s USING (se)
+	    WHERE g.doenca = $1 AND g.casos_est IS NOT NULL GROUP BY 1
+	  ), t AS (
+	    SELECT v.*, m.nome, round(v.est / NULLIF(v.pop, 0) * 100000, 1) inc FROM v JOIN ref.municipio m ON m.ibge = v.id
+	  )
+	  SELECT json_build_object(
+	    'doenca', $1::text, 'semanas', (SELECT count(*) FROM s), 'se_ini', (SELECT min(se) FROM s), 'se_fim', (SELECT max(se) FROM s), 'data_ini', (SELECT min(data_inicio) FROM s), 'data_fim', (SELECT max(data_inicio) FROM s),
+	    'consolidacao_desde', (SELECT min(data_inicio) FROM (SELECT DISTINCT se, data_inicio FROM gold.arbovirose_semana WHERE doenca='todas' ORDER BY se DESC LIMIT 8) u),
+	    'em_consolidacao', EXISTS (SELECT 1 FROM s WHERE se IN (SELECT se FROM (SELECT DISTINCT se FROM gold.arbovirose_semana WHERE doenca='todas' ORDER BY se DESC LIMIT 8) u)),
+	    'municipios', (SELECT count(*) FROM t), 'total_est', (SELECT round(sum(est)) FROM t), 'total_casos', (SELECT sum(casos) FROM t),
+	    'inc_estado', (SELECT round(sum(est) / NULLIF(sum(pop), 0) * 100000, 1) FROM t),
+	    'valores', COALESCE((SELECT json_object_agg(id, json_build_object('inc', inc, 'est', round(est), 'casos', casos, 'pop', pop)) FROM t), '{}'),
+	    'ranking', COALESCE((SELECT json_agg(x) FROM (SELECT id, nome, inc, round(est) est FROM t WHERE pop >= 20000 ORDER BY inc DESC NULLS LAST, est DESC LIMIT 10) x), '[]'))::text`, doenca, ate, semanas)
+}
+
 func (a *App) epi(w http.ResponseWriter, r *http.Request) {
 	doenca := r.URL.Query().Get("doenca")
 	if doenca == "" {
@@ -238,14 +271,14 @@ func (a *App) epi(w http.ResponseWriter, r *http.Request) {
 		municipio = "2611606"
 	}
 	a.lista(w, r, `WITH v AS (
-	    SELECT doenca, se, data_inicio AS data, casos, casos_est, casos_est_min, casos_est_max, rt, nivel
-	    FROM silver.v_arbovirose_semana WHERE municipio_ibge = $3
+	    SELECT doenca, se, data_inicio AS data, casos, casos_est, casos_est_min, casos_est_max, rt, nivel, doenca_nivel
+	    FROM gold.arbovirose_semana WHERE municipio_ibge = $3
 	  ), r AS (
 	    SELECT se, row_number() OVER (ORDER BY se DESC) rn FROM (SELECT DISTINCT se FROM v) y
 	  ), s AS (
 	    SELECT se, min(data) AS data FROM v WHERE data <= $2::date GROUP BY 1 ORDER BY 1 DESC LIMIT 104
 	  )
-	  SELECT s.se, s.data, d.casos, round(d.casos_est, 1) casos_est, round(d.rt, 2) rt, d.nivel,
+	  SELECT s.se, s.data, d.casos, round(d.casos_est, 1) casos_est, round(d.rt, 2) rt, d.nivel, d.doenca_nivel,
 	    round(d.casos_est_min, 1) casos_est_min, round(d.casos_est_max, 1) casos_est_max, r.rn <= 8 AS em_consolidacao
 	  FROM s JOIN r ON r.se = s.se LEFT JOIN v d ON d.se = s.se AND d.doenca = $1
 	  ORDER BY s.se`, doenca, ate, municipio)
@@ -255,9 +288,10 @@ func (a *App) geo(w http.ResponseWriter, r *http.Request) {
 	consultas := map[string]string{
 		"limite.json":   `SELECT id, nome, ST_SimplifyPreserveTopology(geom, 0.0005) g FROM ref.limite`,
 		"estacoes.json": `SELECT codigo id, nome, tipo, bacia, geom g FROM ref.estacao WHERE lat IS NOT NULL`,
-		"celulas.json": `SELECT id, CASE tipo WHEN 'costeira' THEN 'Célula costeira do modelo' ELSE 'Célula do modelo' END nome, tipo,
+		"celulas.json": `SELECT id, CASE tipo WHEN 'costeira' THEN 'Região do ponto costeiro do modelo' ELSE 'Região do ponto do modelo' END nome, tipo,
 		  round((peso * 100)::numeric, 1) peso_pct, area g FROM ref.ponto_clima WHERE area IS NOT NULL`,
 		"grade.json": `SELECT id::text id, 'Célula de 500 m' nome, geom g FROM ref.grade_chuva`,
+		"municipios.json": `SELECT ibge id, nome, ST_SimplifyPreserveTopology(geom, 0.002) g FROM ref.municipio WHERE uf='PE' AND geom IS NOT NULL`,
 		"sem_area.json": `WITH u AS (SELECT ST_UnaryUnion(ST_Collect(ST_MakeValid(geom))) g FROM ref.area_abastecimento),
 		  x AS (SELECT (ST_Dump(ST_Difference(ST_MakeValid(l.geom), u.g))).geom g FROM ref.limite l, u)
 		  SELECT row_number() OVER ()::text id, 'Fora das áreas da Compesa' nome, ST_SimplifyPreserveTopology(g, 0.00005) g

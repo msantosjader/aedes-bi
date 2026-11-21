@@ -16,3 +16,13 @@ export const num = (n: unknown, casas = 1) => (n === null || n === undefined || 
 export const bytes = (b: number) => (b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1)} KB` : b < 1073741824 ? `${(b / 1048576).toFixed(1)} MB` : `${(b / 1073741824).toFixed(2)} GB`);
 export const somaDias = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 export const difDias = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
+
+const diaMes = (d: string) => dataBR(d).slice(0, 5);
+const se = (n: number) => `${String(n % 100).padStart(2, "0")}/${Math.floor(n / 100)}`;
+/** Semana epidemiológica: domingo a sábado, numerada de 1 a 52 ou 53. */
+export const rotuloSemana = (n: number, inicio: string) => `SE ${se(n)} · ${diaMes(inicio)} a ${dataBR(somaDias(inicio, 6))}`;
+export const rotuloPeriodo = (ini: number, fim: number, dIni: string, dFim: string) => {
+  if (ini === fim) return rotuloSemana(ini, dIni);
+  const semanas = Math.floor(ini / 100) === Math.floor(fim / 100) ? `SE ${String(ini % 100).padStart(2, "0")} a ${se(fim)}` : `SE ${se(ini)} a ${se(fim)}`;
+  return `${semanas} · ${dataBR(dIni)} a ${dataBR(somaDias(dFim, 6))}`;
+};
