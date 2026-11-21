@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from prefect import flow, get_run_logger, task
 from prefect.runtime import flow_run as contexto
 
-from . import apac, compesa, importacao, infodengue, motores, openmeteo, qualidade
+from . import apac, compesa, fila_clima, importacao, infodengue, motores, openmeteo, qualidade
 from .comum import hoje
 
 
@@ -23,16 +23,6 @@ def t_apac_diario(dias: int) -> dict:
 @task(name="compesa-coletar", retries=2, retry_delay_seconds=600)
 def t_compesa() -> dict:
     return compesa.coletar_calendario(hoje() - timedelta(days=45), hoje() + timedelta(days=21))
-
-
-@task(name="clima-previsao", retries=3, retry_delay_seconds=300)
-def t_previsao() -> dict:
-    return openmeteo.publicar_clima(openmeteo.coletar_previsao())
-
-
-@task(name="clima-observado", retries=3, retry_delay_seconds=600)
-def t_observado(dias: int) -> dict:
-    return openmeteo.publicar_clima(openmeteo.coletar_observado(hoje() - timedelta(days=dias), hoje()))
 
 
 @task(name="infodengue-coletar", retries=3, retry_delay_seconds=600)
@@ -107,17 +97,27 @@ def fluxo_compesa_relatorio(meses: int = 3) -> dict:
     return r
 
 
-@flow(name="previsao-clima")
-def fluxo_previsao() -> dict:
-    r = t_previsao()
-    get_run_logger().info("Previsão: %s", r)
-    return r
+@task(name="clima-diario", retries=3, retry_delay_seconds=600)
+def t_clima_diario(dias: int) -> dict:
+    observado = openmeteo.coletar_observado(hoje() - timedelta(days=dias), hoje())
+    previsao = openmeteo.coletar_previsao()
+    openmeteo.publicar_clima({})
+    return {"observado": observado, "previsao": previsao}
 
 
-@flow(name="clima-observado")
-def fluxo_observado(dias: int = 15) -> dict:
-    r = t_observado(dias)
-    get_run_logger().info("Clima observado: %s", r)
+@flow(name="clima-diario")
+def fluxo_clima_diario(dias: int = 15) -> dict:
+    r = t_clima_diario(dias)
+    fila_clima.marcar_diaria()
+    f = fila_clima.processar()
+    get_run_logger().info("Clima diário: %s | Fila: %s", r, f)
+    return {**r, "fila": f}
+
+
+@flow(name="fila-clima")
+def fluxo_fila_clima() -> dict:
+    r = fila_clima.processar()
+    get_run_logger().info("Fila do clima: %s", r)
     return r
 
 

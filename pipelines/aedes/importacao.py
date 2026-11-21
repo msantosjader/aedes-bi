@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from . import apac, compesa, infodengue, motores, openmeteo, referencias
+from . import apac, compesa, fila_clima, infodengue, motores, openmeteo, referencias
 from .comum import conectar, hoje
 
 FONTE_REGISTRO = {"chuvas": "apac", "clima": "openmeteo", "compesa": "compesa", "infodengue": "infodengue"}
@@ -69,7 +69,7 @@ def _status(iid: int) -> str:
         return c.execute("SELECT status FROM ops.importacao WHERE id=%s", (iid,)).fetchone()[0]
 
 
-def _rodar(fonte: str, desc: str, a: date, b: date, prog, municipios: tuple[str, ...], pendentes: list[str] | None) -> dict:
+def _rodar(iid: int, eid: int, fonte: str, desc: str, a: date, b: date, prog, municipios: tuple[str, ...], pendentes: list[str] | None) -> dict:
     if desc == "Municípios de Pernambuco":
         return referencias.atualizar_municipios("26")
     if fonte == "chuvas" and desc == "QC da chuva":
@@ -80,8 +80,9 @@ def _rodar(fonte: str, desc: str, a: date, b: date, prog, municipios: tuple[str,
         r = apac.coletar_diario(a, b, municipios)
         return {"linhas": r["linhas"], "gravadas": r["gravadas"], "aviso": _aviso_sem_estacao(r.get("sem_estacao"))}
     if fonte == "clima":
-        coleta = openmeteo.coletar_previsao(municipios) if desc.startswith("Previsão") else openmeteo.coletar_observado(a, b, municipios)
-        return openmeteo.publicar_clima(coleta, municipios)
+        if not desc.startswith("Previsão"):
+            return fila_clima.enfileirar(iid, eid, a, b, municipios)
+        return openmeteo.publicar_clima(openmeteo.coletar_previsao(municipios), municipios)
     if fonte == "compesa":
         if desc.startswith("Relatório"):
             return compesa.coletar_relatorio(a, b, prog, municipios)
@@ -138,13 +139,16 @@ def executar(iid: int, flow_run_id: str | None = None) -> dict:
                 raise Cancelada()
 
         try:
-            r = _rodar(fonte, desc, a, b, prog, municipios_da_importacao(iid, abrangencia, municipio), pendentes)
+            r = _rodar(iid, eid, fonte, desc, a, b, prog, municipios_da_importacao(iid, abrangencia, municipio), pendentes)
             with conectar() as c:
                 c.execute("""UPDATE ops.importacao_etapa SET status='sucesso', linhas_lidas=%s, linhas_gravadas=%s, municipios_pendentes=NULL,
                                mensagem=%s, finalizado_em=now() WHERE id=%s""", (r.get("linhas", 0), r.get("gravadas", 0), r.get("aviso"), eid))
-            nivel = "aviso" if not r.get("linhas") else "info"
-            sufixo = " (a fonte não tem dados neste período)" if not r.get("linhas") else ""
-            _evento(iid, eid, f"{desc}: {r.get('linhas', 0)} lidas, {r.get('gravadas', 0)} novas ou alteradas{sufixo}", nivel)
+            if r.get("fila"):
+                _evento(iid, eid, f"{desc}: {r['aviso']}")
+            else:
+                nivel = "aviso" if not r.get("linhas") else "info"
+                sufixo = " (a fonte não tem dados neste período)" if not r.get("linhas") else ""
+                _evento(iid, eid, f"{desc}: {r.get('linhas', 0)} lidas, {r.get('gravadas', 0)} novas ou alteradas{sufixo}", nivel)
         except FalhaParcial as e:
             with conectar() as c:
                 c.execute("""UPDATE ops.importacao_etapa SET status='falha', mensagem=%s, municipios_pendentes=%s,
@@ -175,4 +179,6 @@ def executar(iid: int, flow_run_id: str | None = None) -> dict:
         for fonte in set(fontes) - falhas:
             referencias.ativar_fonte(FONTE_REGISTRO[fonte], alvo)
     _evento(iid, None, f"Importação finalizada: {final}", "erro" if final == "falha" else "info")
+    if not cancelou and "clima" in fontes:
+        fila_clima.disparar()
     return {"importacao": iid, "status": final}

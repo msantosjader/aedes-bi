@@ -22,7 +22,21 @@ VARIAVEIS = ["precipitation_sum", "temperature_2m_max", "temperature_2m_min", "t
              "relative_humidity_2m_mean"]
 
 
-def _garantir_pontos(cur, municipios: tuple[str, ...]) -> list[tuple]:
+def ontem() -> date:
+    return hoje() - timedelta(days=1)
+
+
+def custo_chamadas(pontos: int, dias: int) -> float:
+    """Até 14 dias e 10 variáveis contam como uma chamada por ponto."""
+    return pontos * max(dias / 14, 1) * max(len(VARIAVEIS) / 10, 1)
+
+
+def _registrar_consumo(chamadas: float) -> None:
+    with conectar() as c:
+        c.execute("INSERT INTO ops.api_consumo (fonte, chamadas) VALUES ('openmeteo', %s)", (round(chamadas, 2),))
+
+
+def garantir_pontos(cur, municipios: tuple[str, ...]) -> list[tuple]:
     """Cria o ponto e a grade de cada município e devolve os pontos da seleção."""
     if "2611606" in municipios:
         cur.executemany("""INSERT INTO ref.ponto_clima (id, lat, lon, municipio_ibge, fonte_id, codigo_externo)
@@ -42,12 +56,14 @@ def _garantir_pontos(cur, municipios: tuple[str, ...]) -> list[tuple]:
 
 def _baixar(url: str, pontos: list[tuple], **params) -> tuple[bytes, list[dict]]:
     dados: list[dict] = []
+    dias = (date.fromisoformat(params["end_date"]) - date.fromisoformat(params["start_date"])).days + 1 if "start_date" in params else int(params.get("forecast_days", 7))
     for i in range(0, len(pontos), LOTE):
         lote = pontos[i:i + LOTE]
         q = {"latitude": ",".join(str(p[1]) for p in lote), "longitude": ",".join(str(p[2]) for p in lote),
              "daily": ",".join(VARIAVEIS), "timezone": "America/Recife", "cell_selection": "nearest", **params}
         r = httpx.get(url, params=q, headers={"User-Agent": USER_AGENT}, timeout=180)
         r.raise_for_status()
+        _registrar_consumo(custo_chamadas(len(lote), dias))
         parte = r.json()
         parte = parte if isinstance(parte, list) else [parte]
         if len(parte) != len(lote):
@@ -83,7 +99,7 @@ def coletar_observado(inicio: date, fim: date, municipios: tuple[str, ...] | Non
         return {"linhas": 0, "gravadas": 0}
     municipios = _alvo(municipios)
     with conectar() as c, c.cursor() as cur:
-        pontos = _garantir_pontos(cur, municipios)
+        pontos = garantir_pontos(cur, municipios)
     with ingestao("openmeteo_obs", "clima-observado", inicio, fim) as ing:
         bruto, dados = _baixar(URL_ARQUIVO, pontos, start_date=str(inicio), end_date=str(fim), models=MODELO)
         ing.bronze(f"obs_{inicio}_{fim}.json", bruto)
@@ -108,7 +124,7 @@ def coletar_observado(inicio: date, fim: date, municipios: tuple[str, ...] | Non
 def coletar_previsao(municipios: tuple[str, ...] | None = None) -> dict:
     municipios = _alvo(municipios)
     with conectar() as c, c.cursor() as cur:
-        pontos = _garantir_pontos(cur, municipios)
+        pontos = garantir_pontos(cur, municipios)
     with ingestao("openmeteo_previsao", "previsao-clima") as ing:
         bruto, dados = _baixar(URL_PREVISAO, pontos, forecast_days=16)
         ing.bronze("previsao.json", bruto)
