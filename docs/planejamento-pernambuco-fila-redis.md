@@ -201,7 +201,7 @@ Postgres/PostGIS
 
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
-| T30 | Compesa nos dois motores | `feat/abastecimento-motores` | `gold.abastecimento_area_dia` idêntica em Postgres e PySpark |
+| T30 | Compesa nos dois motores | `feat/abastecimento-motores` | Concluída: contrato idêntico em Postgres e PySpark; paridade validada nas 514 áreas por três dias |
 | T31 | Remover o Parquet antigo da chuva | `chore/limpa-parquet-chuva` | Só o caminho por município permanece, com confirmação antes de apagar |
 | T32 | Atualizar guia operacional e decisões | `docs/operacao-pernambuco` | Documentação igual ao comportamento real |
 

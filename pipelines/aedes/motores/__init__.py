@@ -17,6 +17,7 @@ MOTORES = ("postgres", "spark")
 DEPLOYMENT_SPARK = "spark-etapa/sob-demanda"
 # Etapa -> (módulo, função) em cada motor. Nova etapa entra aqui.
 ETAPAS = {
+    "abastecimento_gold": {"postgres": ("abastecimento", "executar_postgres"), "spark": ("abastecimento", "executar_spark")},
     "clima_gold": {"postgres": ("clima", "executar_postgres"), "spark": ("clima", "executar_spark")},
     "infodengue_gold": {"postgres": ("arboviroses", "executar_postgres"), "spark": ("arboviroses", "executar_spark")},
     "chuva_qc": {"postgres": ("chuva_qc", "executar_postgres"), "spark": ("chuva_qc", "executar_spark")},
@@ -51,7 +52,7 @@ def _spark_disponivel() -> bool:
 
 
 def executar_etapa(etapa: str, motor: str | None = None, municipio: str | None = None, uf: str | None = None, *,
-                   municipios: tuple[str, ...] | None = None) -> dict:
+                   municipios: tuple[str, ...] | None = None, **parametros) -> dict:
     """Roda a etapa no motor escolhido. Se o Spark não estiver ligado ou falhar, conclui no motor padrão."""
     if etapa not in ETAPAS:
         raise ValueError(f"etapa inválida: {etapa}")
@@ -62,11 +63,12 @@ def executar_etapa(etapa: str, motor: str | None = None, municipio: str | None =
         raise ValueError("informe municípios, município ou UF")
     escopo = Escopo(municipios) if municipios is not None else Escopo.resolver(municipio, uf)
     if escolhido == "postgres":
-        return {"motor": "postgres", **executar_local(etapa, "postgres", escopo)}
+        return {"motor": "postgres", **executar_local(etapa, "postgres", escopo, **parametros)}
     motivo = "serviço do PySpark parado"
     if _spark_disponivel():
         from prefect.deployments import run_deployment
-        execucao = run_deployment(DEPLOYMENT_SPARK, parameters={"etapa": etapa, "municipios": list(escopo.municipios)},
+        execucao = run_deployment(DEPLOYMENT_SPARK, parameters={"etapa": etapa, "municipios": list(escopo.municipios),
+                                                                 "parametros": parametros},
                                   timeout=int(os.environ.get("SPARK_TIMEOUT_S", "1800")), as_subflow=True)
         if execucao.state and execucao.state.is_completed():
             with conectar() as c:
@@ -82,4 +84,4 @@ def executar_etapa(etapa: str, motor: str | None = None, municipio: str | None =
         motivo = f"execução terminou como {execucao.state_name}"
     log.warning("Spark indisponível (%s); usando o motor padrão em %s.", motivo, etapa)
     return {"motor": "postgres", "motor_solicitado": "spark", "motivo": motivo,
-            **executar_local(etapa, "postgres", escopo, solicitado="spark", mensagem=motivo)}
+            **executar_local(etapa, "postgres", escopo, solicitado="spark", mensagem=motivo, **parametros)}
