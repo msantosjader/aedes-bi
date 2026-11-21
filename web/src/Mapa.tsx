@@ -15,7 +15,7 @@ import SeletorPeriodo from "./SeletorPeriodo";
 import Serie, { type Selecao } from "./Serie";
 
 type Camada = "chuva" | "temperatura" | "abastecimento";
-type RespMapa = { estacoes?: Record<string, number>; entidade: "estacao" | "celula" | "area" | "grade" | "municipio"; com_dados?: string[]; fonte: string; status: string; valores: Record<string, number>; pendentes?: Record<string, number | null>; detalhe?: Record<string, any>; resumo?: any[]; areas?: number; dias?: number };
+type RespMapa = { estacoes?: Record<string, number>; origens?: Record<string, "apac" | "modelo" | "mista">; entidade: "estacao" | "celula" | "area" | "grade" | "municipio"; com_dados?: string[]; fonte: string; status: string; valores: Record<string, number>; pendentes?: Record<string, number | null>; detalhe?: Record<string, any>; resumo?: any[]; areas?: number; dias?: number };
 
 const CAMADAS: Record<Camada, { nome: string; un: string; escala: [number, string][]; classes?: [string, string][] }> = {
   chuva: { nome: "Chuva", un: "mm", escala: [[0, "#e6f3ff"], [5, "#8ccbff"], [20, "#0587ff"], [50, "#054173"], [100, "#05234b"]] },
@@ -128,6 +128,8 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
           const det = camadaAtual.current === "abastecimento" ? dadosDia?.detalhe?.[idFeicao] : null;
           const d = document.createElement("div"); d.textContent = det ? `${NIVEIS[det.nivel].nome} · ${num(det.h)} h/dia` : estado.p ? `Calendário não publicado${estado.u != null ? ` · último regime ${num(estado.u)} h/dia` : ""}` : v === null || v === undefined ? "Sem dados no período" : camadaAtual.current === "abastecimento" && v === 0 ? "Sem água (0 h)" : `${num(v)} ${CAMADAS[camadaAtual.current].un} ${camadaAtual.current === "chuva" ? "em" : "de média em"} ${periodoAtual.current} dias`;
           el.append(t, d);
+          const origem = camadaAtual.current === "chuva" && l !== "estacoes" ? dadosDia?.origens?.[idFeicao] : null;
+          if (origem) { const x = document.createElement("small"); x.textContent = origem === "apac" ? "Origem: estações APAC" : origem === "modelo" ? "Origem: Open-Meteo" : "Origem: estações APAC e Open-Meteo"; el.append(x); }
           if (camadaAtual.current !== "abastecimento" && diaAtual.current) {
             const datas = document.createElement("small");
             datas.textContent = intervalo(diaAtual.current, periodoAtual.current);

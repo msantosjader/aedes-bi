@@ -95,12 +95,12 @@ export default function Serie({ sel, dia, camada, expandida, metricas, diasMetri
       <div class="cab"><h2>{sel.nome}</h2><button class="fechar" aria-label="Fechar detalhes" onClick={onFechar}>×</button></div>
       {erro && <p class="alerta" role="alert">{erro}</p>}
       {sel.tipo === "estacao" && i && <p class="sub">{i.id} · {i.tipo} · bacia {i.bacia ?? "—"} · dados de {dataBR(i.apac_ini)} a {dataBR(i.apac_fim)}</p>}
-      {sel.tipo === "grade" && camada === "chuva" && i && <p class="sub">Estimativa por distância a até 4 estações automáticas aprovadas{atual?.n ? ` · ${atual.n} estações a ${num(atual.dist_km)} km em média` : ""}. Dias com menos de 5 automáticas aprovadas na rede ficam sem valor.</p>}
+      {sel.tipo === "grade" && camada === "chuva" && i && <p class="sub">Até 4 estações automáticas aprovadas em 20 km{atual?.n ? ` · ${atual.n} estações a ${num(atual.dist_km)} km em média` : ""}. Quando não há superfície de estações, usa-se o Open-Meteo, se disponível.</p>}
       {sel.tipo === "grade" && camada === "temperatura" && i?.celula && <p class="sub">Temperatura do ponto {i.celula} do Open-Meteo. Hexágonos associados ao mesmo ponto compartilham o valor.</p>}
       {sel.tipo === "celula" && i && <p class="sub">Região mais próxima de um ponto {i.tipo === "costeira" ? "costeiro" : "de terra"} do modelo (grade de ~9 km) · {num(i.peso_pct)}% da área de Recife</p>}
       {sel.tipo === "area" && i && <p class="sub">{i.id} · {i.sistema ?? "—"} · {num(i.economias, 0)} economias<br />{i.bairros}</p>}
       {atual && !(sel.tipo === "area" && situacao) && <p class="valor-dia"><b>{dataBR(dia)}:</b>{" "}
-        {sel.tipo === "estacao" || (sel.tipo === "grade" && camada === "chuva") ? <>{sel.tipo === "grade" ? "APAC interpolada" : "APAC"} {atual.apac === null ? "sem registro" : `${num(atual.apac)} mm`} · Open-Meteo {num(atual.modelo)} mm</>
+        {sel.tipo === "estacao" || (sel.tipo === "grade" && camada === "chuva") ? <>{sel.tipo === "grade" && <>Usado: {atual.origem_chuva === "apac" ? "APAC" : atual.origem_chuva === "modelo" ? "Open-Meteo" : "sem dados"} · </>}{sel.tipo === "grade" ? "APAC interpolada" : "APAC"} {atual.apac === null ? "sem registro" : `${num(atual.apac)} mm`} · Open-Meteo {num(atual.modelo)} mm</>
           : sel.tipo === "area" ? <>{atual.horas === null ? (atual.situacao === "nao_publicado" ? `calendário não publicado${atual.ultimo_horas != null ? ` · último regime ${num(atual.ultimo_horas)} h/dia` : ""}` : "sem dados") : atual.horas === 0 ? "sem água (0 h)" : `${num(atual.horas)} h com água`}{atual.manutencao ? " · manutenção programada" : ""}</>
           : camada === "chuva" ? <>{num(atual.chuva)} mm</> : <>{num(atual.tmed)} °C ({num(atual.tmin)} a {num(atual.tmax)})</>}
       </p>}

@@ -18,7 +18,7 @@ const saidaValores = `a AS (
 // mapaJanela agrega chuva e temperatura na janela encerrada na data.
 // Acumulados exigem todos os dias, porque um dia ausente reduziria o total.
 // A temperatura é média e aceita até 30% dos dias ausentes.
-// Cada município usa a superfície APAC quando a tem e o modelo quando não a tem.
+// Cada hexágono-dia usa APAC quando disponível e o modelo nos demais dias.
 func (a *App) mapaJanela(w http.ResponseWriter, r *http.Request, camada, ate string, dias int, ids []string) {
 	var sql string
 	valores := `CASE WHEN $4::boolean THEN COALESCE((SELECT json_object_agg(id, x) FROM a), '{}')
@@ -33,23 +33,28 @@ func (a *App) mapaJanela(w http.ResponseWriter, r *http.Request, camada, ate str
 		    FROM silver.chuva_estacao_qc q JOIN gold.estacao_qc e USING (codigo) JOIN ref.estacao t USING (codigo), j
 		    WHERE q.data BETWEEN j.de AND j.ate AND q.flag_qc = 'OK' AND NOT e.alerta_vies AND t.municipio_ibge = ANY($3::text[])
 		    GROUP BY 1 HAVING count(*) = $2::int
-		  ), i AS (
-		    SELECT d.celula_id::text id, g.municipio_ibge, g.area_km2, round(sum(d.chuva_mm)::numeric, 1) x
-		    FROM gold.chuva_celula_dia d JOIN g ON g.id = d.celula_id, j
+		  ), u AS (
+		    SELECT d.celula_id::text id, g.municipio_ibge, g.area_km2,
+		      round(sum(d.chuva_mm)::numeric, 1) x,
+		      bool_or(d.origem = 'apac') apac, bool_or(d.origem = 'modelo') modelo,
+		      bool_or(d.status = 'previsto') previsto, bool_or(d.status = 'provisorio') provisorio
+		    FROM gold.v_chuva_hexagono_dia d JOIN g ON g.id = d.celula_id, j
 		    WHERE d.data BETWEEN j.de AND j.ate GROUP BY 1, 2, 3 HAVING count(*) = $2::int
-		  ), c AS (
-		    SELECT h.celula_id::text id, g.municipio_ibge, g.area_km2, round(sum(h.chuva_mm)::numeric, 1) x
-		    FROM gold.v_clima_hexagono_dia h JOIN g ON g.id = h.celula_id, j
-		    WHERE h.data BETWEEN j.de AND j.ate AND h.chuva_mm IS NOT NULL
-		      AND g.municipio_ibge NOT IN (SELECT municipio_ibge FROM i)
-		    GROUP BY 1, 2, 3 HAVING count(*) = $2::int
-		  ), u AS (SELECT * FROM i UNION ALL SELECT * FROM c), ` + saidaValores + `
+		  ), orig AS (
+		    SELECT CASE WHEN $4::boolean THEN municipio_ibge ELSE id END id,
+		      CASE WHEN bool_or(apac) AND bool_or(modelo) THEN 'mista'
+		           WHEN bool_or(apac) THEN 'apac' ELSE 'modelo' END origem
+		    FROM u GROUP BY 1
+		  ), ` + saidaValores + `
 		  SELECT json_build_object('entidade', ` + entidade + `,
-		    'fonte', CASE WHEN EXISTS (SELECT 1 FROM i) AND EXISTS (SELECT 1 FROM c) THEN format('APAC interpolada e Open-Meteo, conforme a cobertura (acumulado de %s dias)', $2::int)
-		                  WHEN EXISTS (SELECT 1 FROM i) THEN format('APAC automáticas interpoladas (acumulado de %s dias)', $2::int)
+		    'fonte', CASE WHEN EXISTS (SELECT 1 FROM u WHERE apac) AND EXISTS (SELECT 1 FROM u WHERE modelo) THEN format('APAC interpolada e Open-Meteo, conforme a cobertura diária (acumulado de %s dias)', $2::int)
+		                  WHEN EXISTS (SELECT 1 FROM u WHERE apac) THEN format('APAC automáticas interpoladas (acumulado de %s dias)', $2::int)
 		                  ELSE format('Open-Meteo (modelo; acumulado de %s dias)', $2::int) END,
-		    'status', CASE WHEN EXISTS (SELECT 1 FROM i) AND NOT EXISTS (SELECT 1 FROM c) THEN 'consolidado' ELSE (SELECT s FROM st) END,
+		    'status', CASE WHEN EXISTS (SELECT 1 FROM u WHERE previsto) THEN 'previsto'
+		                   WHEN EXISTS (SELECT 1 FROM u WHERE provisorio) THEN 'provisorio'
+		                   WHEN EXISTS (SELECT 1 FROM u) THEN 'consolidado' ELSE 'desconhecido' END,
 		    'valores', ` + valores + `, 'com_dados', ` + comDados + `,
+		    'origens', COALESCE((SELECT json_object_agg(id, origem) FROM orig), '{}'),
 		    'estacoes', COALESCE((SELECT json_object_agg(codigo, x) FROM v), '{}'))::text`
 	case "temperatura":
 		sql = `WITH ` + baseJanela + `,
