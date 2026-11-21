@@ -3,7 +3,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
-import { api, dataBR, dataHora, difDias, num, somaDias } from "./api";
+import { expressaoCor, INDICADORES, JANELAS_ABAST, NIVEIS, type Indicador } from "./abastecimento";
+import { api, dataBR, num, somaDias } from "./api";
 import { useDia, useExpandida } from "./estado";
 import LinhaTempo from "./LinhaTempo";
 import { useTema } from "./tema";
@@ -12,21 +13,20 @@ import { CURSOR, eixosTempo } from "./grafico";
 import Serie, { type Selecao } from "./Serie";
 
 type Camada = "chuva" | "temperatura" | "abastecimento";
-type RespMapa = { estacoes?: Record<string, number>; entidade: "estacao" | "celula" | "area" | "grade"; fonte: string; status: string; valores: Record<string, number>; pendentes?: Record<string, number | null>; conferencia?: Record<string, "confirma" | "contradiz"> };
+type RespMapa = { estacoes?: Record<string, number>; entidade: "estacao" | "celula" | "area" | "grade"; fonte: string; status: string; valores: Record<string, number>; pendentes?: Record<string, number | null>; conferencia?: Record<string, "confirma" | "contradiz">; detalhe?: Record<string, any>; resumo?: any[]; areas?: number; dias?: number };
 
 const CAMADAS: Record<Camada, { nome: string; un: string; escala: [number, string][]; classes?: [string, string][] }> = {
   chuva: { nome: "Chuva", un: "mm", escala: [[0, "#e6f3ff"], [5, "#8ccbff"], [20, "#0587ff"], [50, "#054173"], [100, "#05234b"]] },
   temperatura: { nome: "Temperatura", un: "°C", escala: [[22, "#ffe9a8"], [25, "#ffc20e"], [28, "#f2762e"], [30, "#e02b2b"], [33, "#8e1620"]] },
-  abastecimento: { nome: "Abastecimento", un: "h com água", escala: [[0, "#c2261f"], [0.001, "#d3eeeb"], [3.001, "#7fcac4"], [12.001, "#2b9a94"], [23.9, "#05565a"]],
-    classes: [["#c2261f", "0 h (sem água)"], ["#d3eeeb", "até 3 h"], ["#7fcac4", "até 12 h"], ["#2b9a94", "mais de 12 h"], ["#05565a", "24 h"]] },
+  abastecimento: { nome: "Abastecimento", un: "h com água", escala: [[0, "#a61e1e"], [24, "#0b5ea8"]] },
 };
 const STATUS: Record<string, string> = { consolidado: "Consolidado", provisorio: "Provisório", previsto: "Previsão", desconhecido: "Sem dados" };
 const SRC = { estacao: "estacoes", celula: "celulas", area: "areas", grade: "grade" } as const;
 const CAMADAS_MAPA = ["areas", "estacoes", "celulas", "grade"];
 
 const COR_PENDENTE = "#8b5cf6";
-const cor = (c: Camada): any => ["case", ["boolean", ["feature-state", "p"], false], COR_PENDENTE, ["==", ["feature-state", "v"], null], "#9aa6b5",
-  c === "abastecimento" ? ["step", ["to-number", ["feature-state", "v"]], "#c2261f", 0.001, "#d3eeeb", 3.001, "#7fcac4", 12.001, "#2b9a94", 23.9, "#05565a"]
+const cor = (c: Camada, ind: Indicador): any => ["case", ["boolean", ["feature-state", "p"], false], COR_PENDENTE, ["==", ["feature-state", "v"], null], "#9aa6b5",
+  c === "abastecimento" ? expressaoCor(ind)
     : ["interpolate", ["linear"], ["to-number", ["feature-state", "v"]], ...CAMADAS[c].escala.flat()]];
 
 export default function Mapa({ camada }: { camada: Camada }) {
@@ -50,6 +50,9 @@ export default function Mapa({ camada }: { camada: Camada }) {
   const [expandida] = useExpandida();
   const tema = useTema();
   const [erro, setErro] = useState("");
+  const [indicador, setIndicador] = useState<Indicador>("nivel");
+  const [janelaAbast, setJanelaAbast] = useState(7);
+  const cacheJanela = useRef(new Map<string, any>());
 
   useEffect(() => { api("/api/v1/meta").then((m) => { setMeta(m); setDia((d) => d || m.hoje); }).catch((e) => setErro(e.message)); }, []);
 
@@ -87,7 +90,7 @@ export default function Mapa({ camada }: { camada: Camada }) {
       m.addLayer({ id: "celulas", type: "fill", source: "celulas", layout: { visibility: "none" }, paint: { "fill-opacity": 0.68, "fill-outline-color": "#ffffff" } });
       m.addSource("grade", { type: "geojson", data: "/geo/grade.json?v=1", promoteId: "id" });
       m.addLayer({ id: "grade", type: "fill", source: "grade", layout: { visibility: "none" }, paint: { "fill-opacity": 0.78, "fill-outline-color": "rgba(255,255,255,0.28)" } });
-      m.addLayer({ id: "areas-sem-agua", type: "line", source: "areas", "source-layer": "areas", layout: { visibility: "none" }, paint: { "line-color": "#4a0d0a", "line-width": 1.4, "line-opacity": ["case", ["==", ["feature-state", "v"], 0], 1, 0] } });
+      m.addLayer({ id: "areas-sem-agua", type: "line", source: "areas", "source-layer": "areas", layout: { visibility: "none" }, paint: { "line-color": "#4a0d0a", "line-width": 1.4, "line-opacity": ["case", ["boolean", ["feature-state", "z"], false], 1, 0] } });
       m.addLayer({ id: "areas-contradiz", type: "line", source: "areas", "source-layer": "areas", layout: { visibility: "none" }, paint: { "line-color": "#d946ef", "line-width": 2.5, "line-opacity": ["case", ["boolean", ["feature-state", "c"], false], 1, 0] } });
       m.addLayer({ id: "limite", type: "line", source: "limite", paint: { "line-color": "#05234b", "line-width": 2 } });
       m.addLayer({ id: "estacoes", type: "circle", source: "estacoes", layout: { visibility: "none" }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 5, 13, 13], "circle-stroke-color": "#05234b", "circle-stroke-width": 1 } });
@@ -106,8 +109,10 @@ export default function Mapa({ camada }: { camada: Camada }) {
           setSel({ tipo: l === "estacoes" ? "estacao" : l === "celulas" ? "celula" : l === "grade" ? "grade" : "area", id: String(f.id ?? p.area_id ?? p.id), nome: p.area_nome ?? p.nome ?? p.id });
           const el = document.createElement("div");
           const t = document.createElement("strong"); t.textContent = p.area_nome ?? p.nome ?? p.id;
-          const d = document.createElement("div"); d.textContent = estado.p ? `Calendário não publicado${estado.u != null ? ` · último regime ${num(estado.u)} h/dia` : ""}` : v === null || v === undefined ? "Sem dados neste dia" : camadaAtual.current === "abastecimento" && v === 0 ? "Sem água (0 h)" : `${num(v)} ${CAMADAS[camadaAtual.current].un}`;
+          const det = camadaAtual.current === "abastecimento" ? dadosDia?.detalhe?.[idFeicao] : null;
+          const d = document.createElement("div"); d.textContent = det ? `${NIVEIS[det.nivel].nome} · ${num(det.h)} h/dia` : estado.p ? `Calendário não publicado${estado.u != null ? ` · último regime ${num(estado.u)} h/dia` : ""}` : v === null || v === undefined ? "Sem dados neste dia" : camadaAtual.current === "abastecimento" && v === 0 ? "Sem água (0 h)" : `${num(v)} ${CAMADAS[camadaAtual.current].un}`;
           el.append(t, d);
+          if (det) { const x = document.createElement("small"); x.textContent = `${num(det.dias_sem, 0)} de ${num(det.dias, 0)} dias sem água · até ${num(det.seq_sem, 0)} seguidos`; el.append(x); }
           if (camadaAtual.current === "abastecimento") {
             const conf = dadosDia?.conferencia?.[idFeicao], r = document.createElement("small");
             r.textContent = conf === "confirma" ? "Relatório da Compesa confirma o mês" : conf === "contradiz" ? "Relatório da Compesa contradiz o calendário" : "Relatório do mês ainda não disponível";
@@ -134,7 +139,7 @@ export default function Mapa({ camada }: { camada: Camada }) {
   }, []);
 
   useEffect(() => { api<any[]>("/api/v1/qualidade").then(setQualidade).catch(() => {}); }, []);
-  useEffect(() => { fecharPopup(); }, [camada, dia]);
+  useEffect(() => { fecharPopup(); }, [camada, dia, janelaAbast, indicador]);
   useEffect(() => { setSel(null); }, [camada]);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") voltarAoGeral(); };
@@ -145,6 +150,20 @@ export default function Mapa({ camada }: { camada: Camada }) {
   useEffect(() => {
     if (!pronto || !dia) return;
     let vivo = true;
+    if (camada === "abastecimento") {
+      const k = `${dia}/${janelaAbast}`;
+      const t = setTimeout(async () => {
+        try {
+          const j = cacheJanela.current.get(k) ?? await api<any>(`/api/v1/abastecimento/janela?ate=${dia}&dias=${janelaAbast}`);
+          cacheJanela.current.set(k, j);
+          if (!vivo) return;
+          const r: RespMapa = { ...j, valores: Object.fromEntries(Object.entries<any>(j.detalhe).map(([id, x]) => [id, Number(x[indicador])])) };
+          aplicar(r);
+          setResp(r); setErro("");
+        } catch (e: any) { if (vivo) setErro(e.message); }
+      }, cacheJanela.current.has(k) ? 0 : 90);
+      return () => { vivo = false; clearTimeout(t); };
+    }
     const chave = `${camada}/${dia}`;
     const t = setTimeout(async () => {
       try {
@@ -160,7 +179,7 @@ export default function Mapa({ camada }: { camada: Camada }) {
       } catch (e: any) { if (vivo) setErro(e.message); }
     }, cache.current.has(chave) ? 0 : 90);
     return () => { vivo = false; clearTimeout(t); };
-  }, [pronto, camada, dia]);
+  }, [pronto, camada, dia, janelaAbast, indicador]);
 
   function aplicar(r: RespMapa) {
     const m = mapa.current!;
@@ -171,18 +190,18 @@ export default function Mapa({ camada }: { camada: Camada }) {
     const atuais = new Map<string, Set<string>>([[fonte, new Set([...Object.keys(r.valores), ...Object.keys(pendentes)])]]);
     if (r.estacoes && fonte !== "estacoes") atuais.set("estacoes", new Set(Object.keys(r.estacoes)));
     for (const [f, ids] of aplicado.current) for (const id of ids) {
-      if (!atuais.get(f)?.has(id)) m.setFeatureState({ source: f, sourceLayer: camadaFonte(f), id }, { v: null, p: false, u: null, c: false });
+      if (!atuais.get(f)?.has(id)) m.setFeatureState({ source: f, sourceLayer: camadaFonte(f), id }, { v: null, p: false, u: null, c: false, z: false });
     }
-    for (const id of Object.keys(r.valores)) m.setFeatureState({ source: fonte, sourceLayer: camadaFonte(fonte), id }, { v: r.valores[id], p: false, u: null, c: r.conferencia?.[id] === "contradiz" });
-    for (const id of Object.keys(pendentes)) m.setFeatureState({ source: fonte, sourceLayer: camadaFonte(fonte), id }, { v: null, p: true, u: pendentes[id], c: r.conferencia?.[id] === "contradiz" });
+    for (const id of Object.keys(r.valores)) m.setFeatureState({ source: fonte, sourceLayer: camadaFonte(fonte), id }, { v: r.valores[id], p: false, u: null, c: r.conferencia?.[id] === "contradiz", z: r.detalhe?.[id]?.nivel === 4 });
+    for (const id of Object.keys(pendentes)) m.setFeatureState({ source: fonte, sourceLayer: camadaFonte(fonte), id }, { v: null, p: true, u: pendentes[id], c: r.conferencia?.[id] === "contradiz", z: false });
     if (r.estacoes && fonte !== "estacoes") for (const id of Object.keys(r.estacoes)) m.setFeatureState({ source: "estacoes", id }, { v: r.estacoes[id], p: false, u: null, c: false });
     aplicado.current = [...atuais].map(([f, ids]) => [f, [...ids]]);
     for (const l of CAMADAS_MAPA) m.setLayoutProperty(l, "visibility", l === fonte || (l === "estacoes" && !!r.estacoes) ? "visible" : "none");
     m.setLayoutProperty("sem-area", "visibility", fonte === "areas" ? "visible" : "none");
     m.setLayoutProperty("areas-contradiz", "visibility", fonte === "areas" ? "visible" : "none");
     m.setLayoutProperty("areas-sem-agua", "visibility", fonte === "areas" ? "visible" : "none");
-    m.setPaintProperty(fonte, fonte === "estacoes" ? "circle-color" : "fill-color", cor(camada));
-    if (r.estacoes) m.setPaintProperty("estacoes", "circle-color", cor(camada));
+    m.setPaintProperty(fonte, fonte === "estacoes" ? "circle-color" : "fill-color", cor(camada, indicador));
+    if (r.estacoes) m.setPaintProperty("estacoes", "circle-color", cor(camada, indicador));
   }
 
   useEffect(() => {
@@ -203,8 +222,12 @@ export default function Mapa({ camada }: { camada: Camada }) {
     const d = Number(atual[campo]) - Number(antes[campo]);
     return `${d > 0 ? "▲ +" : d < 0 ? "▼ −" : "= "}${num(Math.abs(d))} ${un} em 7 dias`;
   };
+  const niveis = camada === "abastecimento" ? resp?.resumo ?? [] : [];
+  const emRisco = niveis.filter((n) => n.nivel >= 2);
+  const criticas = niveis.find((n) => n.nivel === 4)?.areas ?? 0;
+  const periodoAbast = janelaAbast === 1 ? "no dia" : `nos últimos ${janelaAbast} dias`;
   const manchete = camada === "abastecimento"
-    ? { valor: atual?.areas_compesa ? `${num(atual.areas_sem_agua, 0)} de ${num(atual.areas_compesa, 0)}` : "—", rotulo: "áreas sem água programada", apoio: atual?.areas_compesa ? `${num(atual.pct_economias_sem_agua)}% das economias · ${variacao("areas_sem_agua", "áreas")}` : "sem calendário publicado neste dia" }
+    ? { valor: resp?.areas ? `${num(emRisco.reduce((t, n) => t + n.areas, 0), 0)} de ${num(resp.areas, 0)}` : "—", rotulo: "áreas com tendência a estocar água", apoio: resp?.areas ? `${num(emRisco.reduce((t, n) => t + Number(n.pct), 0))}% das economias · ${num(criticas, 0)} com 3+ dias seguidos sem água · ${periodoAbast}` : "sem calendário publicado neste período" }
     : camada === "chuva"
       ? { valor: `${num(atual?.chuva_mm)} mm`, rotulo: "de chuva no dia", apoio: `${chuva7 == null ? "acumulado de 7 dias indisponível" : `${num(chuva7)} mm em 7 dias`} · ${atual?.chuva_fonte === "apac" ? "estações APAC" : "modelo Open-Meteo"}` }
       : { valor: `${num(atual?.tmed_c)} °C`, rotulo: "de temperatura média", apoio: `${atual?.tmin_c != null ? `${num(atual.tmin_c)} a ${num(atual.tmax_c)} °C` : "sem dados"} · ${variacao("tmed_c", "°C")}` };
@@ -222,14 +245,15 @@ export default function Mapa({ camada }: { camada: Camada }) {
     const y = resumo.map((r) => (r[campo] === null ? null : Number(r[campo])));
     const css = getComputedStyle(document.documentElement);
     const linha = css.getPropertyValue("--destaque").trim();
+    const alturaGrafico = camada === "abastecimento" ? (expandida ? 260 : 150) : expandida ? 320 : 200;
     const tituloY = camada === "chuva" ? "Chuva (mm/dia)" : camada === "temperatura" ? "Temperatura média (°C)" : "Água programada (h/dia)";
     const u = new uPlot({
-      width: grafico.current.clientWidth, height: expandida ? 320 : 200, legend: { show: false }, cursor: CURSOR, padding: [6, 24, 0, 0],
+      width: grafico.current.clientWidth, height: alturaGrafico, legend: { show: false }, cursor: CURSOR, padding: [6, 24, 0, 0],
       scales: { x: { time: true }, ...(camada === "abastecimento" ? { y: { range: [0, 24] as [number, number] } } : {}) },
-      axes: eixosTempo(x, tituloY),
+      axes: eixosTempo(x, tituloY, "Data", camada === "abastecimento" ? [0, 12, 24] : undefined),
       series: [{}, camada === "chuva" ? { stroke: linha, fill: linha + "55", paths: uPlot.paths.bars!({ size: [0.8, 12] }) } : { stroke: linha, width: 2, spanGaps: false }],
     }, [x, y as any], grafico.current);
-    const ro = new ResizeObserver(() => u.setSize({ width: grafico.current!.clientWidth, height: expandida ? 320 : 200 }));
+    const ro = new ResizeObserver(() => u.setSize({ width: grafico.current!.clientWidth, height: alturaGrafico }));
     ro.observe(grafico.current);
     return () => { ro.disconnect(); u.destroy(); };
   }, [resumo, camada, expandida, tema]);
@@ -241,9 +265,19 @@ export default function Mapa({ camada }: { camada: Camada }) {
       <div class="mapa-area">
         <div ref={alvo} class="mapa" role="application" aria-label="Mapa de Recife" />
         <BotaoExpandir />
+        {camada === "abastecimento" && <div class="abast-controles">
+          <label>Indicador
+            <select value={indicador} onChange={(e) => setIndicador((e.target as HTMLSelectElement).value as Indicador)}>
+              {(Object.keys(INDICADORES) as Indicador[]).map((k) => <option key={k} value={k}>{INDICADORES[k].nome}</option>)}
+            </select>
+          </label>
+          <div class="janelas" role="group" aria-label="Período de análise">
+            {JANELAS_ABAST.map(([j, n]) => <button key={j} class={j === janelaAbast ? "ativo" : ""} aria-pressed={j === janelaAbast} onClick={() => setJanelaAbast(j)}>{n}</button>)}
+          </div>
+        </div>}
         <div class="legenda">
-          <span>{c.un}</span>
-          {c.classes ? <ul class="classes">{c.classes.map(([cor, nome]) => <li key={nome}><i style={{ background: cor }} />{nome}</li>)}</ul> : <>
+          <span>{camada === "abastecimento" ? INDICADORES[indicador].legenda : c.un}</span>
+          {camada === "abastecimento" ? <ul class="classes">{[...INDICADORES[indicador].classes].reverse().map(([, cor, nome]) => <li key={nome}><i style={{ background: cor }} />{nome}</li>)}</ul> : <>
             <div class="barra-legenda" style={{ background: `linear-gradient(90deg, ${c.escala.map((e) => e[1]).join(",")})` }} />
             <div class="rotulos"><span>{c.escala[0][0]}</span><span>{c.escala[c.escala.length - 1][0]}</span></div>
             <small class="linha-legenda">escala contínua</small></>}
@@ -262,7 +296,14 @@ export default function Mapa({ camada }: { camada: Camada }) {
         <section class="manchete" aria-live="polite">
           <strong>{manchete.valor}</strong><span>{manchete.rotulo}</span><small>{manchete.apoio}</small>
         </section>
-        {sel && dia && <Serie key={`${sel.tipo}/${sel.id}`} sel={sel} dia={dia} camada={camada} expandida={expandida} onFechar={voltarAoGeral} />}
+        {camada === "abastecimento" && niveis.length > 0 && <section class="dist" aria-label="Áreas por regularidade da água">
+          <ul>{[...NIVEIS.keys()].reverse().map((i) => {
+            const n = niveis.find((x) => x.nivel === i);
+            return <li key={i}><i style={{ background: NIVEIS[i].cor }} /><span title={NIVEIS[i].regra}><b>{NIVEIS[i].nome}</b><small>{NIVEIS[i].regra}</small></span><em><u style={{ width: `${Number(n?.pct ?? 0)}%`, background: NIVEIS[i].cor }} /></em><strong>{num(n?.pct ?? 0)}%</strong><small>{num(n?.areas ?? 0, 0)} áreas</small></li>;
+          })}</ul>
+          <p class="sub">% das economias. A relação com criadouros é uma hipótese e ainda precisa ser validada com as ovitrampas.</p>
+        </section>}
+        {sel && dia && <Serie key={`${sel.tipo}/${sel.id}`} sel={sel} dia={dia} camada={camada} expandida={expandida} metricas={camada === "abastecimento" && sel.tipo === "area" ? resp?.detalhe?.[sel.id] : undefined} diasMetricas={janelaAbast} onFechar={voltarAoGeral} />}
         <h2>{tituloGrafico}</h2>
         <div ref={grafico} class="grafico" role="img" aria-label={textoGrafico} />
         <details class="tabela-alt"><summary>Ver dados em tabela</summary>

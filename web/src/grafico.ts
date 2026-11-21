@@ -13,7 +13,7 @@ const dataCompleta = (v: number) => {
 };
 
 /** Eixos com título, unidade e datas no padrão brasileiro. `x` em segundos UTC. */
-export function eixosTempo(x: number[], tituloY: string, tituloX = "Data"): uPlot.Axis[] {
+export function eixosTempo(x: number[], tituloY: string, tituloX = "Data", marcasY?: number[]): uPlot.Axis[] {
   const css = getComputedStyle(document.documentElement);
   const texto = css.getPropertyValue("--texto2").trim();
   const grade = css.getPropertyValue("--borda").trim();
@@ -33,6 +33,7 @@ export function eixosTempo(x: number[], tituloY: string, tituloX = "Data"): uPlo
     {
       stroke: texto, font: FONTE, size: 40, grid: { stroke: grade, width: 1 }, ticks: { show: false },
       label: tituloY, labelSize: 18, labelFont: FONTE_TITULO,
+      ...(marcasY ? { splits: () => marcasY } : {}),
       values: (_u, valores) => valores.map((v) => v.toLocaleString("pt-BR")),
     },
   ];

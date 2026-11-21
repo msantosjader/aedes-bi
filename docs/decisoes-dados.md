@@ -107,7 +107,7 @@ Alertas não bloqueiam a coleta, porque um dado bruto perdido não volta. O bloq
 
 O mapa usa os períodos do calendário (`ID_DIAS`), convertidos em horas por dia. Essa granularidade permite agregar por semana epidemiológica, mesmo atravessando meses. O relatório mensal serve só para conferência.
 
-As classes do mapa são: **0 h**, **até 3 h**, **até 12 h**, **mais de 12 h** e **24 h**. Períodos publicados até 23:59 contam como 24 h.
+As classes de horas são: **0 h**, **até 6 h**, **6 a 12 h**, **12 a 24 h** e **24 h**. Períodos publicados até 23:59 contam como 24 h. Entre 23/10 e 21/11/2026, só 0,5% dos dias-área ficaram entre 0 e 3 h, e 12 h foi o regime parcial mais comum, por isso 12 h fica na classe de 6 a 12 h.
 
 ## D09. Navegação por assunto
 
@@ -132,3 +132,22 @@ O interruptor muda somente o cálculo da **superfície de chuva**. Coletas, QC, 
 ## D12. Tema claro e escuro
 
 O painel segue o tema do sistema até a pessoa escolher outro, e a escolha fica salva no navegador. O tema é aplicado antes da primeira pintura para não piscar. O mapa-base continua claro nos dois temas, para as escalas de cor terem a mesma leitura. A verificação usa as regras WCAG 2 A e AA do axe-core.
+
+## D13. Abastecimento como tendência a estocar água
+
+**Pergunta:** quais áreas têm pouca água por dia ou passam dias sem água e, por isso, podem armazenar água em recipientes que viram criadouros?
+
+O mapa analisa uma janela de **1, 7, 15 ou 30 dias** encerrada na data selecionada. Os indicadores são horas médias por dia, dias sem água, maior sequência sem água e maior sequência com água.
+
+| Nível | Regra |
+|---|---|
+| Contínuo | 24 h todos os dias |
+| Regular | Água todo dia, com mais de 12 h em média |
+| Pouca água | Água todo dia, com até 12 h em média |
+| Intermitente | 1 ou 2 dias seguidos sem água |
+| Crítico | 3 ou mais dias seguidos sem água |
+
+- A cor vai de azul (mais água) a laranja e vermelho (falta). Áreas críticas também têm contorno, para não depender só de cor.
+- A área só entra se tiver calendário em pelo menos 70% dos dias da janela.
+- Sequências são interrompidas por dias sem calendário conhecido.
+- Os limites e a relação com criadouros são **hipóteses**. Devem ser validados com o índice das ovitrampas antes de virar indicador de risco.

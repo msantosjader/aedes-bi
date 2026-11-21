@@ -5,7 +5,7 @@ import { CURSOR, eixosTempo } from "./grafico";
 import { useTema } from "./tema";
 
 export type Selecao = { tipo: "estacao" | "celula" | "area" | "grade"; id: string; nome: string };
-type Props = { sel: Selecao; dia: string; camada: "chuva" | "temperatura" | "abastecimento"; expandida?: boolean; onFechar: () => void };
+type Props = { sel: Selecao; dia: string; camada: "chuva" | "temperatura" | "abastecimento"; expandida?: boolean; metricas?: any; diasMetricas?: number; onFechar: () => void };
 const COR = { apac: "#0587ff", modelo: "#e8590c", tmax: "#e02b2b", tmed: "#d99a00", tmin: "#0587ff", horas: "#057373" };
 
 function configurar(tipo: Selecao["tipo"], camada: Props["camada"]) {
@@ -23,7 +23,7 @@ function configurar(tipo: Selecao["tipo"], camada: Props["camada"]) {
   ];
 }
 
-export default function Serie({ sel, dia, camada, expandida, onFechar }: Props) {
+export default function Serie({ sel, dia, camada, expandida, metricas, diasMetricas, onFechar }: Props) {
   const alvo = useRef<HTMLDivElement>(null);
   const tema = useTema();
   const [janela, setJanela] = useState(180);
@@ -49,10 +49,11 @@ export default function Serie({ sel, dia, camada, expandida, onFechar }: Props) 
     const marca = css.getPropertyValue("--texto").trim();
     const tituloY = sel.tipo === "area" ? "Água programada (h/dia)" : sel.tipo === "celula" && camada !== "chuva" ? "Temperatura (°C)" : "Chuva (mm/dia)";
     const xDia = Date.parse(`${dia}T12:00:00Z`) / 1000;
+    const altura = sel.tipo === "area" ? (expandida ? 280 : 170) : expandida ? 480 : 300;
     const u = new uPlot({
-      width: alvo.current.clientWidth, height: expandida ? 480 : 300, padding: [6, 24, 0, 0], cursor: CURSOR,
+      width: alvo.current.clientWidth, height: altura, padding: [6, 24, 0, 0], cursor: CURSOR,
       scales: { x: { time: true }, ...(sel.tipo === "area" ? { y: { range: [0, 24] as [number, number] } } : {}) },
-      axes: eixosTempo(x, tituloY),
+      axes: eixosTempo(x, tituloY, "Data", sel.tipo === "area" ? [0, 12, 24] : undefined),
       series: [{ label: "Data", value: (_u: uPlot, v: number | null) => (v == null ? "—" : new Date(v * 1000).toLocaleDateString("pt-BR", { timeZone: "UTC" })) },
         ...cfg.map((c) => ({ ...c.opt, value: (_u: uPlot, v: number | null) => (v == null ? "—" : num(v)) }))] as any,
       hooks: { draw: [(p) => {
@@ -61,7 +62,7 @@ export default function Serie({ sel, dia, camada, expandida, onFechar }: Props) 
         c.beginPath(); c.moveTo(px, p.bbox.top); c.lineTo(px, p.bbox.top + p.bbox.height); c.stroke(); c.restore();
       }] },
     }, [x, ...cfg.map((c) => linhas.map((l) => (l[c.campo] === null || l[c.campo] === undefined ? null : Number(l[c.campo]))))] as any, alvo.current);
-    const ro = new ResizeObserver(() => alvo.current && u.setSize({ width: alvo.current.clientWidth, height: expandida ? 480 : 300 }));
+    const ro = new ResizeObserver(() => alvo.current && u.setSize({ width: alvo.current.clientWidth, height: altura }));
     ro.observe(alvo.current);
     return () => { ro.disconnect(); u.destroy(); };
   }, [res, camada, expandida, tema]);
@@ -99,7 +100,15 @@ export default function Serie({ sel, dia, camada, expandida, onFechar }: Props) 
         </dl>}
         {semApac > 0 && <p class="sub">{semApac} dias sem registro APAC neste período. O modelo aparece só como referência e não preenche a estação.</p>}
       </div>}
-      {sel.tipo === "area" && zeros > 0 && <p class="sub">{zeros} dias sem água programada neste período.</p>}
+      {sel.tipo === "area" && metricas && <div class="comparacao">
+        <h3>{diasMetricas === 1 ? "No dia" : `Últimos ${diasMetricas} dias`}</h3>
+        <dl>
+          <div><dt>Média por dia</dt><dd>{num(metricas.h)} h</dd></div>
+          <div><dt>Dias sem água</dt><dd>{num(metricas.dias_sem, 0)} de {num(metricas.dias, 0)}</dd></div>
+          <div><dt>Seguidos sem água</dt><dd>{num(metricas.seq_sem, 0)}</dd></div>
+          <div><dt>Seguidos com água</dt><dd>{num(metricas.seq_com, 0)}</dd></div>
+        </dl>
+      </div>}
       {sel.tipo === "area" && res?.relatorio && <div class="relatorio">
         <h3>Relatório mensal da Compesa</h3>
         {!res.relatorio.some((m: any) => m.ano === Number(dia.slice(0, 4)) && m.mes === Number(dia.slice(5, 7))) && <p class="sub">O relatório de {dia.slice(5, 7)}/{dia.slice(0, 4)} ainda não está disponível.</p>}
