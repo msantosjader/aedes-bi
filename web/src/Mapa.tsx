@@ -268,10 +268,11 @@ export default function Mapa({ camada }: { camada: Camada }) {
 
   return (
     <div class={`tela-mapa${expandida ? " expandida" : ""}`}>
+      {meta && <LinhaTempo min={meta.min} hoje={meta.hoje} max={meta.max} provisorioDesde={meta.provisorio_desde} />}
       <div class="mapa-area">
         <div ref={alvo} class="mapa" role="application" aria-label="Mapa de Recife" />
         <BotaoExpandir />
-        <div class="abast-controles"><span>Período</span><SeletorPeriodo /></div>
+        <div class="mapa-controles"><span>Período</span><SeletorPeriodo /></div>
         <div class="legenda">
           <span>{camada === "abastecimento" ? "Tendência a estocar água" : camada === "chuva" ? `mm em ${periodo} dias` : `°C, média de ${periodo} dias`}</span>
           {camada === "abastecimento" ? <ul class="classes">{[...NIVEIS].reverse().map((n) => <li key={n.nome}><i style={{ background: n.cor }} />{n.nome}</li>)}</ul> : <>
@@ -311,7 +312,6 @@ export default function Mapa({ camada }: { camada: Camada }) {
         <p class="fonte">Fonte: {resp?.fonte ?? "—"}</p>
         {qualidade.some((q) => q.status !== "ok") && <a class="aviso-qualidade" href="#qualidade">! {qualidade.filter((q) => q.status !== "ok").length} verificações de qualidade precisam de atenção</a>}
       </aside>
-      {meta && <LinhaTempo min={meta.min} hoje={meta.hoje} max={meta.max} provisorioDesde={meta.provisorio_desde} />}
     </div>
   );
 }
