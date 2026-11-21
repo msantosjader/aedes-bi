@@ -48,6 +48,7 @@ func main() {
 	m.HandleFunc("GET /api/v1/mapa/{camada}/{data}", a.mapa)
 	m.HandleFunc("GET /api/v1/cidade", a.cidade)
 	m.HandleFunc("GET /api/v1/epi", a.epi)
+	m.HandleFunc("GET /api/v1/qualidade", a.qualidade)
 	m.HandleFunc("GET /api/v1/serie/{tipo}/{id}", a.serie)
 	m.HandleFunc("GET /geo/{nome}", a.geo)
 	m.HandleFunc("GET /tiles/areas/{z}/{x}/{y}", a.tile)
@@ -62,6 +63,9 @@ func main() {
 	m.HandleFunc("POST /api/v1/dados/{schema}/{tabela}", a.inserir)
 	m.HandleFunc("PATCH /api/v1/dados/{schema}/{tabela}", a.atualizar)
 	m.HandleFunc("DELETE /api/v1/dados/{schema}/{tabela}", a.excluir)
+	m.HandleFunc("GET /api/v1/processamento", a.processamento)
+	m.HandleFunc("PUT /api/v1/processamento/motor", a.definirMotor)
+	m.HandleFunc("POST /api/v1/processamento/executar", a.processarAgora)
 	m.HandleFunc("GET /api/v1/objetos", a.objetos)
 	m.HandleFunc("GET /api/v1/objetos/previa", a.previa)
 	m.HandleFunc("GET /api/v1/objetos/baixar", a.baixar)
@@ -156,12 +160,9 @@ func (a *App) mapa(w http.ResponseWriter, r *http.Request) {
 		    SELECT q.codigo, q.chuva_aprovada_mm m, t.tipo FROM silver.chuva_estacao_qc q JOIN gold.estacao_qc e USING (codigo) JOIN ref.estacao t USING (codigo)
 		    WHERE q.data=$1::date AND q.flag_qc='OK' AND NOT e.alerta_vies),
 		  a AS (SELECT * FROM v WHERE tipo <> 'convencional'),
-		  r AS (SELECT g.celula_id, g.dist_m, v.m, row_number() OVER (PARTITION BY g.celula_id ORDER BY g.dist_m) rn
-		    FROM ref.grade_estacao g JOIN a v USING (codigo) WHERE g.dist_m <= 20000),
-		  i AS (SELECT celula_id::text id, round((sum(m / power(GREATEST(dist_m, 50), 2)) / sum(1 / power(GREATEST(dist_m, 50), 2)))::numeric, 1) x
-		    FROM r WHERE rn <= 4 GROUP BY 1),
+		  i AS (SELECT celula_id::text id, round(chuva_mm::numeric, 1) x FROM gold.chuva_celula_dia WHERE data=$1::date),
 		  c AS (SELECT ponto id, chuva_mm x, status FROM gold.v_clima_dia WHERE data=$1::date AND chuva_mm IS NOT NULL)
-		  SELECT CASE WHEN (SELECT count(*) FROM a) >= 5 THEN
+		  SELECT CASE WHEN EXISTS (SELECT 1 FROM i) THEN
 		    json_build_object('entidade','grade','fonte',format('APAC automáticas interpoladas (%s estações aprovadas)', (SELECT count(*) FROM a)),'status',
 		      CASE WHEN date_trunc('month',$1::date)=date_trunc('month',(now() AT TIME ZONE 'America/Recife')) THEN 'provisorio' ELSE 'consolidado' END,
 		      'valores',COALESCE((SELECT json_object_agg(id,x) FROM i),'{}'),'estacoes',COALESCE((SELECT json_object_agg(codigo,m) FROM v),'{}'))
@@ -207,14 +208,20 @@ func (a *App) cidade(w http.ResponseWriter, r *http.Request) {
 	       FROM gold.v_clima_dia c JOIN ref.ponto_clima p ON p.id = c.ponto
 	       WHERE data BETWEEN $1::date AND $2::date AND p.peso > 0 GROUP BY 1),
 	co AS (SELECT g.data, sum(g.horas_agua * COALESCE(a.economias,0) * a.frac_area_recife) / NULLIF(sum(COALESCE(a.economias,0) * a.frac_area_recife),0) horas,
-	         count(*) areas
+	         count(*) areas, count(*) FILTER (WHERE g.horas_agua = 0) areas_sem_agua,
+	         100 * sum(COALESCE(a.economias,0) * a.frac_area_recife) FILTER (WHERE g.horas_agua = 0) / NULLIF(sum(COALESCE(a.economias,0) * a.frac_area_recife),0) pct_sem_agua
 	       FROM gold.compesa_area_dia g JOIN ref.area_compesa a USING (area_id)
 	       WHERE g.data BETWEEN $1::date AND $2::date AND g.horas_agua IS NOT NULL GROUP BY 1
 	       HAVING count(*) >= 0.8 * (SELECT count(*) FROM ref.area_compesa))
 	SELECT d.data, round(COALESCE(ch.v, cl.chuva)::numeric,1) chuva_mm, CASE WHEN ch.v IS NOT NULL THEN 'apac' WHEN cl.chuva IS NOT NULL THEN 'modelo' END chuva_fonte,
 	  ch.n estacoes, round(cl.tmed::numeric,1) tmed_c, round(cl.tmax::numeric,1) tmax_c, round(cl.tmin::numeric,1) tmin_c, cl.status clima_status,
-	  round(co.horas::numeric,1) horas_agua, co.areas areas_compesa
+	  round(co.horas::numeric,1) horas_agua, co.areas areas_compesa, co.areas_sem_agua, round(COALESCE(co.pct_sem_agua,0)::numeric,1) pct_economias_sem_agua
 	FROM d LEFT JOIN ch USING (data) LEFT JOIN cl USING (data) LEFT JOIN co USING (data) ORDER BY d.data`, de, ate)
+}
+
+func (a *App) qualidade(w http.ResponseWriter, r *http.Request) {
+	a.lista(w, r, `SELECT regra, dimensao, status, valor, limite, detalhe, executado_em FROM ops.v_qualidade_atual
+	  ORDER BY CASE status WHEN 'falha' THEN 0 WHEN 'alerta' THEN 1 ELSE 2 END, regra`)
 }
 
 func (a *App) epi(w http.ResponseWriter, r *http.Request) {

@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from prefect import flow, get_run_logger, task
 from prefect.runtime import flow_run as contexto
 
-from . import apac, compesa, importacao, infodengue, openmeteo, qc_chuva
+from . import apac, compesa, importacao, infodengue, motores, openmeteo, qc_chuva, qualidade
 from .comum import hoje
 
 
@@ -56,14 +56,31 @@ def fluxo_apac_api() -> dict:
 def fluxo_apac_diario(dias: int = 62) -> dict:
     r = t_apac_diario(dias)
     q = t_qc_chuva()
-    get_run_logger().info("APAC diário: %s | QC: %s", r, q)
+    g = motores.atualizar_gold_chuva()
+    get_run_logger().info("APAC diário: %s | QC: %s | Gold: %s", r, q, g)
     return r
 
 
 @flow(name="qc-chuva")
 def fluxo_qc_chuva() -> dict:
     r = t_qc_chuva()
-    get_run_logger().info("QC chuva: %s", r)
+    g = motores.atualizar_gold_chuva()
+    get_run_logger().info("QC chuva: %s | Gold: %s", r, g)
+    return r
+
+
+@flow(name="qualidade-dados")
+def fluxo_qualidade() -> dict:
+    r = qualidade.executar()
+    logger = get_run_logger()
+    (logger.warning if r["alerta"] or r["falha"] else logger.info)("Qualidade: %s", r)
+    return r
+
+
+@flow(name="gold-chuva")
+def fluxo_gold_chuva(motor: str | None = None) -> dict:
+    r = motores.atualizar_gold_chuva(motor)
+    get_run_logger().info("Gold chuva: %s", r)
     return r
 
 

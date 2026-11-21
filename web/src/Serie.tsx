@@ -86,7 +86,7 @@ export default function Serie({ sel, dia, camada, expandida, onFechar }: Props) 
       <div class="janelas pequena" role="group" aria-label="Período da série">
         {[[90, "90d"], [180, "180d"], [365, "1a"], [1095, "3a"]].map(([j, n]) => <button key={j} class={janela === j ? "ativo" : ""} aria-pressed={janela === j} onClick={() => setJanela(j as number)}>{n}</button>)}
       </div>
-      <div ref={alvo} class="grafico-serie" />
+      <div ref={alvo} class="grafico-serie" role="img" aria-label={`Série histórica de ${sel.nome}, com linha pontilhada em ${dataBR(dia)}.`} />
       {sel.tipo === "estacao" && comp && <div class="comparacao">
         <h3>APAC × Open-Meteo</h3>
         {comp.dias < 30 ? <p class="sub">Só {comp.dias} dias em comum. Importe o clima do período para comparar.</p> : <dl>

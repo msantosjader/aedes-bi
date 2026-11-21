@@ -88,7 +88,7 @@ export default function Epi({ dia, expandida }: { dia: string; expandida?: boole
           <div><span>Alerta</span><b class={`nivel ${nivel?.[1] ?? ""}`}>{nivel?.[0] ?? "—"}</b></div>
         </div>
         {consolidando && <p class="sub">As notificações desta semana ainda estão chegando. Use a estimativa como referência.</p>}
-        <div ref={alvo} class="grafico-epi" />
+        <div ref={alvo} class="grafico-epi" role="img" aria-label={`${nomeDoenca} em Recife, ${semana(ult.se)}: ${semDados ? "sem dados" : `estimativa de ${num(ult.casos_est, 0)} casos, ${num(ult.casos, 0)} notificados até agora`}. Série semanal de casos e estimativa.`} />
       </>}
     </section>
   );

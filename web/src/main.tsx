@@ -7,8 +7,9 @@ const Mapa = lazy(() => import("./Mapa"));
 const Importar = lazy(() => import("./Importar"));
 const Dados = lazy(() => import("./Dados"));
 const Arquivos = lazy(() => import("./Arquivos"));
+const Processamento = lazy(() => import("./Processamento"));
 
-const ABAS = { mapa: ["Mapa", Mapa], importar: ["Importar", Importar], dados: ["Dados", Dados], arquivos: ["Arquivos", Arquivos] } as const;
+const ABAS = { mapa: ["Mapa", Mapa], importar: ["Importar", Importar], dados: ["Dados", Dados], arquivos: ["Arquivos", Arquivos], processamento: ["Processamento", Processamento] } as const;
 type Aba = keyof typeof ABAS;
 const lerAba = (): Aba => {
   const h = location.hash.slice(1);
