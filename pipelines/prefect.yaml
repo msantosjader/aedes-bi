@@ -56,17 +56,17 @@ deployments:
     work_pool: { name: aedes, work_queue_name: spark }
     concurrency_limit: 1
 
-  - name: seis-horas
-    entrypoint: aedes/flows.py:fluxo_previsao
-    work_pool: *ingest
-    concurrency_limit: 1
-    schedules: [{ cron: "20 */6 * * *", timezone: America/Recife }]
-
-  - name: ultimos-dias
-    entrypoint: aedes/flows.py:fluxo_observado
+  - name: diaria
+    entrypoint: aedes/flows.py:fluxo_clima_diario
     work_pool: *ingest
     concurrency_limit: 1
     schedules: [{ cron: "0 9 * * *", timezone: America/Recife }]
+
+  - name: horaria
+    entrypoint: aedes/flows.py:fluxo_fila_clima
+    work_pool: *ingest
+    concurrency_limit: 1
+    schedules: [{ cron: "40 * * * *", timezone: America/Recife }]
 
   - name: ultimas-semanas
     entrypoint: aedes/flows.py:fluxo_infodengue

@@ -57,6 +57,8 @@ func main() {
 	m.HandleFunc("GET /api/v1/municipios", a.municipios)
 	m.HandleFunc("GET /api/v1/importacoes", a.listarImportacoes)
 	m.HandleFunc("POST /api/v1/importacoes", a.criarImportacao)
+	m.HandleFunc("GET /api/v1/fila-clima", a.filaClima)
+	m.HandleFunc("POST /api/v1/fila-clima/cancelar", a.cancelarFilaClima)
 	m.HandleFunc("GET /api/v1/importacoes/{id}", a.verImportacao)
 	m.HandleFunc("POST /api/v1/importacoes/{id}/cancelar", a.cancelarImportacao)
 	m.HandleFunc("POST /api/v1/importacoes/{id}/retomar", a.retomarImportacao)

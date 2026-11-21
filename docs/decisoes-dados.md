@@ -196,3 +196,12 @@ A importação e os painéis aceitam Recife, um ou vários municípios ou Pernam
 - Até 25 municípios, chuva e temperatura aparecem em hexágonos. Acima disso, aparecem por município.
 
 **Regra provisória de chuva fora de Recife:** um município com menos de 5 automáticas usa vizinhas a até 20 km. Ela deve ser substituída por um método que combine estações e Open-Meteo, porque chuvas localizadas tornam 20 km um raio grande demais.
+
+## D17. Clima diário e fila do histórico
+
+A Open-Meteo é consultada **uma vez por dia**, às 9h, para observado e previsão dos municípios ativos. O histórico pedido na importação entra em uma fila durável no Postgres.
+
+- A fila só roda depois da atualização diária do dia.
+- Ela usa até 9 mil chamadas por dia e 4,5 mil por hora, com margem de 10% sobre o limite gratuito.
+- Os períodos mais recentes vão primeiro. Uma execução por hora continua de onde parou.
+- Cada 14 dias de um ponto contam como uma chamada. A documentação não define como conta vários pontos na mesma requisição, então cada ponto é contado separadamente.

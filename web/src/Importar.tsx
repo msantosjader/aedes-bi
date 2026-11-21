@@ -7,7 +7,7 @@ import { atualizarMunicipios, idsTerritorio, RECIFE, useMunicipios, type Territo
 
 const FONTES = [
   ["chuvas", "Chuvas", "Estações da APAC"],
-  ["clima", "Clima", "Open-Meteo, observado e previsão"],
+  ["clima", "Clima", "Open-Meteo. O histórico entra em fila"],
   ["compesa", "Compesa", "Calendário de abastecimento"],
   ["infodengue", "InfoDengue", "Dengue, chikungunya e zika"],
 ] as const;
@@ -27,9 +27,12 @@ export default function Importar() {
   const [det, setDet] = useState<any>(null);
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [fila, setFila] = useState<any>(null);
 
   const carregar = () => api<any[]>("/api/v1/importacoes").then((l) => { setLista(l); setSel((s) => s ?? l[0]?.id ?? null); }).catch((e) => setErro(e.message));
   useEffect(() => { carregar(); }, []);
+  const carregarFila = () => api("/api/v1/fila-clima").then(setFila).catch(() => {});
+  useEffect(() => { carregarFila(); const t = setInterval(carregarFila, 5000); return () => clearInterval(t); }, []);
   useEffect(() => {
     if (!sel) return;
     let vivo = true, t = 0;
@@ -63,7 +66,8 @@ export default function Importar() {
   const pct = etapas.length ? Math.round((feitas / etapas.length) * 100) : 0;
   const avisos = [
     fontes.includes("infodengue") && ini >= "2024-03-01" ? "Zika não tem dados de Recife após a semana 7 de 2024." : null,
-    territorio.modo === "pe" ? "Pernambuco inteiro é uma carga longa. Comece por um período curto. O clima pode atingir o limite diário gratuito da Open-Meteo, e Tentar novamente continua de onde parou." : null,
+    territorio.modo === "pe" ? "Pernambuco inteiro é uma carga longa. Comece por um período curto." : null,
+    fontes.includes("clima") ? "O histórico de clima entra em fila e roda depois da atualização diária, dentro do limite da Open-Meteo." : null,
     territorio.modo !== "recife" && fontes.includes("clima") ? "Fora de Recife, o clima usa um ponto do modelo por município." : null,
     territorio.modo !== "recife" && fontes.includes("chuvas") ? "Um município com menos de 5 estações automáticas usa as vizinhas já importadas a até 20 km. Sem rede suficiente, o painel usa o modelo." : null,
     fontes.includes("compesa") ? "Serviços da Compesa só existem para a janela recente. Novembro de 2023 não tem calendário." : null,
@@ -110,6 +114,14 @@ export default function Importar() {
           {det.motor_atual && <ProgressoMotor exec={det.motor_atual} />}
           <details><summary>Log da importação</summary><ul class="log">{det.eventos?.map((v: any) => <li key={v.id} class={v.nivel}><time>{dataHora(v.criado_em)}</time> {v.mensagem}</li>)}</ul></details>
         </>}
+        {fila && (fila.pendentes > 0 || fila.falhas > 0) && <section class="fila-clima" aria-label="Fila do histórico de clima">
+          <div class="cab"><h3>Fila do histórico de clima</h3><span class="estado rodando">{fila.pendentes > 0 ? (fila.diaria_hoje ? "Processando" : "Aguardando a diária") : "Com falhas"}</span></div>
+          <div class="progresso" role="progressbar" aria-label="Progresso da fila" aria-valuenow={Math.round(100 * fila.concluidos / Math.max(1, fila.concluidos + fila.pendentes))} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${100 * fila.concluidos / Math.max(1, fila.concluidos + fila.pendentes)}%` }} /></div>
+          <p class="sub">{num(fila.concluidos, 0)} blocos prontos · {num(fila.pendentes, 0)} na fila{fila.falhas ? ` · ${num(fila.falhas, 0)} com falha` : ""} · cerca de {num(fila.chamadas_pendentes, 0)} chamadas, {num(fila.dias_estimados, 0)} {Number(fila.dias_estimados) === 1 ? "dia" : "dias"}</p>
+          <p class="sub">Hoje: {num(fila.consumo_hoje, 0)} de {num(fila.limite_dia, 0)} chamadas. A atualização diária usa cerca de {num(fila.recorrente_dia, 0)}.</p>
+          {fila.aviso && <p class="sub">{fila.aviso}</p>}
+          {fila.pendentes > 0 && <div class="acoes"><button onClick={async () => { if (confirm("Cancelar os blocos que ainda estão na fila?")) { await enviar("/api/v1/fila-clima/cancelar", "POST"); carregarFila(); } }}>Cancelar fila</button></div>}
+        </section>}
         {lista.length > 0 && <details open><summary>Histórico</summary>
           <ul class="historico">{lista.map((i) => <li key={i.id}><button class={i.id === sel ? "ativo" : ""} onClick={() => setSel(i.id)}><span>#{i.id} · {i.municipio} · {dataBR(i.data_inicial)} a {dataBR(i.data_final)}</span><span class={`estado ${i.status}`}>{ROTULO[i.status]}</span></button></li>)}</ul>
         </details>}
