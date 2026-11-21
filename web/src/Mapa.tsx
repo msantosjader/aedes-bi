@@ -7,6 +7,7 @@ import { expressaoCor, INDICADORES, JANELAS_ABAST, NIVEIS, type Indicador } from
 import { api, dataBR, num, somaDias } from "./api";
 import { useDia, useExpandida } from "./estado";
 import LinhaTempo from "./LinhaTempo";
+import { VISTA_RECIFE } from "./mapaBase";
 import { useTema } from "./tema";
 import BotaoExpandir from "./BotaoExpandir";
 import { CURSOR, eixosTempo } from "./grafico";
@@ -71,7 +72,7 @@ export default function Mapa({ camada }: { camada: Camada }) {
   useEffect(() => {
     const m = new maplibregl.Map({
       container: alvo.current!, style: "https://tiles.openfreemap.org/styles/positron",
-      center: [-34.92, -8.05], zoom: 10.6, minZoom: 3, attributionControl: { compact: true },
+      ...VISTA_RECIFE, attributionControl: { compact: true },
     });
     mapa.current = m;
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
