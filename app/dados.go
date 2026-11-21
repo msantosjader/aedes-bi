@@ -17,7 +17,7 @@ var permissoes = map[string]string{
 	"ref.estacao":      "criar,editar,excluir",
 	"ref.municipio":    "criar,editar,excluir",
 	"ref.ponto_clima":  "criar,editar,excluir",
-	"ref.area_compesa": "editar",
+	"ref.area_abastecimento": "editar",
 }
 
 type coluna struct {

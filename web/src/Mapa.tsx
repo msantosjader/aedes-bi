@@ -14,8 +14,8 @@ type RespMapa = { estacoes?: Record<string, number>; entidade: "estacao" | "celu
 const CAMADAS: Record<Camada, { nome: string; un: string; escala: [number, string][]; classes?: [string, string][] }> = {
   chuva: { nome: "Chuva", un: "mm", escala: [[0, "#e6f3ff"], [5, "#8ccbff"], [20, "#0587ff"], [50, "#054173"], [100, "#05234b"]] },
   temperatura: { nome: "Temperatura", un: "°C", escala: [[22, "#ffe9a8"], [25, "#ffc20e"], [28, "#f2762e"], [30, "#e02b2b"], [33, "#8e1620"]] },
-  compesa: { nome: "Compesa", un: "h com água", escala: [[0, "#c2261f"], [0.001, "#d3eeeb"], [12, "#7fcac4"], [18, "#2b9a94"], [23.9, "#05565a"]],
-    classes: [["#c2261f", "0 h (sem água)"], ["#d3eeeb", "até 12 h"], ["#7fcac4", "12 a 18 h"], ["#2b9a94", "18 a 24 h"], ["#05565a", "24 h"]] },
+  compesa: { nome: "Compesa", un: "h com água", escala: [[0, "#c2261f"], [0.001, "#d3eeeb"], [3.001, "#7fcac4"], [12.001, "#2b9a94"], [23.9, "#05565a"]],
+    classes: [["#c2261f", "0 h (sem água)"], ["#d3eeeb", "até 3 h"], ["#7fcac4", "até 12 h"], ["#2b9a94", "mais de 12 h"], ["#05565a", "24 h"]] },
 };
 const STATUS: Record<string, string> = { consolidado: "Consolidado", provisorio: "Provisório", previsto: "Previsão", desconhecido: "Sem dados" };
 const SRC = { estacao: "estacoes", celula: "celulas", area: "areas", grade: "grade" } as const;
@@ -23,7 +23,7 @@ const CAMADAS_MAPA = ["areas", "estacoes", "celulas", "grade"];
 
 const COR_PENDENTE = "#8b5cf6";
 const cor = (c: Camada): any => ["case", ["boolean", ["feature-state", "p"], false], COR_PENDENTE, ["==", ["feature-state", "v"], null], "#9aa6b5",
-  c === "compesa" ? ["step", ["to-number", ["feature-state", "v"]], "#c2261f", 0.001, "#d3eeeb", 12, "#7fcac4", 18, "#2b9a94", 23.9, "#05565a"]
+  c === "compesa" ? ["step", ["to-number", ["feature-state", "v"]], "#c2261f", 0.001, "#d3eeeb", 3.001, "#7fcac4", 12.001, "#2b9a94", 23.9, "#05565a"]
     : ["interpolate", ["linear"], ["to-number", ["feature-state", "v"]], ...CAMADAS[c].escala.flat()]];
 
 export default function Mapa() {

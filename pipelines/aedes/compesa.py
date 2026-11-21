@@ -24,6 +24,7 @@ URL = "https://geo.compesa.com.br:6443/arcgis/rest/services/Calendario/Calendari
 URL_IBGE = "https://servicodados.ibge.gov.br/api/v3/malhas/municipios/2611606?formato=application/vnd.geo%2Bjson&qualidade=maxima"
 AREAS, SERVICOS, PERIODOS, RELATORIO = 0, 2, 5, 7
 FRAC_MIN = 0.05
+MUNICIPIO_PADRAO = "2611606"
 PAUSA_S = 0.25
 Progresso = Callable[[int], None]
 
@@ -102,7 +103,7 @@ def atualizar_areas(progresso: Progresso | None = None) -> dict:
             a = it["at"]
             linhas.append((aid, a.get("NOMABAST"), a.get("NOMECALEND"), a.get("BAIRROS"), a.get("NOMSIS"), a.get("NOMSETOPER"),
                            a.get("Quantidade_de_Economias"), a.get("Quantidade_de_Matriculas"), round(frac, 4),
-                           json.dumps(mapping(rec))))
+                           json.dumps(mapping(rec)), MUNICIPIO_PADRAO, aid))
         if not linhas:
             raise ValueError("nenhuma área Compesa encontrada em Recife")
         with conectar() as c, c.cursor() as cur:
@@ -110,12 +111,12 @@ def atualizar_areas(progresso: Progresso | None = None) -> dict:
                            VALUES ('2611606', 'Recife', 'municipio', ST_Multi(ST_CollectionExtract(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 3)))
                            ON CONFLICT (id) DO UPDATE SET geom=EXCLUDED.geom""", (json.dumps(mapping(mun)),))
             cur.executemany(
-                """INSERT INTO ref.area_compesa (area_id, area_nome, calendario_nome, bairros, sistema, setor_operacional,
-                     economias, matriculas, frac_area_recife, geom)
-                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s, ST_Multi(ST_CollectionExtract(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 3)))
+                """INSERT INTO ref.area_abastecimento (area_id, area_nome, calendario_nome, bairros, sistema, setor_operacional,
+                     economias, matriculas, frac_municipio, geom, municipio_ibge, fonte_id, id_externo)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s, ST_Multi(ST_CollectionExtract(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 3)), %s, 'compesa', %s)
                    ON CONFLICT (area_id) DO UPDATE SET area_nome=EXCLUDED.area_nome, calendario_nome=EXCLUDED.calendario_nome,
                      bairros=EXCLUDED.bairros, sistema=EXCLUDED.sistema, setor_operacional=EXCLUDED.setor_operacional,
-                     economias=EXCLUDED.economias, matriculas=EXCLUDED.matriculas, frac_area_recife=EXCLUDED.frac_area_recife,
+                     economias=EXCLUDED.economias, matriculas=EXCLUDED.matriculas, frac_municipio=EXCLUDED.frac_municipio,
                      geom=EXCLUDED.geom, atualizado_em=now()""", linhas)
             cur.execute("SELECT ref.atualizar_celulas()")
         ing.gravadas = len(linhas)
@@ -135,11 +136,11 @@ def coletar_calendario(inicio: date, fim: date, progresso: Progresso | None = No
     """Consulta a janela [inicio, fim], com fim inclusivo."""
     fim_excl = fim + timedelta(days=1)
     with conectar() as c:
-        ids = [r[0] for r in c.execute("SELECT area_id FROM ref.area_compesa ORDER BY 1")]
+        ids = [r[0] for r in c.execute("SELECT area_id FROM ref.area_abastecimento ORDER BY 1")]
     if not ids:
         atualizar_areas()
         with conectar() as c:
-            ids = [r[0] for r in c.execute("SELECT area_id FROM ref.area_compesa ORDER BY 1")]
+            ids = [r[0] for r in c.execute("SELECT area_id FROM ref.area_abastecimento ORDER BY 1")]
     with ingestao("compesa_calendario", "compesa-calendario", inicio, fim_excl) as ing:
         per, srv = [], []
         with httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=180) as h:
@@ -168,30 +169,30 @@ def coletar_calendario(inicio: date, fim: date, progresso: Progresso | None = No
         with conectar() as c, c.cursor() as cur:
             atuais: dict[str, list] = defaultdict(list)
             for a, tp, x, y, col, nat in cur.execute(
-                    """SELECT area_id, tipo, inicio, fim, colapso, natureza FROM silver.v_compesa_evento
+                    """SELECT area_id, tipo, inicio, fim, colapso, natureza FROM silver.v_abastecimento_evento
                        WHERE inicio < %s AND fim >= %s""", (fim_excl, inicio)):
                 atuais[a].append((tp, x, y, col, nat))
             if not novos and atuais:
                 raise ValueError("Compesa devolveu janela vazia onde já havia calendário; captura descartada")
-            ja = {r[0] for r in cur.execute("SELECT DISTINCT area_id FROM silver.compesa_captura")}
+            ja = {r[0] for r in cur.execute("SELECT DISTINCT area_id FROM silver.abastecimento_captura")}
             gravados = 0
             for a in ids:
                 evs = novos.get(a, set())
                 h_ = _hash(evs)
                 mudou = a not in ja or h_ != _hash(atuais.get(a, []))
                 cid = cur.execute(
-                    """INSERT INTO silver.compesa_captura (capturado_em, area_id, janela_ini, janela_fim, mudou, n_eventos, hash, ingestao_id)
+                    """INSERT INTO silver.abastecimento_captura (capturado_em, area_id, janela_ini, janela_fim, mudou, n_eventos, hash, ingestao_id)
                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
                     (t_cap, a, inicio, fim_excl, mudou, len(evs), h_, ing.id)).fetchone()[0]
                 if mudou and evs:
-                    with cur.copy("COPY silver.compesa_evento (captura_id, area_id, tipo, inicio, fim, colapso, natureza) FROM STDIN") as cp:
+                    with cur.copy("COPY silver.abastecimento_evento (captura_id, area_id, tipo, inicio, fim, colapso, natureza) FROM STDIN") as cp:
                         for e in evs:
                             cp.write_row((cid, a, e[0], e[1], e[2], e[3], e[4]))
                     gravados += len(evs)
         ing.gravadas = gravados
         ing.ultimo_dado = max((e[2] for s in novos.values() for e in s), default=None)
         with conectar() as c:
-            c.execute("SELECT gold.atualizar_compesa(%s, %s)", (inicio, fim))
+            c.execute("SELECT gold.atualizar_abastecimento(%s, %s)", (inicio, fim))
             c.execute("SELECT gold.atualizar_conferencia()")
         return {"linhas": ing.lidas, "gravadas": gravados, "periodos": len(per), "servicos": len(srv)}
 
@@ -199,11 +200,11 @@ def coletar_calendario(inicio: date, fim: date, progresso: Progresso | None = No
 def coletar_relatorio(inicio: date, fim: date, progresso: Progresso | None = None) -> dict:
     """Relatório mensal por área. Grava uma nova versão só quando o conteúdo do mês mudou."""
     with conectar() as c:
-        ids = [r[0] for r in c.execute("SELECT area_id FROM ref.area_compesa ORDER BY 1")]
+        ids = [r[0] for r in c.execute("SELECT area_id FROM ref.area_abastecimento ORDER BY 1")]
     if not ids:
         atualizar_areas()
         with conectar() as c:
-            ids = [r[0] for r in c.execute("SELECT area_id FROM ref.area_compesa ORDER BY 1")]
+            ids = [r[0] for r in c.execute("SELECT area_id FROM ref.area_abastecimento ORDER BY 1")]
     m0, m1 = inicio.year * 100 + inicio.month, fim.year * 100 + fim.month
     with ingestao("compesa_relatorio", "compesa-relatorio", inicio, fim) as ing:
         feicoes = []
@@ -227,7 +228,7 @@ def coletar_relatorio(inicio: date, fim: date, progresso: Progresso | None = Non
         ing.lidas = len(por_mes)
         t = agora()
         with conectar() as c, c.cursor() as cur:
-            atual = {(r[0], r[1], r[2]): r[3] for r in cur.execute("SELECT area_id, ano, mes, hash FROM silver.v_compesa_relatorio")}
+            atual = {(r[0], r[1], r[2]): r[3] for r in cur.execute("SELECT area_id, ano, mes, hash FROM silver.v_abastecimento_relatorio")}
             novas = []
             for k, a in por_mes.items():
                 estavel = {x: y for x, y in a.items() if x != "OBJECTID"}
@@ -237,7 +238,7 @@ def coletar_relatorio(inicio: date, fim: date, progresso: Progresso | None = Non
                                   a.get("HORAS_SEM_AGUA"), a.get("DESABASTE_POR_INTERVEN"), a.get("REGIME_DIAS_COM_AGUA"),
                                   a.get("REGIME_HORAS_NO_DIAS_COM_AGUA"), Jsonb(a), ing.id))
             cur.executemany(
-                """INSERT INTO silver.compesa_relatorio_versao (area_id, ano, mes, capturado_em, hash, dias_com_agua, dias_sem_agua,
+                """INSERT INTO silver.abastecimento_relatorio_versao (area_id, ano, mes, capturado_em, hash, dias_com_agua, dias_sem_agua,
                      horas_com_agua, horas_sem_agua, horas_interrupcao, regime_dias, regime_horas, dados, ingestao_id)
                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""", novas)
         with conectar() as c:

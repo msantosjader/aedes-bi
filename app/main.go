@@ -136,10 +136,10 @@ func (a *App) meta(w http.ResponseWriter, r *http.Request) {
 	a.jsonSQL(w, r, `
 	WITH h AS (SELECT (now() AT TIME ZONE 'America/Recife')::date AS hoje), lim AS (
 	  SELECT min(d) AS ini, max(d) AS fim FROM (
-	    SELECT min(data) d FROM silver.apac_diario_versao UNION ALL SELECT max(data) FROM silver.apac_diario_versao
+	    SELECT min(data) d FROM silver.chuva_estacao_dia_versao UNION ALL SELECT max(data) FROM silver.chuva_estacao_dia_versao
 	    UNION ALL SELECT min(data) FROM gold.v_clima_dia UNION ALL SELECT max(data) FROM gold.v_clima_dia
-	    UNION ALL SELECT min(data) FROM gold.compesa_area_dia WHERE status <> 'desconhecido'
-	    UNION ALL SELECT max(data) FROM gold.compesa_area_dia WHERE status <> 'desconhecido'
+	    UNION ALL SELECT min(data) FROM gold.abastecimento_area_dia WHERE status <> 'desconhecido'
+	    UNION ALL SELECT max(data) FROM gold.abastecimento_area_dia WHERE status <> 'desconhecido'
 	  ) x)
 	SELECT json_build_object('hoje', h.hoje, 'min', COALESCE(lim.ini, h.hoje), 'max', GREATEST(COALESCE(lim.fim, h.hoje), h.hoje),
 	  'provisorio_desde', h.hoje - 15,
@@ -178,9 +178,9 @@ func (a *App) mapa(w http.ResponseWriter, r *http.Request) {
 		  'status',COALESCE(min(status) FILTER (WHERE status<>'desconhecido'),'desconhecido'),
 		  'valores',COALESCE(json_object_agg(area_id,horas_agua) FILTER (WHERE horas_agua IS NOT NULL),'{}'),
 		  'pendentes',COALESCE(json_object_agg(area_id,ultimo_horas) FILTER (WHERE situacao='nao_publicado'),'{}'),
-		  'conferencia',COALESCE((SELECT json_object_agg(k.area_id,k.resultado) FROM gold.compesa_conferencia_mes k
+		  'conferencia',COALESCE((SELECT json_object_agg(k.area_id,k.resultado) FROM gold.abastecimento_conferencia_mes k
 		    WHERE k.ano=extract(year FROM $1::date)::int AND k.mes=extract(month FROM $1::date)::int),'{}'))::text
-		  FROM gold.compesa_area_dia WHERE data=$1::date`
+		  FROM gold.abastecimento_area_dia WHERE data=$1::date`
 	default:
 		erro(w, 404, "camada desconhecida")
 		return
@@ -207,12 +207,12 @@ func (a *App) cidade(w http.ResponseWriter, r *http.Request) {
 	         sum(tmin_c * p.peso) / NULLIF(sum(p.peso) FILTER (WHERE tmin_c IS NOT NULL), 0) tmin, min(status) status
 	       FROM gold.v_clima_dia c JOIN ref.ponto_clima p ON p.id = c.ponto
 	       WHERE data BETWEEN $1::date AND $2::date AND p.peso > 0 GROUP BY 1),
-	co AS (SELECT g.data, sum(g.horas_agua * COALESCE(a.economias,0) * a.frac_area_recife) / NULLIF(sum(COALESCE(a.economias,0) * a.frac_area_recife),0) horas,
+	co AS (SELECT g.data, sum(g.horas_agua * COALESCE(a.economias,0) * a.frac_municipio) / NULLIF(sum(COALESCE(a.economias,0) * a.frac_municipio),0) horas,
 	         count(*) areas, count(*) FILTER (WHERE g.horas_agua = 0) areas_sem_agua,
-	         100 * sum(COALESCE(a.economias,0) * a.frac_area_recife) FILTER (WHERE g.horas_agua = 0) / NULLIF(sum(COALESCE(a.economias,0) * a.frac_area_recife),0) pct_sem_agua
-	       FROM gold.compesa_area_dia g JOIN ref.area_compesa a USING (area_id)
+	         100 * sum(COALESCE(a.economias,0) * a.frac_municipio) FILTER (WHERE g.horas_agua = 0) / NULLIF(sum(COALESCE(a.economias,0) * a.frac_municipio),0) pct_sem_agua
+	       FROM gold.abastecimento_area_dia g JOIN ref.area_abastecimento a USING (area_id)
 	       WHERE g.data BETWEEN $1::date AND $2::date AND g.horas_agua IS NOT NULL GROUP BY 1
-	       HAVING count(*) >= 0.8 * (SELECT count(*) FROM ref.area_compesa))
+	       HAVING count(*) >= 0.8 * (SELECT count(*) FROM ref.area_abastecimento))
 	SELECT d.data, round(COALESCE(ch.v, cl.chuva)::numeric,1) chuva_mm, CASE WHEN ch.v IS NOT NULL THEN 'apac' WHEN cl.chuva IS NOT NULL THEN 'modelo' END chuva_fonte,
 	  ch.n estacoes, round(cl.tmed::numeric,1) tmed_c, round(cl.tmax::numeric,1) tmax_c, round(cl.tmin::numeric,1) tmin_c, cl.status clima_status,
 	  round(co.horas::numeric,1) horas_agua, co.areas areas_compesa, co.areas_sem_agua, round(COALESCE(co.pct_sem_agua,0)::numeric,1) pct_economias_sem_agua
@@ -233,22 +233,22 @@ func (a *App) epi(w http.ResponseWriter, r *http.Request) {
 	if !dataValida(ate) {
 		ate = time.Now().Format("2006-01-02")
 	}
+	municipio := r.URL.Query().Get("municipio")
+	if municipio == "" {
+		municipio = "2611606"
+	}
 	a.lista(w, r, `WITH v AS (
-	    SELECT doenca, se, dados, (to_timestamp((dados->>'data_iniSE')::bigint / 1000) AT TIME ZONE 'UTC')::date AS data
-	    FROM silver.v_infodengue
+	    SELECT doenca, se, data_inicio AS data, casos, casos_est, casos_est_min, casos_est_max, rt, nivel
+	    FROM silver.v_arbovirose_semana WHERE municipio_ibge = $3
 	  ), r AS (
 	    SELECT se, row_number() OVER (ORDER BY se DESC) rn FROM (SELECT DISTINCT se FROM v) y
 	  ), s AS (
 	    SELECT se, min(data) AS data FROM v WHERE data <= $2::date GROUP BY 1 ORDER BY 1 DESC LIMIT 104
 	  )
-	  SELECT s.se, s.data, NULLIF(d.dados->>'casos','NaN')::numeric casos,
-	    round(NULLIF(d.dados->>'casos_est','NaN')::numeric, 1) casos_est,
-	    round(NULLIF(d.dados->>'Rt','NaN')::numeric, 2) rt, NULLIF(d.dados->>'nivel','NaN')::numeric::int nivel,
-	    round(NULLIF(d.dados->>'casos_est_min','NaN')::numeric, 1) casos_est_min,
-	    round(NULLIF(d.dados->>'casos_est_max','NaN')::numeric, 1) casos_est_max,
-	    r.rn <= 8 AS em_consolidacao
+	  SELECT s.se, s.data, d.casos, round(d.casos_est, 1) casos_est, round(d.rt, 2) rt, d.nivel,
+	    round(d.casos_est_min, 1) casos_est_min, round(d.casos_est_max, 1) casos_est_max, r.rn <= 8 AS em_consolidacao
 	  FROM s JOIN r ON r.se = s.se LEFT JOIN v d ON d.se = s.se AND d.doenca = $1
-	  ORDER BY s.se`, doenca, ate)
+	  ORDER BY s.se`, doenca, ate, municipio)
 }
 
 func (a *App) geo(w http.ResponseWriter, r *http.Request) {
@@ -258,7 +258,7 @@ func (a *App) geo(w http.ResponseWriter, r *http.Request) {
 		"celulas.json": `SELECT id, CASE tipo WHEN 'costeira' THEN 'Célula costeira do modelo' ELSE 'Célula do modelo' END nome, tipo,
 		  round((peso * 100)::numeric, 1) peso_pct, area g FROM ref.ponto_clima WHERE area IS NOT NULL`,
 		"grade.json": `SELECT id::text id, 'Célula de 500 m' nome, geom g FROM ref.grade_chuva`,
-		"sem_area.json": `WITH u AS (SELECT ST_UnaryUnion(ST_Collect(ST_MakeValid(geom))) g FROM ref.area_compesa),
+		"sem_area.json": `WITH u AS (SELECT ST_UnaryUnion(ST_Collect(ST_MakeValid(geom))) g FROM ref.area_abastecimento),
 		  x AS (SELECT (ST_Dump(ST_Difference(ST_MakeValid(l.geom), u.g))).geom g FROM ref.limite l, u)
 		  SELECT row_number() OVER ()::text id, 'Fora das áreas da Compesa' nome, ST_SimplifyPreserveTopology(g, 0.00005) g
 		  FROM x WHERE ST_GeometryType(g) = 'ST_Polygon' AND ST_Area(g) > 0.000002`,
@@ -288,7 +288,7 @@ func (a *App) tile(w http.ResponseWriter, r *http.Request) {
 	WITH b AS (SELECT ST_TileEnvelope($1,$2,$3) e), m AS (
 	  SELECT a.area_id, a.area_nome, left(a.bairros,120) bairros, a.economias,
 	    ST_AsMVTGeom(ST_Transform(a.geom,3857), b.e, 4096, 64, true) g
-	  FROM ref.area_compesa a, b WHERE a.geom && ST_Transform(b.e,4326))
+	  FROM ref.area_abastecimento a, b WHERE a.geom && ST_Transform(b.e,4326))
 	SELECT COALESCE(ST_AsMVT(m,'areas',4096,'g'), ''::bytea) FROM m`, z, x, y).Scan(&b)
 	if err != nil {
 		erroDB(w, err)

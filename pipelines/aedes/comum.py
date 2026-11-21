@@ -38,6 +38,13 @@ def conectar() -> psycopg.Connection:
     )
 
 
+def parametros_fonte(fonte: str, ativos: bool = True) -> dict[str, dict]:
+    """Municípios atendidos por uma fonte, com os parâmetros que o adaptador precisa."""
+    with conectar() as c:
+        linhas = c.execute("SELECT municipio_ibge, parametros FROM ref.fonte_municipio WHERE fonte_id=%s AND (ativo OR NOT %s)", (fonte, ativos)).fetchall()
+    return {m: p for m, p in linhas}
+
+
 def s3():
     return boto3.client(
         "s3",
