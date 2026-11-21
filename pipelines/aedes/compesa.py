@@ -314,5 +314,10 @@ def coletar_relatorio(inicio: date, fim: date, progresso: Progresso | None = Non
 def publicar_areas(tipo: str, inicio: date, fim: date, areas: list[str]) -> None:
     with conectar() as c:
         if tipo == 'calendario':
-            c.execute("SELECT gold.atualizar_abastecimento(%s, %s, %s)", (inicio, fim, areas))
+            municipios = tuple(r[0] for r in c.execute(
+                "SELECT DISTINCT municipio_ibge FROM ref.area_abastecimento WHERE area_id = ANY(%s) ORDER BY 1",
+                (areas,)).fetchall())
+            if municipios:
+                from . import motores
+                motores.executar_etapa("abastecimento_gold", municipios=municipios, inicio=inicio, fim=fim, areas=areas)
         c.execute("SELECT gold.atualizar_conferencia(%s)", (areas,))
