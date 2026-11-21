@@ -2,6 +2,51 @@ package main
 
 import "net/http"
 
+func (a *App) filasCarga(w http.ResponseWriter, r *http.Request) {
+	a.jsonSQL(w, r, `WITH fontes(fonte, chave, por_rodada) AS (VALUES
+	  ('apac', 'apac_diaria_ultima', 1), ('openmeteo', 'clima_diario_ultima', 0),
+	  ('compesa', 'compesa_diaria_ultima', 1), ('infodengue', 'infodengue_diaria_ultima', 10)),
+	h AS (SELECT (now() AT TIME ZONE 'America/Recife')::date d),
+	f AS (SELECT fonte, count(*) FILTER (WHERE status='pendente') pendentes,
+	  count(*) FILTER (WHERE status='rodando') rodando, count(*) FILTER (WHERE status='concluido') concluidos,
+	  count(*) FILTER (WHERE status='falha') falhas, count(*) FILTER (WHERE status='cancelado') cancelados,
+	  count(*) FILTER (WHERE status='concluido' AND (finalizado_em AT TIME ZONE 'America/Recife')::date=(SELECT d FROM h)) feitos_hoje,
+	  COALESCE(sum(custo) FILTER (WHERE status IN ('pendente','rodando')),0) custo_pendente
+	  FROM ops.fila_carga GROUP BY fonte)
+	SELECT COALESCE(json_agg(json_build_object(
+	  'fonte', x.fonte, 'pendentes', COALESCE(f.pendentes,0), 'rodando', COALESCE(f.rodando,0),
+	  'concluidos', COALESCE(f.concluidos,0), 'falhas', COALESCE(f.falhas,0), 'cancelados', COALESCE(f.cancelados,0),
+	  'feitos_hoje', COALESCE(f.feitos_hoje,0), 'custo_pendente', COALESCE(f.custo_pendente,0),
+	  'por_rodada', x.por_rodada, 'diaria_hoje', COALESCE((SELECT valor=(SELECT d::text FROM h) FROM ops.configuracao WHERE chave=x.chave),false),
+	  'aviso', (SELECT mensagem FROM ops.fila_carga z WHERE z.fonte=x.fonte AND z.status IN ('pendente','falha') AND z.mensagem IS NOT NULL ORDER BY z.id DESC LIMIT 1)
+	) ORDER BY x.fonte), '[]')::text FROM fontes x LEFT JOIN f USING(fonte)`)
+}
+
+func (a *App) acaoFilaCarga(w http.ResponseWriter, r *http.Request) {
+	fonte, acao := r.PathValue("fonte"), r.PathValue("acao")
+	if fonte != "apac" && fonte != "openmeteo" && fonte != "compesa" && fonte != "infodengue" {
+		erro(w, 404, "fonte desconhecida")
+		return
+	}
+	var sql string
+	switch acao {
+	case "cancelar":
+		sql = `UPDATE ops.fila_carga SET status='cancelado', finalizado_em=now() WHERE fonte=$1 AND status='pendente'`
+	case "retomar":
+		sql = `UPDATE ops.fila_carga SET status='pendente', tentativas=0, mensagem=NULL, finalizado_em=NULL WHERE fonte=$1 AND status IN ('falha','cancelado')`
+	default:
+		erro(w, 404, "ação desconhecida")
+		return
+	}
+	ctx, c := ctxCurto(r)
+	defer c()
+	if _, err := a.db.Exec(ctx, sql, fonte); err != nil {
+		erroDB(w, err)
+		return
+	}
+	w.WriteHeader(204)
+}
+
 func (a *App) filaClima(w http.ResponseWriter, r *http.Request) {
 	a.jsonSQL(w, r, `WITH h AS (SELECT (now() AT TIME ZONE 'America/Recife')::date d),
 	  f AS (SELECT status, count(*)::int n, COALESCE(sum(custo), 0) custo FROM ops.fila_clima GROUP BY 1),

@@ -107,7 +107,7 @@ Simulação de um corte fixo em 6 km, sem alterar a superfície publicada:
 | T07 | Levar a APAC para a fila | `feat/fila-apac` | Concluída: uma exportação estadual por bloco, seguida de QC e superfície; retomada sem reexportar |
 | T08 | Levar a Compesa para a fila | `feat/fila-compesa` | Concluída: lotes de até 20 áreas, uma execução por hora, publicação após todos os lotes e isolamento por área |
 | T09 | Levar o InfoDengue para a fila | `feat/fila-infodengue` | Concluída: blocos por município, doença e ano; retomada somente dos pendentes |
-| T10 | Tela de fila por fonte | `feat/tela-fila-carga` | Progresso, consumo, previsão, cancelar e tentar novamente por fonte |
+| T10 | Tela de fila por fonte | `feat/tela-fila-carga` | Concluída: progresso, consumo, estimativa, cancelamento e retomada por fonte |
 
 | Fonte | Unidade do bloco | Cuidado |
 |---|---|---|
