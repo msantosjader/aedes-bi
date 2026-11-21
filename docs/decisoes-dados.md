@@ -165,3 +165,18 @@ Chuva, Temperatura e Abastecimento usam o mesmo seletor de período, sempre ence
 | Abastecimento | Tendência a estocar água | Exige pelo menos 70% dos dias |
 
 O InfoDengue mostra a última semana epidemiológica disponível até a data do controle deslizante. As setas de semana movem essa mesma data, então todas as abas continuam sincronizadas. Na chuva, APAC e Open-Meteo não são misturadas dentro do mesmo acumulado.
+
+## D15. Contrato único das etapas de processamento
+
+Toda etapa recebe um **território** (município ou UF), calcula em tabelas de carga, passa por validação e publica em uma transação. Publicar um território não altera os dados de outro. O interruptor de PySpark vale para todas as etapas registradas em `motores.ETAPAS`. Se o PySpark falhar ou estiver parado, a etapa termina no motor padrão.
+
+| Etapa | Motor padrão | PySpark |
+|---|---|---|
+| QC da chuva | Python (pandas) | Mesma regra, distribuída por rede |
+| Superfície de chuva | Postgres | Interpolação distribuída |
+
+- O QC usa uma única implementação da regra nos dois motores. Isso evita que os resultados divirjam.
+- Hoje cada rede de referência do QC é um município. **Antes de Pernambuco**, é preciso definir a rede regional, porque um município com menos de 4 estações não forma referência.
+- O QC recalcula sempre o histórico do território, porque o teste de zero falso depende do mês e da rede.
+
+**Quando o processamento acontece:** a coleta agendada e a importação histórica já processam os dados ao final, sem ação manual. O botão **Processar agora** serve para recalcular depois de mudar uma regra ou o motor.
