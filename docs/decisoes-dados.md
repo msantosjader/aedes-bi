@@ -156,13 +156,12 @@ O mapa mostra **um único indicador**, a tendência a estocar água, em uma jane
 
 ## D14. Período único de 7, 15 ou 30 dias
 
-Chuva, Temperatura, Abastecimento e InfoDengue usam o mesmo seletor de período, sempre encerrado na data do controle deslizante.
+Chuva, Temperatura e Abastecimento usam o mesmo seletor de período, sempre encerrado na data do controle deslizante. O InfoDengue não usa esse seletor porque seus dados já são semanais.
 
 | Aba | O mapa mostra | Dados incompletos |
 |---|---|---|
 | Chuva | Acumulado em mm, com escala própria para cada período | Exige todos os dias, pois um dia ausente reduziria o total |
 | Temperatura | Média do período | Exige pelo menos 70% dos dias |
 | Abastecimento | Tendência a estocar água | Exige pelo menos 70% dos dias |
-| InfoDengue | Incidência em 1, 2 ou 4 semanas epidemiológicas | Usa as semanas disponíveis até a data |
 
-O InfoDengue é semanal, então 7, 15 e 30 dias correspondem a 1, 2 e 4 semanas. O painel mostra o intervalo exato. Na chuva, APAC e Open-Meteo não são misturadas dentro do mesmo acumulado.
+O InfoDengue mostra a última semana epidemiológica disponível até a data do controle deslizante. As setas de semana movem essa mesma data, então todas as abas continuam sincronizadas. Na chuva, APAC e Open-Meteo não são misturadas dentro do mesmo acumulado.
