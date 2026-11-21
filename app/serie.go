@@ -23,7 +23,7 @@ func (a *App) serie(w http.ResponseWriter, r *http.Request) {
 	consultas := map[string]string{
 		"estacao": `WITH e AS (SELECT * FROM ref.estacao WHERE codigo=$1),
 		c AS (SELECT p.id, p.tipo FROM ref.ponto_clima p, e WHERE p.area IS NOT NULL ORDER BY ST_Distance(p.area, e.geom) LIMIT 1), ` + dias + `,
-		a AS (SELECT data, chuva_mm FROM silver.v_apac_diario WHERE codigo=$1),
+		a AS (SELECT data, chuva_mm FROM silver.v_chuva_estacao_dia WHERE codigo=$1),
 		m AS (SELECT data, chuva_mm, status FROM gold.v_clima_dia WHERE ponto=(SELECT id FROM c)),
 		j AS (SELECT a.chuva_mm x, m.chuva_mm y FROM a JOIN m USING (data)
 		      WHERE a.chuva_mm IS NOT NULL AND m.chuva_mm IS NOT NULL AND m.status <> 'previsto')
@@ -55,15 +55,15 @@ func (a *App) serie(w http.ResponseWriter, r *http.Request) {
 		  'info', (SELECT json_build_object('id', p.id, 'tipo', p.tipo, 'lat', p.lat, 'lon', p.lon, 'peso_pct', round((p.peso * 100)::numeric, 1)) FROM p),
 		  'linhas', (SELECT COALESCE(json_agg(json_build_object('data', d.data, 'chuva', c.chuva_mm, 'tmed', c.tmed_c, 'tmax', c.tmax_c, 'tmin', c.tmin_c, 'umid', c.umid_med_pct, 'status', c.status) ORDER BY d.data), '[]')
 		    FROM d LEFT JOIN c USING (data)))::text`,
-		"area": `WITH p AS (SELECT * FROM ref.area_compesa WHERE area_id=$1), ` + dias + `,
-		c AS (SELECT * FROM gold.compesa_area_dia WHERE area_id=$1)
+		"area": `WITH p AS (SELECT * FROM ref.area_abastecimento WHERE area_id=$1), ` + dias + `,
+		c AS (SELECT * FROM gold.abastecimento_area_dia WHERE area_id=$1)
 		SELECT json_build_object(
 		  'info', (SELECT json_build_object('id', p.area_id, 'nome', p.area_nome, 'bairros', p.bairros, 'sistema', p.sistema,
-		    'economias', p.economias, 'frac_pct', round(p.frac_area_recife * 100, 0)) FROM p),
+		    'economias', p.economias, 'frac_pct', round(p.frac_municipio * 100, 0)) FROM p),
 		  'relatorio', (SELECT COALESCE(json_agg(x), '[]') FROM (
 		    SELECT r.ano, r.mes, r.dias_com_agua, r.dias_sem_agua, r.horas_com_agua, k.resultado, k.dias_comparados, k.dias_divergentes
-		    FROM silver.v_compesa_relatorio r
-		    LEFT JOIN gold.compesa_conferencia_mes k ON k.area_id = r.area_id AND k.ano = r.ano AND k.mes = r.mes
+		    FROM silver.v_abastecimento_relatorio r
+		    LEFT JOIN gold.abastecimento_conferencia_mes k ON k.area_id = r.area_id AND k.ano = r.ano AND k.mes = r.mes
 		    WHERE r.area_id = $1 ORDER BY r.ano DESC, r.mes DESC LIMIT 6) x),
 		  'linhas', (SELECT COALESCE(json_agg(json_build_object('data', d.data, 'horas', c.horas_agua, 'manutencao', c.manutencao, 'natureza', c.natureza, 'status', c.status, 'situacao', c.situacao, 'ultimo_dia', c.ultimo_dia, 'ultimo_horas', c.ultimo_horas) ORDER BY d.data), '[]')
 		    FROM d LEFT JOIN c USING (data)))::text`,
