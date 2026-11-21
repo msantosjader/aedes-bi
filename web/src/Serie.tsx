@@ -47,7 +47,7 @@ export default function Serie({ sel, dia, camada, expandida, metricas, diasMetri
     const cfg = configurar(sel.tipo, camada);
     const css = getComputedStyle(document.documentElement);
     const marca = css.getPropertyValue("--texto").trim();
-    const tituloY = sel.tipo === "area" ? "Água programada (h/dia)" : sel.tipo === "celula" && camada !== "chuva" ? "Temperatura (°C)" : "Chuva (mm/dia)";
+    const tituloY = sel.tipo === "area" ? "Horas/dia" : sel.tipo === "celula" && camada !== "chuva" ? "Temperatura (°C)" : "Chuva (mm/dia)";
     const xDia = Date.parse(`${dia}T12:00:00Z`) / 1000;
     const altura = sel.tipo === "area" ? (expandida ? 280 : 170) : expandida ? 480 : 300;
     const u = new uPlot({
