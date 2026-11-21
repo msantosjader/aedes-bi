@@ -65,7 +65,7 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Nenhuma carga de Pernambuco ou de leituras de ovos deve começar sem pedido explícito.
 
-**Próximo passo:** O39, criar a estrutura de procedência e processamento. As tarefas O01 a O09 e O38 estão concluídas.
+**Próximo passo:** O40, subir os arquivos históricos da GEVACZ para o object storage. A estrutura (O04 a O09, O38 e O39) está concluída.
 
 ## 4. Regras de dados
 
@@ -254,6 +254,14 @@ A palheta e a manutenção da EDL apontam para a **instalação**. Assim, o sist
 
 ### Procedência
 
+`stg.rastrear(entidade, id)` devolve o caminho completo de um registro final: execução, versão do código, destino, arquivo, hash, aba, linha, valores originais e regras aplicadas.
+
+- Linhas originais e resultados de carga não podem ser alterados. Resultados de simulação podem ser limpos.
+- As regras ficam em `stg.regra`, com versão.
+- Decisões manuais só podem ser revogadas e são reaplicadas pelo ETL.
+- Carga real exige `AEDES_VERSAO`. Use `AEDES_VERSAO=$(git rev-parse --short HEAD)` ao executar.
+- A área `stg` pode conter dados pessoais e não é exposta em painéis.
+
 Todo dado responde de onde veio e o que foi feito com ele:
 
 - **Arquivo:** caminho no object storage, hash, data de recebimento e fonte.
@@ -347,7 +355,7 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 | O08 | Criar palheta, visita e leitura | `feat/modelo-palheta` | Concluída: migração 039, sem duplicidade, com leituras versionadas e regra de examinada testada |
 | O09 | Criar o modelo de EDL | `feat/modelo-edl` | Concluída: migração 040, com ponto, instalação, unidade e manutenção separados |
 | O38 | Criar locais versionados de ovitrampas e EDLs | `feat/cadastro-ovitrampas` | Concluída junto com a O05: correção e mudança de local testadas, sem perder versões |
-| O39 | Criar a estrutura de procedência e processamento | `feat/procedencia` | Todo registro final leva à origem, à regra e à execução |
+| O39 | Criar a estrutura de procedência e processamento | `feat/procedencia` | Concluída: migração 041, com rastreio do registro final até arquivo, linha, regra e execução |
 
 ### Fase 2. Importação do histórico
 
