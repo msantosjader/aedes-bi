@@ -7,6 +7,7 @@ import "./style.css";
 const Mapa = lazy(() => import("./Mapa"));
 const VisaoGeral = lazy(() => import("./VisaoGeral"));
 const Arboviroses = lazy(() => import("./Arboviroses"));
+const Administracao = lazy(() => import("./Administracao"));
 const Importar = lazy(() => import("./Importar"));
 const Dados = lazy(() => import("./Dados"));
 const Arquivos = lazy(() => import("./Arquivos"));
@@ -17,7 +18,7 @@ const ANALISE = [["visao", "Visão geral"], ["chuva", "Chuva"], ["temperatura", 
 const PAINEIS = ANALISE.slice(1);
 const ADMIN = [["importar", "Importar", Importar], ["dados", "Dados", Dados], ["arquivos", "Arquivos", Arquivos], ["processamento", "Processamento", Processamento], ["qualidade", "Qualidade", Qualidade]] as const;
 const CAMADAS = ["chuva", "temperatura", "abastecimento"];
-const VALIDAS: string[] = [...ANALISE.map((a) => a[0]), ...ADMIN.map((a) => a[0])];
+const VALIDAS: string[] = [...ANALISE.map((a) => a[0]), "administracao", ...ADMIN.map((a) => a[0])];
 const lerAba = () => {
   const h = location.hash.slice(1) === "arboviroses" ? "infodengue" : location.hash.slice(1);
   return VALIDAS.includes(h) ? h : "visao";
@@ -36,6 +37,7 @@ function BotaoTema() {
 }
 
 const ICONES: Record<string, string> = {
+  administracao: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
   visao: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   chuva: "M7 16a4 4 0 0 1 .5-8 5.5 5.5 0 0 1 10.6 1.5A3.5 3.5 0 0 1 17 16M9 19l-1 2M13 18l-1 3M17 19l-1 2",
   temperatura: "M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z",
@@ -48,12 +50,14 @@ const ICONES: Record<string, string> = {
   qualidade: "M12 3l8 3v6c0 4.5-3.2 7.5-8 9-4.8-1.5-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5",
 };
 const CHAVE_MENU = "aedes.menu";
+const CHAVE_PAINEIS = "aedes.menu.paineis";
 const Icone = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d={d} /></svg>;
 
 function App() {
   const [aba, setAba] = useState(lerAba);
   const [recolhido, setRecolhido] = useState(() => { try { return localStorage.getItem(CHAVE_MENU) === "recolhido"; } catch { return false; } });
   const [gaveta, setGaveta] = useState(false);
+  const [paineisAbertos, setPaineisAbertos] = useState(() => { try { return localStorage.getItem(CHAVE_PAINEIS) !== "fechado"; } catch { return true; } });
   const abrir = useRef<HTMLButtonElement>(null);
   const fechar = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -72,13 +76,19 @@ function App() {
     try { localStorage.setItem(CHAVE_MENU, r ? "expandido" : "recolhido"); } catch { /* preferência opcional */ }
     return !r;
   });
-  const atual = [...ANALISE, ...ADMIN].find((a) => a[0] === aba)?.[1] ?? "Visão geral";
-  const Item = ({ k, n, classe = "" }: { k: string; n: string; classe?: string }) => (
-    <a href={`#${k}`} class={`${classe}${k === aba ? " ativa" : ""}`} title={recolhido ? n : undefined} aria-current={k === aba ? "page" : undefined}>
+  const alternarPaineis = () => setPaineisAbertos((v) => {
+    try { localStorage.setItem(CHAVE_PAINEIS, v ? "fechado" : "aberto"); } catch { /* preferência opcional */ }
+    return !v;
+  });
+  const secaoAdmin = ADMIN.find((a) => a[0] === aba);
+  const emPainel = PAINEIS.some((a) => a[0] === aba);
+  const atual = aba === "administracao" ? "Administração" : [...ANALISE, ...ADMIN].find((a) => a[0] === aba)?.[1] ?? "Visão geral";
+  const item = (k: string, n: string, classe = "", ativo = k === aba) => (
+    <a key={k} href={`#${k}`} class={`${classe}${ativo ? " ativa" : ""}`} title={recolhido ? n : undefined} aria-current={k === aba ? "page" : undefined}>
       <Icone d={ICONES[k]} /><span class="rotulo">{n}</span>
     </a>
   );
-  const Tela = ADMIN.find((a) => a[0] === aba)?.[2] as any;
+  const Tela = secaoAdmin?.[2] as any;
   return (
     <div class={`app${recolhido ? " recolhido" : ""}${gaveta ? " gaveta" : ""}`}>
       <aside class="lateral" aria-label="Menu principal">
@@ -86,16 +96,14 @@ function App() {
           <a class="marca" href="#visao" aria-label="Aedes BI, início"><img src="/logo-simbolo.png" alt="" width="30" height="38" /><strong class="rotulo">Aedes <span>BI</span></strong></a>
           <button ref={fechar} class="lateral-fechar" aria-label="Fechar menu" onClick={() => { setGaveta(false); abrir.current?.focus(); }}><Icone d="M6 6l12 12M18 6L6 18" /></button>
         </div>
-        <div class="lateral-itens">
-          <nav aria-label="Análises">
-            <Item k="visao" n="Visão geral" classe="menu-pai" />
-            <div class="menu-sub" role="group" aria-label="Painéis da Visão geral">{PAINEIS.map(([k, n]) => <Item key={k} k={k} n={n} />)}</div>
-          </nav>
-          <nav aria-label="Administração">
-            <h2 class="lateral-secao"><span class="rotulo">Administração</span></h2>
-            {ADMIN.map(([k, n]) => <Item key={k} k={k} n={n} />)}
-          </nav>
-        </div>
+        <nav class="lateral-itens" aria-label="Análises">
+          <div class="menu-linha">
+            {item("visao", "Visão geral", "menu-pai", aba === "visao" || (emPainel && !paineisAbertos))}
+            <button class="menu-grupo" aria-expanded={paineisAbertos} aria-controls="menu-paineis" aria-label={paineisAbertos ? "Recolher painéis" : "Mostrar painéis"} title={paineisAbertos ? "Recolher painéis" : "Mostrar painéis"} onClick={alternarPaineis}><Icone d={paineisAbertos ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} /></button>
+          </div>
+          <div id="menu-paineis" class={`menu-sub${paineisAbertos ? "" : " fechado"}`} role="group" aria-label="Painéis da Visão geral">{PAINEIS.map(([k, n]) => item(k, n))}</div>
+        </nav>
+        <nav class="lateral-admin" aria-label="Administração">{item("administracao", "Administração", "", aba === "administracao" || !!secaoAdmin)}</nav>
         <div class="lateral-base">
           <BotaoTema />
           <span class="local rotulo">Recife, PE</span>
@@ -110,8 +118,12 @@ function App() {
           <strong>{atual}</strong>
         </header>
         <main class="conteudo" tabIndex={0} aria-label="Conteúdo da aba">
+          {secaoAdmin && <nav class="admin-abas" aria-label="Seções da Administração">
+            <a class="admin-voltar" href="#administracao"><span aria-hidden="true">‹</span> Administração</a>
+            {ADMIN.map(([k, n]) => <a key={k} href={`#${k}`} class={k === aba ? "ativa" : ""} aria-current={k === aba ? "page" : undefined}>{n}</a>)}
+          </nav>}
           <Suspense fallback={<p class="vazio">Carregando…</p>}>
-            {CAMADAS.includes(aba) ? <Mapa camada={aba as any} /> : aba === "visao" ? <VisaoGeral /> : aba === "infodengue" ? <Arboviroses /> : <Tela />}
+            {CAMADAS.includes(aba) ? <Mapa camada={aba as any} /> : aba === "visao" ? <VisaoGeral /> : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses /> : <Tela />}
           </Suspense>
         </main>
       </div>
