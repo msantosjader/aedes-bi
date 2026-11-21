@@ -4,17 +4,20 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { api, dataBR, dataHora, difDias, num, somaDias } from "./api";
-import Epi from "./Epi";
-import { eixosTempo } from "./grafico";
+import { useDia, useExpandida } from "./estado";
+import LinhaTempo from "./LinhaTempo";
+import { useTema } from "./tema";
+import BotaoExpandir from "./BotaoExpandir";
+import { CURSOR, eixosTempo } from "./grafico";
 import Serie, { type Selecao } from "./Serie";
 
-type Camada = "chuva" | "temperatura" | "compesa";
+type Camada = "chuva" | "temperatura" | "abastecimento";
 type RespMapa = { estacoes?: Record<string, number>; entidade: "estacao" | "celula" | "area" | "grade"; fonte: string; status: string; valores: Record<string, number>; pendentes?: Record<string, number | null>; conferencia?: Record<string, "confirma" | "contradiz"> };
 
 const CAMADAS: Record<Camada, { nome: string; un: string; escala: [number, string][]; classes?: [string, string][] }> = {
   chuva: { nome: "Chuva", un: "mm", escala: [[0, "#e6f3ff"], [5, "#8ccbff"], [20, "#0587ff"], [50, "#054173"], [100, "#05234b"]] },
   temperatura: { nome: "Temperatura", un: "°C", escala: [[22, "#ffe9a8"], [25, "#ffc20e"], [28, "#f2762e"], [30, "#e02b2b"], [33, "#8e1620"]] },
-  compesa: { nome: "Compesa", un: "h com água", escala: [[0, "#c2261f"], [0.001, "#d3eeeb"], [3.001, "#7fcac4"], [12.001, "#2b9a94"], [23.9, "#05565a"]],
+  abastecimento: { nome: "Abastecimento", un: "h com água", escala: [[0, "#c2261f"], [0.001, "#d3eeeb"], [3.001, "#7fcac4"], [12.001, "#2b9a94"], [23.9, "#05565a"]],
     classes: [["#c2261f", "0 h (sem água)"], ["#d3eeeb", "até 3 h"], ["#7fcac4", "até 12 h"], ["#2b9a94", "mais de 12 h"], ["#05565a", "24 h"]] },
 };
 const STATUS: Record<string, string> = { consolidado: "Consolidado", provisorio: "Provisório", previsto: "Previsão", desconhecido: "Sem dados" };
@@ -23,10 +26,10 @@ const CAMADAS_MAPA = ["areas", "estacoes", "celulas", "grade"];
 
 const COR_PENDENTE = "#8b5cf6";
 const cor = (c: Camada): any => ["case", ["boolean", ["feature-state", "p"], false], COR_PENDENTE, ["==", ["feature-state", "v"], null], "#9aa6b5",
-  c === "compesa" ? ["step", ["to-number", ["feature-state", "v"]], "#c2261f", 0.001, "#d3eeeb", 3.001, "#7fcac4", 12.001, "#2b9a94", 23.9, "#05565a"]
+  c === "abastecimento" ? ["step", ["to-number", ["feature-state", "v"]], "#c2261f", 0.001, "#d3eeeb", 3.001, "#7fcac4", 12.001, "#2b9a94", 23.9, "#05565a"]
     : ["interpolate", ["linear"], ["to-number", ["feature-state", "v"]], ...CAMADAS[c].escala.flat()]];
 
-export default function Mapa() {
+export default function Mapa({ camada }: { camada: Camada }) {
   const alvo = useRef<HTMLDivElement>(null);
   const grafico = useRef<HTMLDivElement>(null);
   const mapa = useRef<MLMap | null>(null);
@@ -34,22 +37,21 @@ export default function Mapa() {
   const aplicado = useRef<[string, string[]][]>([]);
   const [pronto, setPronto] = useState(false);
   const [meta, setMeta] = useState<any>(null);
-  const [camada, setCamada] = useState<Camada>("chuva");
   const popup = useRef<maplibregl.Popup | null>(null);
   const painel = useRef<HTMLElement>(null);
   const respAtual = useRef<RespMapa | null>(null);
   const camadaAtual = useRef<Camada>("chuva");
   camadaAtual.current = camada;
-  const [dia, setDia] = useState<string>("");
+  const [dia, setDia] = useDia();
   const [resp, setResp] = useState<RespMapa | null>(null);
   const [resumo, setResumo] = useState<any[]>([]);
-  const [janela, setJanela] = useState(90);
   const [sel, setSel] = useState<Selecao | null>(null);
   const [qualidade, setQualidade] = useState<any[]>([]);
-  const [expandida, setExpandida] = useState(() => { try { return localStorage.getItem("aedes.painel") === "expandido"; } catch { return false; } });
+  const [expandida] = useExpandida();
+  const tema = useTema();
   const [erro, setErro] = useState("");
 
-  useEffect(() => { api("/api/v1/meta").then((m) => { setMeta(m); setDia(m.hoje); }).catch((e) => setErro(e.message)); }, []);
+  useEffect(() => { api("/api/v1/meta").then((m) => { setMeta(m); setDia((d) => d || m.hoje); }).catch((e) => setErro(e.message)); }, []);
 
   function fecharPopup() {
     const atual = popup.current;
@@ -104,9 +106,9 @@ export default function Mapa() {
           setSel({ tipo: l === "estacoes" ? "estacao" : l === "celulas" ? "celula" : l === "grade" ? "grade" : "area", id: String(f.id ?? p.area_id ?? p.id), nome: p.area_nome ?? p.nome ?? p.id });
           const el = document.createElement("div");
           const t = document.createElement("strong"); t.textContent = p.area_nome ?? p.nome ?? p.id;
-          const d = document.createElement("div"); d.textContent = estado.p ? `Calendário não publicado${estado.u != null ? ` · último regime ${num(estado.u)} h/dia` : ""}` : v === null || v === undefined ? "Sem dados neste dia" : camadaAtual.current === "compesa" && v === 0 ? "Sem água (0 h)" : `${num(v)} ${CAMADAS[camadaAtual.current].un}`;
+          const d = document.createElement("div"); d.textContent = estado.p ? `Calendário não publicado${estado.u != null ? ` · último regime ${num(estado.u)} h/dia` : ""}` : v === null || v === undefined ? "Sem dados neste dia" : camadaAtual.current === "abastecimento" && v === 0 ? "Sem água (0 h)" : `${num(v)} ${CAMADAS[camadaAtual.current].un}`;
           el.append(t, d);
-          if (camadaAtual.current === "compesa") {
+          if (camadaAtual.current === "abastecimento") {
             const conf = dadosDia?.conferencia?.[idFeicao], r = document.createElement("small");
             r.textContent = conf === "confirma" ? "Relatório da Compesa confirma o mês" : conf === "contradiz" ? "Relatório da Compesa contradiz o calendário" : "Relatório do mês ainda não disponível";
             el.append(r);
@@ -133,12 +135,12 @@ export default function Mapa() {
 
   useEffect(() => { api<any[]>("/api/v1/qualidade").then(setQualidade).catch(() => {}); }, []);
   useEffect(() => { fecharPopup(); }, [camada, dia]);
+  useEffect(() => { setSel(null); }, [camada]);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") voltarAoGeral(); };
     addEventListener("keydown", tecla);
     return () => removeEventListener("keydown", tecla);
   }, []);
-  useEffect(() => { try { localStorage.setItem("aedes.painel", expandida ? "expandido" : "normal"); } catch { /* preferência opcional */ } }, [expandida]);
 
   useEffect(() => {
     if (!pronto || !dia) return;
@@ -201,7 +203,7 @@ export default function Mapa() {
     const d = Number(atual[campo]) - Number(antes[campo]);
     return `${d > 0 ? "▲ +" : d < 0 ? "▼ −" : "= "}${num(Math.abs(d))} ${un} em 7 dias`;
   };
-  const manchete = camada === "compesa"
+  const manchete = camada === "abastecimento"
     ? { valor: atual?.areas_compesa ? `${num(atual.areas_sem_agua, 0)} de ${num(atual.areas_compesa, 0)}` : "—", rotulo: "áreas sem água programada", apoio: atual?.areas_compesa ? `${num(atual.pct_economias_sem_agua)}% das economias · ${variacao("areas_sem_agua", "áreas")}` : "sem calendário publicado neste dia" }
     : camada === "chuva"
       ? { valor: `${num(atual?.chuva_mm)} mm`, rotulo: "de chuva no dia", apoio: `${chuva7 == null ? "acumulado de 7 dias indisponível" : `${num(chuva7)} mm em 7 dias`} · ${atual?.chuva_fonte === "apac" ? "estações APAC" : "modelo Open-Meteo"}` }
@@ -222,36 +224,23 @@ export default function Mapa() {
     const linha = css.getPropertyValue("--destaque").trim();
     const tituloY = camada === "chuva" ? "Chuva (mm/dia)" : camada === "temperatura" ? "Temperatura média (°C)" : "Água programada (h/dia)";
     const u = new uPlot({
-      width: grafico.current.clientWidth, height: expandida ? 320 : 200, legend: { show: false }, cursor: { y: false }, padding: [6, 24, 0, 0],
-      scales: { x: { time: true }, ...(camada === "compesa" ? { y: { range: [0, 24] as [number, number] } } : {}) },
+      width: grafico.current.clientWidth, height: expandida ? 320 : 200, legend: { show: false }, cursor: CURSOR, padding: [6, 24, 0, 0],
+      scales: { x: { time: true }, ...(camada === "abastecimento" ? { y: { range: [0, 24] as [number, number] } } : {}) },
       axes: eixosTempo(x, tituloY),
       series: [{}, camada === "chuva" ? { stroke: linha, fill: linha + "55", paths: uPlot.paths.bars!({ size: [0.8, 12] }) } : { stroke: linha, width: 2, spanGaps: false }],
     }, [x, y as any], grafico.current);
     const ro = new ResizeObserver(() => u.setSize({ width: grafico.current!.clientWidth, height: expandida ? 320 : 200 }));
     ro.observe(grafico.current);
     return () => { ro.disconnect(); u.destroy(); };
-  }, [resumo, camada, expandida]);
+  }, [resumo, camada, expandida, tema]);
 
-  const inicio: string = meta ? (janela && somaDias(meta.hoje, -janela) > meta.min ? somaDias(meta.hoje, -janela) : meta.min) : "";
-  const total = meta ? difDias(inicio, meta.max) : 0;
-  const idx = meta && dia ? Math.max(0, difDias(inicio, dia)) : 0;
-  const pct = (d: string) => (total ? Math.max(0, Math.min(100, (difDias(inicio, d) / total) * 100)) : 0);
-  const faixa = meta ? `linear-gradient(90deg, var(--consolidado) ${pct(meta.provisorio_desde)}%, var(--provisorio) ${pct(meta.provisorio_desde)}% ${pct(meta.hoje)}%, var(--previsto) ${pct(meta.hoje)}%)` : undefined;
-  const limitar = (x: string) => (x < meta.min ? meta.min : x > meta.max ? meta.max : x);
-  const mudar = (n: number) => meta && setDia((d) => { const x = limitar(somaDias(d, n)); if (x < inicio) setJanela(0); return x; });
-  const trocarJanela = (j: number) => { setJanela(j); if (meta && j && dia < somaDias(meta.hoje, -j)) setDia(limitar(somaDias(meta.hoje, -j))); };
   const c = CAMADAS[camada];
 
   return (
     <div class={`tela-mapa${expandida ? " expandida" : ""}`}>
       <div class="mapa-area">
         <div ref={alvo} class="mapa" role="application" aria-label="Mapa de Recife" />
-        <div class="camadas" role="group" aria-label="Camada do mapa">
-          {(Object.keys(CAMADAS) as Camada[]).map((k) => <button key={k} class={k === camada ? "ativo" : ""} aria-pressed={k === camada} onClick={() => { setCamada(k); setSel(null); }}>{CAMADAS[k].nome}</button>)}
-        </div>
-        <div class="temp-geral" aria-label="Temperatura geral de Recife">
-          <span>Recife</span><b>{num(atual?.tmed_c)} °C</b><small>{atual?.tmin_c != null ? `${num(atual.tmin_c)} a ${num(atual.tmax_c)} °C` : "sem dados"}</small>
-        </div>
+        <BotaoExpandir />
         <div class="legenda">
           <span>{c.un}</span>
           {c.classes ? <ul class="classes">{c.classes.map(([cor, nome]) => <li key={nome}><i style={{ background: cor }} />{nome}</li>)}</ul> : <>
@@ -259,26 +248,20 @@ export default function Mapa() {
             <div class="rotulos"><span>{c.escala[0][0]}</span><span>{c.escala[c.escala.length - 1][0]}</span></div>
             <small class="linha-legenda">escala contínua</small></>}
           <small class="linha-legenda"><i class="sem" /> sem dados</small>
-          {camada === "compesa" && <small class="linha-legenda"><i class="pendente" /> calendário não publicado</small>}
-          {camada === "compesa" && <small class="linha-legenda"><i class="contorno" /> contradiz o relatório</small>}
-          {camada === "compesa" && <small class="linha-legenda"><i class="hachura" /> fora das áreas da Compesa</small>}
+          {camada === "abastecimento" && <small class="linha-legenda"><i class="pendente" /> calendário não publicado</small>}
+          {camada === "abastecimento" && <small class="linha-legenda"><i class="contorno" /> contradiz o relatório</small>}
+          {camada === "abastecimento" && <small class="linha-legenda"><i class="hachura" /> fora das áreas da Compesa</small>}
         </div>
       </div>
       <aside class="painel" ref={painel}>
         <div class="painel-topo">
           <h1>{dataBR(dia)}</h1>
-          <button class="expandir" aria-pressed={expandida} onClick={() => setExpandida((x) => !x)}>{expandida ? "Recolher ▶" : "◀ Expandir"}</button>
         </div>
         <p class={`selo ${resp?.status ?? ""}`}>{STATUS[resp?.status ?? "desconhecido"]}</p>
         {erro && <p class="alerta" role="alert">{erro}</p>}
         <section class="manchete" aria-live="polite">
           <strong>{manchete.valor}</strong><span>{manchete.rotulo}</span><small>{manchete.apoio}</small>
         </section>
-        <div class="kpis">
-          <div hidden={camada === "chuva"}><span>Chuva</span><b>{num(atual?.chuva_mm)} <small>mm</small></b><small>{atual?.chuva_fonte === "apac" ? `mediana de ${atual.estacoes} estações` : atual?.chuva_fonte === "modelo" ? "modelo" : "sem dados"}</small></div>
-          <div hidden={camada === "temperatura"}><span>Temp. média</span><b>{num(atual?.tmed_c)} <small>°C</small></b><small>{atual?.tmin_c != null ? `${num(atual.tmin_c)} a ${num(atual.tmax_c)} °C` : "sem dados"}</small></div>
-          <div hidden={camada === "compesa"}><span>Água programada</span><b>{num(atual?.horas_agua)} <small>h/dia</small></b><small>{atual?.areas_compesa ? `${atual.areas_compesa} áreas` : "sem calendário"}</small></div>
-        </div>
         {sel && dia && <Serie key={`${sel.tipo}/${sel.id}`} sel={sel} dia={dia} camada={camada} expandida={expandida} onFechar={voltarAoGeral} />}
         <h2>{tituloGrafico}</h2>
         <div ref={grafico} class="grafico" role="img" aria-label={textoGrafico} />
@@ -289,29 +272,9 @@ export default function Mapa() {
           </table>
         </details>
         <p class="fonte">Fonte: {resp?.fonte ?? "—"}</p>
-        {dia && <Epi dia={dia} expandida={expandida} />}
-        <details class="frescor"><summary>Qualidade dos dados{qualidade.length ? `: ${qualidade.filter((q) => q.status === "ok").length} de ${qualidade.length} verificações ok` : ""}</summary>
-          <ul>{qualidade.filter((q) => q.status !== "ok").map((q) => <li key={q.regra}><span>{q.status === "falha" ? "✕" : "!"} {q.detalhe}</span><time>{num(q.valor)} ({q.limite})</time></li>)}</ul>
-        </details>
-        <details class="frescor"><summary>Atualização das fontes</summary>
-          <ul>{meta?.fontes.map((f: any) => <li key={f.fonte}><span>{f.fonte}</span><time>{dataHora(f.ultimo_sucesso)}</time></li>)}</ul>
-        </details>
+        {qualidade.some((q) => q.status !== "ok") && <a class="aviso-qualidade" href="#qualidade">! {qualidade.filter((q) => q.status !== "ok").length} verificações de qualidade precisam de atenção</a>}
       </aside>
-      <footer class="linha-tempo">
-        <button aria-label="Dia anterior" onClick={() => mudar(-1)}>◀</button>
-        <div class="slider">
-          <input type="range" min={0} max={total} value={idx} disabled={!meta} style={{ background: faixa }} aria-label="Data" aria-valuetext={dataBR(dia)}
-            onInput={(e) => setDia(somaDias(inicio, Number((e.target as HTMLInputElement).value)))} />
-          <div class="escala"><span>{dataBR(inicio)}</span><span class="chaves"><i class="consolidado" />consolidado <i class="provisorio" />provisório <i class="previsto" />previsão</span><span>{dataBR(meta?.max)}</span></div>
-        </div>
-        <button aria-label="Próximo dia" onClick={() => mudar(1)}>▶</button>
-        <button class="hoje" onClick={() => meta && setDia(meta.hoje)}>Hoje</button>
-        <input class="ir-data" type="date" aria-label="Ir para a data" value={dia} min={meta?.min} max={meta?.max}
-          onChange={(e) => { const v = (e.target as HTMLInputElement).value; if (v && meta) { if (v < inicio) setJanela(0); setDia(limitar(v)); } }} />
-        <div class="janelas" role="group" aria-label="Período do slider">
-          {([[90, "90d"], [365, "1a"], [0, "Tudo"]] as const).map(([j, n]) => <button key={j} class={janela === j ? "ativo" : ""} aria-pressed={janela === j} onClick={() => trocarJanela(j)}>{n}</button>)}
-        </div>
-      </footer>
+      {meta && <LinhaTempo min={meta.min} hoje={meta.hoje} max={meta.max} provisorioDesde={meta.provisorio_desde} />}
     </div>
   );
 }
