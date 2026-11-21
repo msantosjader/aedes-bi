@@ -80,6 +80,7 @@ def coletar(doenca: str, inicio: date, fim: date, municipios: list[str] | None =
             cur.executemany("""INSERT INTO silver.arbovirose_semana_versao (municipio_ibge, fonte_id, doenca, se, capturado_em, hash, dados, ingestao_id,
                                  data_inicio, casos, casos_est, casos_est_min, casos_est_max, rt, nivel, populacao)
                                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""", novas)
+            cur.execute("SELECT gold.atualizar_arboviroses()")
         ing.gravadas = len(novas)
         return {"linhas": ing.lidas, "gravadas": ing.gravadas, "municipios": len(por_municipio), "falhas": len(falhas),
                 "ultima_se": max((int(x["SE"]) for v in por_municipio.values() for x in v), default=None)}
