@@ -60,12 +60,12 @@ Os scripts de geração e as listas de pendências estão em `base/ovitrampas/`,
 
 ### Relação com o plano de Pernambuco
 
-- As tarefas T30 a T32 estão concluídas, e a última migração da `main` é a `034`. As migrações deste plano começam na `035`.
+- As tarefas T30 a T32 estão concluídas, e a última migração da `main` é a `034`. As migrações deste plano começam na `035`, usada pela O04.
 - As frentes são independentes. Este plano não depende da T13 nem da carga histórica de Pernambuco (T18 e T19).
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Nenhuma carga de Pernambuco ou de leituras de ovos deve começar sem pedido explícito.
 
-**Próximo passo:** O04, criar distritos, bairros, microáreas e a relação com os hexágonos. As regras da O02 e da O03 já estão registradas.
+**Próximo passo:** O05, versionar o cadastro de ovitrampas. As tarefas O02 a O04 estão concluídas.
 
 ## 4. Regras de dados
 
@@ -257,6 +257,18 @@ O processamento é idempotente por `ciclo + versão`. Uma recuperação tardia r
 
 Dos 401 hexágonos de Recife, 300 ficam em um único DS e 101 cruzam limites. O distrito **não** é a soma dos hexágonos.
 
+**Fonte das divisões:** os shapefiles da GEVACZ, com 8 distritos e 94 bairros. O original fica no RustFS, e cada registro aponta para a ingestão e a feição de origem. O modelo guarda o código IBGE, para receber outros municípios depois. Hoje, a carga cobre só Recife.
+
+As geometrias são recortadas pelo limite municipal usado nos hexágonos. Os polígonos da GEVACZ deixam **1,04 km² (0,48%)** desse limite sem distrito, afetando parcialmente 79 hexágonos. Nesses casos, as frações usam só a parte coberta e somam 1.
+
+Para recarregar, com a pasta dos shapefiles montada em `/dados`:
+
+```bash
+docker compose run --rm --no-deps -v "<pasta>:/dados:ro" worker-ingest python -m aedes.territorio /dados
+```
+
+A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `ref.microarea` será preenchida pelo ETL das planilhas.
+
 | Dado | Agregação por distrito |
 |---|---|
 | Ovitrampas | Distrito do cadastro |
@@ -279,7 +291,7 @@ Dos 401 hexágonos de Recife, 300 ficam em um único DS e 101 cruzam limites. O 
 
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
-| O04 | Criar distritos, bairros, microáreas e relação com hexágonos | `feat/territorio-distritos` | 8 DS, 94 bairros e 401 hexágonos com frações que somam 1 |
+| O04 | Criar distritos, bairros, microáreas e relação com hexágonos | `feat/territorio-distritos` | Concluída: 8 DS, 94 bairros e 401 hexágonos com frações que somam 1 |
 | O05 | Versionar o cadastro `vig` | `feat/cadastro-ovitrampas` | Migração cria a estrutura final e substitui com segurança o schema provisório |
 | O06 | Criar pessoas com matrícula e nome | `feat/pessoas-matricula` | Grafias ligadas por alias, com conflitos em lista de revisão |
 | O07 | Criar ciclos e calendários | `feat/ciclos-calendario` | Ciclos de 2024 a 2026 com instalação e coleta previstas |
