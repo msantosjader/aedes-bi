@@ -1,6 +1,6 @@
 # Planejamento: PySpark nas quatro fontes e evolução para Pernambuco
 
-> Registro histórico. Para o funcionamento e as decisões vigentes em 21/11/2026, consulte o [guia operacional](guia-operacional.md).
+> Registro histórico. O plano vigente está em [planejamento completo](planejamento-pernambuco-fila-redis.md). Para o funcionamento atual, consulte o [guia operacional](guia-operacional.md).
 
 
 Situação em 21/11/2026. O escopo atual continua sendo **apenas Recife**. Pernambuco é a fase seguinte, e o Brasil é o horizonte de longo prazo.

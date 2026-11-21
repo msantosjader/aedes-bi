@@ -1,6 +1,6 @@
 # Decisões e operação do Aedes BI
 
-Referência do código em 21/11/2026. O estado efetivo dos serviços, dos dados e do motor selecionado pode mudar. Consulte também o [planejamento de expansão](planejamento-pyspark-pe.md) e o [histórico das decisões de dados](decisoes-dados.md).
+Referência do código em 21/11/2026. O estado efetivo dos serviços, dos dados e do motor selecionado pode mudar. Consulte também o [planejamento completo](planejamento-pernambuco-fila-redis.md) e o [histórico das decisões de dados](decisoes-dados.md).
 
 ## Escopo e arquitetura
 
