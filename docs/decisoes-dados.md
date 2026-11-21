@@ -33,7 +33,9 @@ Registro das escolhas que mudam os números exibidos no Aedes BI. Medições fei
 3. Recife é dividido em 401 hexágonos de 500 m de lado.
 4. Cada hexágono recebe a média das até 4 estações mais próximas, dentro de 20 km, com peso 1/distância². O raio cobre a cidade inteira nos meses em que a rede está reduzida. Nesses casos, parte do norte e do oeste fica a mais de 10 km da estação mais próxima, e o painel mostra a distância média usada.
 5. A superfície só é gerada com pelo menos 5 estações automáticas aprovadas no dia. Foram 335 dias em 2024, 355 em 2025 e 313 em 2026.
-6. Nos demais dias, incluindo o dia corrente, ainda incompleto na APAC, o mapa usa o Open-Meteo e informa isso.
+6. Para cada hexágono e dia sem superfície APAC, incluindo o dia corrente ainda incompleto, usa-se o Open-Meteo quando disponível. Os acumulados combinam os dias de ambas as fontes quando necessário e informam a origem. Se faltar dado das duas fontes em algum dia, o acumulado não é exibido.
+
+O raio de 20 km foi mantido após a [comparação exploratória em Recife e em amostra regional](analise-metodo-chuva.md). A amostra do Sertão é limitada e não houve estação elegível em São Francisco; validar novamente com mais dados estaduais.
 
 A superfície é uma estimativa. Ela não representa medição por bairro e pode suavizar chuvas muito localizadas.
 
@@ -167,7 +169,7 @@ Chuva, Temperatura e Abastecimento usam o mesmo seletor de período, sempre ence
 | Temperatura | Média do período | Exige pelo menos 70% dos dias |
 | Abastecimento | Tendência a estocar água | Exige pelo menos 70% dos dias |
 
-O InfoDengue mostra a última semana epidemiológica disponível até a data do controle deslizante. As setas de semana movem essa mesma data, então todas as abas continuam sincronizadas. Na chuva, APAC e Open-Meteo não são misturadas dentro do mesmo acumulado.
+O InfoDengue mostra a última semana epidemiológica disponível até a data do controle deslizante. As setas de semana movem essa mesma data, então todas as abas continuam sincronizadas. Na chuva, o acumulado pode combinar APAC e Open-Meteo em dias diferentes, com a origem indicada.
 
 ## D15. Contrato único das etapas de processamento
 

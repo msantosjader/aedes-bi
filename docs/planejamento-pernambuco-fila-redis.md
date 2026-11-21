@@ -16,6 +16,7 @@ Situação em 21/11/2026. Este é o plano vigente da expansão. Cada tarefa tem 
 - Etapas com dois motores precisam gerar resultado idêntico em Postgres e PySpark.
 - Publicar um território nunca altera outro.
 - Falha em uma fonte não interrompe as demais.
+- Na fila histórica, criar e processar os blocos do período mais recente para o mais antigo, após a atualização diária, respeitando os limites de cada fonte. Em empate, preservar ordem estável de chegada.
 - `base/`, `.env` e segredos nunca entram no Git.
 - A carga completa de Pernambuco só começa com autorização explícita.
 
@@ -95,14 +96,14 @@ Simulação de um corte fixo em 6 km, sem alterar a superfície publicada:
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
 | T03 | Comparar 6, 8 e 10 km, corte fixo e transição gradual | `analise/metodo-chuva` | Concluída: manter IDW até 20 km e usar modelo sem estação; limitações regionais em [análise](analise-metodo-chuva.md) |
-| T04 | Implementar o método aprovado nos dois motores | `feat/chuva-estacoes-modelo` | Postgres e PySpark idênticos, com a mudança de Recife explicada |
-| T05 | Mostrar a origem de cada hexágono no mapa e no popup | `feat/origem-chuva-mapa` | Legenda e popup indicam estação, transição ou modelo |
+| T04 | Implementar o método aprovado nos dois motores | `feat/chuva-estacoes-modelo` | Concluída: superfície dos motores preservada, fallback comum por hexágono-dia; paridade testada |
+| T05 | Mostrar a origem de cada hexágono no mapa e no popup | `feat/chuva-estacoes-modelo` | Concluída junto com T04: estação, modelo ou combinação identificados |
 
 ### Fase 2. Fila única de histórico
 
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
-| T06 | Generalizar a fila por fonte, município e período | `feat/fila-carga-generica` | O clima migra sem perder blocos e continua passando nos testes da T02 |
+| T06 | Generalizar a fila por fonte, município e período | `feat/fila-carga-generica` | O clima migra sem perder blocos e continua passando nos testes da T02; criação e consumo priorizam o bloco mais recente |
 | T07 | Levar a APAC para a fila | `feat/fila-apac` | Uma exportação estadual por bloco, seguida de QC e superfície |
 | T08 | Levar a Compesa para a fila | `feat/fila-compesa` | Ritmo baixo, sem bloqueio do servidor, e sem alterar áreas de outro território |
 | T09 | Levar o InfoDengue para a fila | `feat/fila-infodengue` | Retomada apenas dos municípios pendentes |
@@ -206,7 +207,7 @@ Postgres/PostGIS
 2. **T06 a T10**, fila única.
 3. **T11 a T13**, diária de Pernambuco.
 4. **T14 a T16**, clima e mapas.
-5. **T04 e T05**, com o método aprovado.
+5. **T04 e T05**, concluídas antecipadamente com o método aprovado.
 6. **T18**, piloto.
 7. **T21 a T27**, Redis, se a medição justificar.
 8. **T19 e T20**, carga completa e validação regional.
