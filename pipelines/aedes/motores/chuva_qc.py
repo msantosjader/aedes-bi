@@ -88,7 +88,8 @@ def publicar_qc(escopo: Escopo) -> dict:
             raise ValueError(f"QC rejeitado: {n} linhas contra {atual} publicadas")
         contagem = dict(c.execute("SELECT flag_qc, count(*)::int FROM silver.chuva_estacao_qc_carga GROUP BY 1").fetchall())
         alertas = [l[0] for l in c.execute("SELECT codigo FROM gold.estacao_qc_carga WHERE alerta_vies ORDER BY 1").fetchall()]
-        c.execute("SELECT ref.atualizar_grade_chuva()")
+        for municipio in municipios:
+            c.execute("SELECT ref.atualizar_grade_chuva(%s)", (municipio,))
         for tabela in ("silver.chuva_estacao_qc", "gold.estacao_qc"):
             c.execute(f"""DELETE FROM {tabela} q USING ref.estacao e
                           WHERE e.codigo = q.codigo AND e.municipio_ibge = ANY(%s)""", (municipios,))
