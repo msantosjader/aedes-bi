@@ -1,3 +1,13 @@
+export type MetaAnalise = {
+  min: string;
+  max: string;
+  hoje: string;
+  previsao_desde: string | null;
+  infodengue_consolidacao_desde: string | null;
+  compesa_ate: string;
+  compesa_pendencias: { de: string; ate: string }[];
+};
+
 export async function api<T = any>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, init);
   if (!r.ok) {

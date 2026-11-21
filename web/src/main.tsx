@@ -1,6 +1,9 @@
 import { render } from "preact";
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { api, type MetaAnalise } from "./api";
+import { definirDia } from "./estado";
+import LinhaTempo from "./LinhaTempo";
 import { alternarTema, useTema } from "./tema";
 import "./style.css";
 
@@ -55,6 +58,8 @@ const Icone = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" width="19" heig
 
 function App() {
   const [aba, setAba] = useState(lerAba);
+  const [meta, setMeta] = useState<MetaAnalise | null>(null);
+  const [erroMeta, setErroMeta] = useState("");
   const [recolhido, setRecolhido] = useState(() => { try { return localStorage.getItem(CHAVE_MENU) === "recolhido"; } catch { return false; } });
   const [gaveta, setGaveta] = useState(false);
   const [paineisAbertos, setPaineisAbertos] = useState(() => { try { return localStorage.getItem(CHAVE_PAINEIS) !== "fechado"; } catch { return true; } });
@@ -82,6 +87,20 @@ function App() {
   });
   const secaoAdmin = ADMIN.find((a) => a[0] === aba);
   const emPainel = PAINEIS.some((a) => a[0] === aba);
+  const infodengue = aba === "infodengue";
+  const compesa = aba === "abastecimento";
+  useEffect(() => {
+    if (!emPainel) return;
+    let vivo = true;
+    api<MetaAnalise>("/api/v1/meta").then((dados) => {
+      if (!vivo) return;
+      setMeta(dados);
+      setErroMeta("");
+      definirDia((dia) => dia || dados.hoje);
+    }).catch((e) => { if (vivo) setErroMeta(e.message); });
+    return () => { vivo = false; };
+  }, [emPainel]);
+  const max = meta && (infodengue ? meta.hoje : compesa && meta.compesa_ate > meta.max ? meta.compesa_ate : meta.max);
   const atual = aba === "administracao" ? "Administração" : [...ANALISE, ...ADMIN].find((a) => a[0] === aba)?.[1] ?? "Visão geral";
   const item = (k: string, n: string, classe = "", ativo = k === aba) => (
     <a key={k} href={`#${k}`} class={`${classe}${ativo ? " ativa" : ""}`} title={recolhido ? n : undefined} aria-current={k === aba ? "page" : undefined}>
@@ -117,13 +136,19 @@ function App() {
           <img src="/logo-simbolo.png" alt="" width="24" height="30" />
           <strong>{atual}</strong>
         </header>
-        <main class="conteudo" tabIndex={0} aria-label="Conteúdo da aba">
+        <main class={`conteudo${emPainel && meta ? " com-linha-tempo" : ""}`} tabIndex={0} aria-label="Conteúdo da aba">
           {secaoAdmin && <nav class="admin-abas" aria-label="Seções da Administração">
             <a class="admin-voltar" href="#administracao"><span aria-hidden="true">‹</span> Administração</a>
             {ADMIN.map(([k, n]) => <a key={k} href={`#${k}`} class={k === aba ? "ativa" : ""} aria-current={k === aba ? "page" : undefined}>{n}</a>)}
           </nav>}
+          {emPainel && meta && max && <LinhaTempo min={meta.min} hoje={meta.hoje} max={max}
+            passo={infodengue ? 7 : 1} provisorioDesde={infodengue ? meta.infodengue_consolidacao_desde ?? undefined : undefined}
+            previsaoDesde={infodengue || compesa ? null : meta.previsao_desde}
+            pendencias={compesa ? meta.compesa_pendencias : undefined}
+            rotulos={infodengue ? { consolidado: "semanas fechadas", provisorio: "em consolidação" } : compesa ? null : undefined} />}
+          {emPainel && !meta && erroMeta && <p class="alerta" role="alert">{erroMeta}</p>}
           <Suspense fallback={<p class="vazio">Carregando…</p>}>
-            {CAMADAS.includes(aba) ? <Mapa camada={aba as any} /> : aba === "visao" ? <VisaoGeral /> : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses /> : <Tela />}
+            {CAMADAS.includes(aba) ? <Mapa camada={aba as any} meta={meta} /> : aba === "visao" ? <VisaoGeral /> : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses meta={meta} /> : <Tela />}
           </Suspense>
         </main>
       </div>

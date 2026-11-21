@@ -26,21 +26,25 @@ func (a *App) abastecimentoJanela(w http.ResponseWriter, r *http.Request) {
 	    SELECT area_id, COALESCE(max(n) FILTER (WHERE sem), 0) seq_sem, COALESCE(max(n) FILTER (WHERE NOT sem), 0) seq_com FROM q GROUP BY 1
 	  ), m AS (
 	    SELECT area_id, avg(h) h, count(*) FILTER (WHERE sem)::int dias_sem, count(*)::int dias FROM d GROUP BY 1
+	  ), p AS (
+	    SELECT area_id, ultimo_horas FROM gold.abastecimento_area_dia
+	    WHERE data = $1::date AND situacao = 'nao_publicado'
 	  ), t AS (
 	    SELECT m.area_id id, round(m.h::numeric, 1) h, m.dias_sem, m.dias, s.seq_sem, s.seq_com,
 	      COALESCE(x.economias, 0) * x.frac_municipio peso,
 	      CASE WHEN s.seq_sem >= 3 THEN 4 WHEN s.seq_sem >= 1 THEN 3 WHEN m.h >= 23.9 THEN 0 WHEN m.h <= 12.001 THEN 2 ELSE 1 END nivel
 	    FROM m JOIN s USING (area_id) JOIN ref.area_abastecimento x USING (area_id)
 	    WHERE m.dias >= ceil($2::numeric * 0.7)
-	  ), p AS (
-	    SELECT area_id, ultimo_horas FROM gold.abastecimento_area_dia
-	    WHERE data = $1::date AND situacao = 'nao_publicado' AND area_id NOT IN (SELECT id FROM t)
+	      AND NOT EXISTS (SELECT 1 FROM p WHERE p.area_id = m.area_id)
 	  ), n AS (
 	    SELECT nivel, count(*)::int areas, round((100 * sum(peso) / NULLIF((SELECT sum(peso) FROM t), 0))::numeric, 1) pct FROM t GROUP BY 1
 	  )
 	  SELECT json_build_object(
 	    'entidade', 'area', 'fonte', 'Compesa (calendário programado)',
-	    'status', (SELECT COALESCE(min(status) FILTER (WHERE status <> 'desconhecido'), 'desconhecido') FROM gold.abastecimento_area_dia WHERE data = $1::date),
+	    'status', (SELECT CASE WHEN count(horas_agua) > 0 THEN 'publicado'
+	                           WHEN count(*) FILTER (WHERE situacao = 'nao_publicado') > 0 THEN 'nao_publicado'
+	                           ELSE 'desconhecido' END
+	               FROM gold.abastecimento_area_dia WHERE data = $1::date),
 	    'dias', $2::int, 'de', $1::date - ($2::int - 1), 'ate', $1::date, 'areas', (SELECT count(*) FROM t),
 	    'detalhe', COALESCE((SELECT json_object_agg(id, json_build_object('h', h, 'dias_sem', dias_sem, 'dias', dias, 'seq_sem', seq_sem, 'seq_com', seq_com, 'nivel', nivel)) FROM t), '{}'),
 	    'pendentes', COALESCE((SELECT json_object_agg(area_id, ultimo_horas) FROM p), '{}'),

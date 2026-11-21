@@ -21,13 +21,14 @@ export default function CalendarioArea({ areaId, dia }: { areaId: string; dia: s
   const mes = dia.slice(0, 7);
   const [ano, m] = mes.split("-").map(Number);
   const total = new Date(Date.UTC(ano, m, 0)).getUTCDate();
-  const [linhas, setLinhas] = useState<Record<string, any>>({});
+  const chave = `${areaId}/${mes}`;
+  const [resultado, setResultado] = useState<{ chave: string; linhas: Record<string, any> } | null>(null);
+  const linhas = resultado?.chave === chave ? resultado.linhas : undefined;
 
   useEffect(() => {
     let vivo = true;
-    setLinhas({});
     api<any>(`/api/v1/serie/area/${encodeURIComponent(areaId)}?de=${mes}-01&ate=${mes}-${String(total).padStart(2, "0")}`)
-      .then((r) => vivo && setLinhas(Object.fromEntries(r.linhas.map((l: any) => [l.data, l])))).catch(() => {});
+      .then((r) => vivo && setResultado({ chave, linhas: Object.fromEntries(r.linhas.map((l: any) => [l.data, l])) })).catch(() => {});
     return () => { vivo = false; };
   }, [areaId, mes]);
 
@@ -44,7 +45,7 @@ export default function CalendarioArea({ areaId, dia }: { areaId: string; dia: s
         <thead><tr>{SEMANA.map(([c, n]) => <th key={c} scope="col"><abbr title={n}>{c}</abbr></th>)}</tr></thead>
         <tbody>{semanas.map((s, i) => <tr key={i}>{s.map((d, j) => {
           if (d === null) return <td key={j} />;
-          const data = `${mes}-${String(d).padStart(2, "0")}`, l = linhas[data];
+          const data = `${mes}-${String(d).padStart(2, "0")}`, l = linhas?.[data];
           return <td key={j} class={`cal-${classe(l)}${data === dia ? " cal-hoje" : ""}`} title={`${dataBR(data)}: ${descricao(l)}`} aria-current={data === dia ? "date" : undefined}>
             <b>{d}</b><small>{l?.horas == null ? "—" : `${num(l.horas, 0)}h`}</small>
           </td>;

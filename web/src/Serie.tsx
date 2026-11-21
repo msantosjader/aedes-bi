@@ -41,18 +41,20 @@ export default function Serie({ sel, dia, camada, expandida, metricas, diasMetri
   const alvo = useRef<HTMLDivElement>(null);
   const tema = useTema();
   const [janela, setJanela] = useState(180);
-  const [res, setRes] = useState<any>(null);
-  const [erro, setErro] = useState("");
+  const selecao = `${sel.tipo}/${sel.id}`;
+  const [resultado, setResultado] = useState<{ selecao: string; dados?: any; erro?: string } | null>(null);
+  const res = resultado?.selecao === selecao ? resultado.dados : undefined;
+  const erro = resultado?.selecao === selecao ? resultado.erro : undefined;
 
   useEffect(() => {
     let vivo = true;
-    setErro("");
     const t = setTimeout(() => {
       api(`/api/v1/serie/${sel.tipo}/${encodeURIComponent(sel.id)}?de=${somaDias(dia, -janela)}&ate=${somaDias(dia, 15)}`)
-        .then((r) => vivo && setRes(r)).catch((e) => vivo && setErro(e.message));
+        .then((dados) => vivo && setResultado({ selecao, dados }))
+        .catch((e) => vivo && setResultado({ selecao, erro: e.message }));
     }, 180);
     return () => { vivo = false; clearTimeout(t); };
-  }, [sel.tipo, sel.id, dia, janela]);
+  }, [selecao, dia, janela]);
 
   useEffect(() => {
     if (!alvo.current || !res?.linhas?.length) return;

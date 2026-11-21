@@ -142,9 +142,21 @@ func (a *App) meta(w http.ResponseWriter, r *http.Request) {
 	    UNION ALL SELECT min(data) FROM gold.v_clima_dia UNION ALL SELECT max(data) FROM gold.v_clima_dia
 	    UNION ALL SELECT min(data) FROM gold.abastecimento_area_dia WHERE status <> 'desconhecido'
 	    UNION ALL SELECT max(data) FROM gold.abastecimento_area_dia WHERE status <> 'desconhecido'
-	  ) x)
+	  ) x), compesa AS (
+	  SELECT data, bool_or(situacao = 'nao_publicado') pendente
+	  FROM gold.abastecimento_area_dia WHERE situacao <> 'sem_dados' GROUP BY data
+	), intervalos_compesa AS (
+	  SELECT min(data) de, max(data) ate
+	  FROM (SELECT data, data - row_number() OVER (ORDER BY data)::int AS grupo FROM compesa WHERE pendente) d
+	  GROUP BY grupo
+	)
 	SELECT json_build_object('hoje', h.hoje, 'min', COALESCE(lim.ini, h.hoje), 'max', GREATEST(COALESCE(lim.fim, h.hoje), h.hoje),
-	  'provisorio_desde', h.hoje - 15,
+	  'previsao_desde', (SELECT min(data) FROM gold.clima_dia WHERE previsto AND data >= h.hoje),
+	  'infodengue_consolidacao_desde', (SELECT min(data_inicio) FROM (
+	    SELECT DISTINCT se, data_inicio FROM gold.arbovirose_semana WHERE doenca = 'todas' ORDER BY se DESC LIMIT 8
+	  ) semanas),
+	  'compesa_ate', GREATEST((SELECT max(data) FROM compesa), h.hoje),
+	  'compesa_pendencias', (SELECT COALESCE(json_agg(i ORDER BY de), '[]') FROM intervalos_compesa i),
 	  'fontes', (SELECT COALESCE(json_agg(f ORDER BY fonte), '[]') FROM (SELECT fonte, ultimo_sucesso, ultima_falha, ultimo_dado FROM ops.fonte_status) f))::text
 	FROM h, lim`)
 }
@@ -174,8 +186,7 @@ func (a *App) mapa(w http.ResponseWriter, r *http.Request) {
 		  i AS (SELECT celula_id::text id, round(chuva_mm::numeric, 1) x FROM gold.chuva_celula_dia WHERE data=$1::date),
 		  c AS (SELECT celula_id::text id, chuva_mm x, status FROM gold.v_clima_hexagono_dia WHERE data=$1::date AND chuva_mm IS NOT NULL)
 		  SELECT CASE WHEN EXISTS (SELECT 1 FROM i) THEN
-		    json_build_object('entidade','grade','fonte',format('APAC automáticas interpoladas (%s estações aprovadas)', (SELECT count(*) FROM a)),'status',
-		      CASE WHEN date_trunc('month',$1::date)=date_trunc('month',(now() AT TIME ZONE 'America/Recife')) THEN 'provisorio' ELSE 'consolidado' END,
+		    json_build_object('entidade','grade','fonte',format('APAC automáticas interpoladas (%s estações aprovadas)', (SELECT count(*) FROM a)),'status', 'consolidado',
 		      'valores',COALESCE((SELECT json_object_agg(id,x) FROM i),'{}'),'estacoes',COALESCE((SELECT json_object_agg(codigo,m) FROM v),'{}'))
 		  ELSE json_build_object('entidade','grade','fonte',format('Open-Meteo (modelo; só %s estações automáticas aprovadas no dia)', (SELECT count(*) FROM a)),
 		      'status',COALESCE((SELECT min(status) FROM c),'desconhecido'),
@@ -186,7 +197,9 @@ func (a *App) mapa(w http.ResponseWriter, r *http.Request) {
 		  FROM gold.v_clima_hexagono_dia WHERE data=$1::date`
 	case "abastecimento":
 		sql = `SELECT json_build_object('entidade','area','fonte','Compesa (calendário programado)',
-		  'status',COALESCE(min(status) FILTER (WHERE status<>'desconhecido'),'desconhecido'),
+		  'status',CASE WHEN count(horas_agua) > 0 THEN 'publicado'
+		               WHEN count(*) FILTER (WHERE situacao='nao_publicado') > 0 THEN 'nao_publicado'
+		               ELSE 'desconhecido' END,
 		  'valores',COALESCE(json_object_agg(area_id,horas_agua) FILTER (WHERE horas_agua IS NOT NULL),'{}'),
 		  'pendentes',COALESCE(json_object_agg(area_id,ultimo_horas) FILTER (WHERE situacao='nao_publicado'),'{}'),
 		  'conferencia',COALESCE((SELECT json_object_agg(k.area_id,k.resultado) FROM gold.abastecimento_conferencia_mes k

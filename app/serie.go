@@ -67,7 +67,7 @@ func (a *App) serie(w http.ResponseWriter, r *http.Request) {
 		    FROM silver.v_abastecimento_relatorio r
 		    LEFT JOIN gold.abastecimento_conferencia_mes k ON k.area_id = r.area_id AND k.ano = r.ano AND k.mes = r.mes
 		    WHERE r.area_id = $1 ORDER BY r.ano DESC, r.mes DESC LIMIT 6) x),
-		  'linhas', (SELECT COALESCE(json_agg(json_build_object('data', d.data, 'horas', c.horas_agua, 'manutencao', c.manutencao, 'natureza', c.natureza, 'status', c.status, 'situacao', c.situacao, 'ultimo_dia', c.ultimo_dia, 'ultimo_horas', c.ultimo_horas) ORDER BY d.data), '[]')
+		  'linhas', (SELECT COALESCE(json_agg(json_build_object('data', d.data, 'horas', c.horas_agua, 'manutencao', c.manutencao, 'natureza', c.natureza, 'status', CASE WHEN c.horas_agua IS NOT NULL THEN 'publicado' ELSE c.situacao END, 'situacao', c.situacao, 'ultimo_dia', c.ultimo_dia, 'ultimo_horas', c.ultimo_horas) ORDER BY d.data), '[]')
 		    FROM d LEFT JOIN c USING (data)))::text`,
 	}
 	q, ok := consultas[r.PathValue("tipo")]
