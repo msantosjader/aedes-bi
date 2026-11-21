@@ -65,7 +65,7 @@ Os scripts de geração e as listas de pendências estão em `base/ovitrampas/`,
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Nenhuma carga de Pernambuco ou de leituras de ovos deve começar sem pedido explícito.
 
-**Próximo passo:** O02, validar as regras com a GEVACZ. As tarefas O04 a O09, O38 e O39 podem começar em paralelo, porque só criam estrutura.
+**Próximo passo:** O04, criar distritos, bairros, microáreas e a relação com os hexágonos. As regras da O02 e da O03 já estão registradas.
 
 ## 4. Regras de dados
 
@@ -88,7 +88,14 @@ Os scripts de geração e as listas de pendências estão em `base/ovitrampas/`,
 
 Sem relação com o shapefile, a ordem é: Excel convertido e validado pela rua, geocodificador e ponto representativo da rua.
 
-**Mangueira:** os 15 pontos do shapefile não têm ID, e as 15 ovitrampas são relacionadas uma a uma. Treze se ligam pela coordenada do Excel, a até 26 m. `MGR5012` e `MGR5013` têm coordenada inválida no Excel e ficam com os 2 pontos restantes, atribuídos pela rua do endereço (46 e 48 m). Essas duas entram com confiança média.
+**Mangueira:** os 15 pontos do shapefile não têm ID, e as 15 ovitrampas são relacionadas uma a uma. Treze se ligam pela coordenada do Excel, a até 26 m. As outras duas têm um dígito errado na latitude e ficam com os 2 pontos restantes:
+
+| Ovitrampa | Latitude no Excel | Latitude corrigida | Distância ao ponto | Rua do endereço |
+|---|---|---|---:|---:|
+| `MGR5012` | `-8.088847` | `-8.078847` | 83 m | 46 m |
+| `MGR5013` | `-8.8778073` | `-8.0778073` | 18 m | 48 m |
+
+Essa correção só serve para achar o ponto. A coordenada gravada é a do shapefile.
 
 **Sem shapefile:** `IMB6009`, `IMB6016`, `IPS6029` e `IBU8074` usam o Excel convertido, dentro do bairro e a até 68 m da rua.
 
@@ -108,7 +115,7 @@ Fora do shapefile, a posição é validada pela rua do endereço, pelo bairro e 
 
 - O calendário oficial marca a **instalação**. A coleta do ciclo N ocorre na data do ciclo N+1.
 - Em 2026, 92,9% das coletas ficam a até 3 dias dessa data.
-- Em 2024 e 2025, a referência é a mediana do ciclo até recebermos os calendários oficiais.
+- Em 2024 e 2025 não há calendário oficial disponível. A referência é a mediana de cada ciclo, com as regras de ajuste abaixo.
 - Para cada data, testar o mesmo dia e mês no ano anterior, atual e seguinte, e escolher o mais próximo da referência.
 
 | Resultado em 100.673 datas de 2024 e 2025 | Quantidade |
@@ -127,15 +134,28 @@ Coletas de janeiro nos últimos ciclos pertencem legitimamente ao ano seguinte.
 | F | Fechado | Visita sem acesso |
 | R | Recusado | Visita sem acesso |
 | D | Não aparece | Visita sem acesso |
-| E | OVT extraviada ou palheta extraviada | No histórico, `extraviada_nao_especificada`. No app, separar |
-| Não aparece | OVT seca | Palheta sem leitura válida |
-| REC, REC-2025, REC-2026 | Palheta recuperada | Recuperada, com ciclo de origem |
+| E | OVT extraviada | `ovt_extraviada` |
+| Não aparece | Palheta extraviada | `palheta_extraviada`, somente nos registros novos do app |
+| Não aparece | OVT seca | `ovt_seca` |
+| REC, REC-2025, REC-2026 | Palheta recuperada | `recuperada`. Com ovos, a contagem fica no ciclo da linha da planilha |
+
+`QT` é o **quarteirão**.
 
 ### Indicadores
 
-- **IPO** = armadilhas positivas / examinadas × 100.
-- **IDO** = ovos / armadilhas positivas. Essa fórmula reproduz 93,8% das 1.214 células bairro-ciclo do consolidado de 2025.
-- **Ovos por armadilha examinada** entra como indicador complementar.
+Fórmulas das [Diretrizes Nacionais de 2025](https://bvsms.saude.gov.br/bvs/publicacoes/diretrizes_nacionais_arboviroses_urbanas.pdf) (Apêndice F) e da [Nota Técnica nº 3/2025 do Ministério da Saúde](https://www.saude.mg.gov.br/wp-content/uploads/2025/07/21-NOTA-TECNICA-No-3_2025-CGARBDEDTSVSAMS-Vigilancia-Entomologica-por-ovitrampas.pdf):
+
+| Indicador | Fórmula |
+|---|---|
+| **IPO** | armadilhas positivas × 100 / armadilhas examinadas |
+| **IDO** | ovos / armadilhas positivas, **sem multiplicar por 100** |
+| **IDV** | ovos / armadilhas examinadas, positivas ou não |
+
+- O “× 100” do IDO no slide do treinamento não é usado. A fórmula sem multiplicação reproduz 93,8% das 1.214 células bairro-ciclo do consolidado de 2025.
+- **Positiva:** contagem maior que zero.
+- **Negativa:** contagem igual a zero. Entra como examinada, conforme as notas técnicas.
+- **Examinada:** palheta com contagem válida, inclusive zero.
+- **Sem contagem:** fechado, recusado, desocupado, extraviada, seca ou recuperada sem ovos não entram no denominador e aparecem em cobertura e perdas. As fontes mandam registrar essas intercorrências, mas não definem o denominador. Esta é uma decisão do projeto.
 - Um hexágono sem armadilha aparece como “sem armadilha”, nunca como zero.
 
 ## 5. Modelo de dados
@@ -224,7 +244,7 @@ planejado → em campo → em coleta → no laboratório → em conferência
 2. Congelar a versão e registrar quem fechou.
 3. Enfileirar o fluxo `ciclo-fechado` no Prefect.
 4. Exportar a versão para Parquet no RustFS.
-5. Calcular IPO, IDO, ovos por examinada, cobertura e perdas.
+5. Calcular IPO, IDO, IDV, cobertura e perdas.
 6. Agregar por hexágono, bairro, DS e município.
 7. Cruzar chuva, temperatura e abastecimento entre instalação e coleta.
 8. Calcular a exposição às EDLs ativas na data.
@@ -252,8 +272,8 @@ Dos 401 hexágonos de Recife, 300 ficam em um único DS e 101 cruzam limites. O 
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
 | O01 | Documentar plano e tarefas | `docs/planejamento-ovitrampas` | Concluída: plano e situação atual na `main` |
-| O02 | Validar as regras com a GEVACZ | `docs/regras-gevacz` | Perguntas da seção 10 respondidas e registradas |
-| O03 | Registrar as decisões de dados | `docs/decisoes-ovitrampas` | Regras aprovadas em `decisoes-dados.md` |
+| O02 | Validar as regras | `docs/regras-gevacz` | Concluída: respostas e pontos adiados na seção 10 |
+| O03 | Registrar as decisões de dados | `docs/regras-gevacz` | Concluída junto com a O02, em `decisoes-dados.md` (D18) |
 
 ### Fase 1. Estrutura versionada
 
@@ -280,13 +300,13 @@ Dos 401 hexágonos de Recife, 300 ficam em um único DS e 101 cruzam limites. O 
 | O14 | Conciliar com os consolidados | `analise/gevacz-conciliacao` | Diferenças explicadas por bairro e ciclo |
 | O41 | Orquestrar o ETL completo no Prefect | `feat/gevacz-etl` | Executa sozinho do RustFS às tabelas, com simulação, idempotência, pendências e decisões manuais preservadas |
 | O15 | **Carregar as leituras pelo ETL, com autorização** | `feat/gevacz-carga` | 130.168 leituras com origem rastreável e carga idempotente |
-| O16 | Importar as EDLs | `feat/gevacz-edls` | Locais e unidades conciliados com a GEVACZ |
+| O16 | Importar as EDLs | `feat/gevacz-edls` | 1.431 unidades da planilha em seus locais, sem inventar datas de instalação ou retirada |
 
 ### Fase 3. Processamento
 
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
-| O17 | Calcular os indicadores por palheta e território | `feat/ovt-gold` | IPO e IDO conferem com a conciliação |
+| O17 | Calcular os indicadores por palheta e território | `feat/ovt-gold` | IPO, IDO e IDV seguem a seção 4 e conferem com a conciliação |
 | O18 | Agregar por hexágono, bairro, DS e município | `feat/ovt-territorio` | Totais fecham entre os níveis |
 | O19 | Cruzar clima, abastecimento e EDLs no período de exposição | `feat/ovt-contexto` | Janelas usam instalação e coleta reais |
 | O20 | Integrar a etapa aos motores | `feat/ovt-motor` | Validação e publicação atômica no contrato atual |
@@ -337,21 +357,23 @@ Dos 401 hexágonos de Recife, 300 ficam em um único DS e 101 cruzam limites. O 
 8. **O26 a O34 e O43:** operação.
 9. **O35 a O37:** piloto e expansão.
 
-## 10. Perguntas para a GEVACZ
+## 10. Regras validadas
 
-1. `QT` é quarteirão?
-2. O que significam `REC-2025` e `REC-2026`, com e sem ovos? A contagem pertence ao ciclo original ou ao do resgate?
-3. Existem calendários oficiais de 2024 e 2025?
-4. `E` na planilha é armadilha ou palheta extraviada? O que conta como “perdida”?
-5. Tipo de imóvel: o que significam O, C e R?
-6. Quem aprova os valores hoje, e em qual etapa?
-7. Quem pode fechar e reabrir um ciclo? O fechamento é por DS?
-8. O IDO oficial multiplica por 100?
-9. Palheta seca ou com zero conta como examinada?
-10. Qual total de EDLs vale, 1.416 ou 1.431? Há histórico de instalação e retirada?
-11. O campo terá celular e internet, ou o app precisa funcionar sem conexão?
-12. Podem confirmar a posição de `MGR5012` e `MGR5013`?
-13. Quando uma ovitrampa muda de lugar, como isso é registrado hoje, e em qual data passa a valer?
+| Tema | Decisão |
+|---|---|
+| `QT` | Quarteirão |
+| `REC-*` | Recuperada |
+| `E` | A ovitrampa foi extraviada |
+| Calendários de 2024 e 2025 | Não há no momento. Valem as regras de ajuste por ciclo |
+| IPO, IDO e IDV | Fórmulas do Ministério da Saúde, na seção 4 |
+| EDLs | Vale o número da planilha, **1.431**, por ser mais fácil de atualizar |
+| Histórico de EDLs | Não há no momento. Datas ausentes não são estimadas |
+| `MGR5012` e `MGR5013` | Resolvidas pelo dígito corrigido e pelo shapefile |
+| Mudança de local no histórico | Sem registro de mudança, cada ovitrampa tem uma instalação. Mudanças passam a ser registradas pela O43 |
+| Aprovação de leituras | Adiada para os fluxos de perfis e login |
+| Fechamento e reabertura de ciclo | Adiados para os fluxos de perfis e login |
+
+**Ainda sem resposta, sem bloquear a estrutura:** o significado dos tipos de imóvel O, C e R, que fica guardado como veio, e se o campo terá celular e internet.
 
 ## 11. Decisões pendentes
 
@@ -359,6 +381,8 @@ Dos 401 hexágonos de Recife, 300 ficam em um único DS e 101 cruzam limites. O 
 |---|---|---|
 | Acesso à área operacional | Painel agregado aberto e área operacional com login | Antes da O26 |
 | Tratamento de dados pessoais | Validar com a Prefeitura (LGPD) | Antes da O26 |
+| Quem aprova leituras | Definir com os perfis | Antes da O31 |
+| Quem fecha e reabre ciclos | Definir com os perfis | Antes da O32 |
 | Publicação do ciclo | Parcial por DS, consolidado com os 8 fechados | Antes da O32 |
 | Uso em campo | Web responsiva, com modo offline avaliado após o piloto | Antes da O29 |
 | Autorização da carga histórica | Somente após a conciliação | Na O15 |

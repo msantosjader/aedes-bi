@@ -208,3 +208,15 @@ A Open-Meteo é consultada **uma vez por dia**, às 9h, para observado e previs�
 - Ela usa até 9 mil chamadas por dia e 4,5 mil por hora, com margem de 10% sobre o limite gratuito.
 - Os períodos mais recentes vão primeiro. Uma execução por hora continua de onde parou.
 - Cada 14 dias de um ponto contam como uma chamada. A documentação não define como conta vários pontos na mesma requisição, então cada ponto é contado separadamente.
+
+## D18. Ovitrampas, EDLs e indicadores entomológicos
+
+As regras completas estão no [plano de ovitrampas](planejamento-ovitrampas-ciclos.md).
+
+- `QT` é quarteirão, `REC-*` é recuperada e `E` é ovitrampa extraviada.
+- Quando a ovitrampa se relaciona ao shapefile, vale o shapefile. Correções posteriores preservam a posição anterior.
+- Sem calendário oficial de 2024 e 2025, as datas são ajustadas pela referência de cada ciclo, sempre guardando o valor original.
+- **IPO** = positivas × 100 / examinadas. **IDO** = ovos / positivas. **IDV** = ovos / examinadas. As fórmulas seguem as Diretrizes Nacionais de 2025 e a Nota Técnica nº 3/2025 do Ministério da Saúde.
+- Contagem zero é negativa e entra como examinada. Registro sem contagem não entra no denominador e aparece em cobertura e perdas. Essa última regra é uma decisão do projeto, porque as fontes não a definem.
+- O total de EDLs é o da planilha, 1.431. Sem histórico de instalação e retirada, nenhuma data é estimada.
+- Aprovação de leituras e fechamento de ciclo serão definidos junto com perfis e login.
