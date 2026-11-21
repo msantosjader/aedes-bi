@@ -246,7 +246,7 @@ export default function Mapa({ camada }: { camada: Camada }) {
     const css = getComputedStyle(document.documentElement);
     const linha = css.getPropertyValue("--destaque").trim();
     const alturaGrafico = camada === "abastecimento" ? (expandida ? 260 : 150) : expandida ? 320 : 200;
-    const tituloY = camada === "chuva" ? "Chuva (mm/dia)" : camada === "temperatura" ? "Temperatura média (°C)" : "Água programada (h/dia)";
+    const tituloY = camada === "chuva" ? "Chuva (mm/dia)" : camada === "temperatura" ? "Temperatura média (°C)" : "Horas/dia";
     const u = new uPlot({
       width: grafico.current.clientWidth, height: alturaGrafico, legend: { show: false }, cursor: CURSOR, padding: [6, 24, 0, 0],
       scales: { x: { time: true }, ...(camada === "abastecimento" ? { y: { range: [0, 24] as [number, number] } } : {}) },
