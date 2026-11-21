@@ -11,10 +11,23 @@ import (
 )
 
 func (a *App) municipios(w http.ResponseWriter, r *http.Request) {
-	a.lista(w, r, `SELECT ibge, nome, uf FROM ref.municipio WHERE ativo ORDER BY nome`)
+	a.lista(w, r, `WITH c AS (SELECT area_id, municipio_ibge FROM ref.area_municipio)
+	  SELECT m.ibge, m.nome, m.uf,
+	    json_build_array(ST_XMin(b), ST_YMin(b), ST_XMax(b), ST_YMax(b)) bbox,
+	    EXISTS (SELECT 1 FROM ref.estacao e WHERE e.municipio_ibge = m.ibge) chuvas,
+	    EXISTS (SELECT 1 FROM gold.clima_dia d WHERE d.municipio_ibge = m.ibge) clima,
+	    EXISTS (SELECT 1 FROM c WHERE c.municipio_ibge = m.ibge) compesa,
+	    EXISTS (SELECT 1 FROM gold.arbovirose_semana a WHERE a.municipio_ibge = m.ibge) infodengue
+	  FROM ref.municipio m CROSS JOIN LATERAL (SELECT Box3D(m.geom) b) x
+	  WHERE m.geom IS NOT NULL ORDER BY m.ibge = '2611606' DESC, m.nome`)
 }
 
-const resumoImportacao = `i.id, m.nome municipio, i.fontes, i.data_inicial, i.data_final, i.status, i.erro, i.criado_em, i.iniciado_em, i.finalizado_em,
+const resumoImportacao = `i.id, CASE WHEN i.abrangencia = 'uf' THEN 'Pernambuco'
+    WHEN (SELECT count(*) FROM ops.importacao_municipio x WHERE x.importacao_id = i.id) > 1
+      THEN (SELECT count(*) FROM ops.importacao_municipio x WHERE x.importacao_id = i.id)::text || ' municípios'
+    ELSE m.nome END municipio, i.abrangencia,
+  (SELECT COALESCE(json_agg(z.nome ORDER BY z.ibge = '2611606' DESC, z.nome), '[]') FROM ops.importacao_municipio x JOIN ref.municipio z ON z.ibge = x.municipio_ibge WHERE x.importacao_id = i.id) municipios,
+  i.fontes, i.data_inicial, i.data_final, i.status, i.erro, i.criado_em, i.iniciado_em, i.finalizado_em,
   (SELECT count(*) FROM ops.importacao_etapa e WHERE e.importacao_id=i.id) etapas,
   (SELECT count(*) FROM ops.importacao_etapa e WHERE e.importacao_id=i.id AND e.status IN ('sucesso','falha','ignorada')) etapas_fim,
   (SELECT COALESCE(sum(linhas_gravadas),0) FROM ops.importacao_etapa e WHERE e.importacao_id=i.id) gravadas`
@@ -67,12 +80,13 @@ func (a *App) disparar(w http.ResponseWriter, ctx context.Context, id int64) {
 func (a *App) criarImportacao(w http.ResponseWriter, r *http.Request) {
 	var b struct {
 		Municipio   string   `json:"municipio"`
+		Municipios  []string `json:"municipios"`
+		UF          string   `json:"uf"`
 		Fontes      []string `json:"fontes"`
 		DataInicial string   `json:"data_inicial"`
 		DataFinal   string   `json:"data_final"`
-		Abrangencia string   `json:"abrangencia"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&b); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384)).Decode(&b); err != nil {
 		erro(w, 400, "JSON inválido")
 		return
 	}
@@ -80,26 +94,80 @@ func (a *App) criarImportacao(w http.ResponseWriter, r *http.Request) {
 		erro(w, 400, "informe ao menos uma fonte e um período válido")
 		return
 	}
-	if b.Abrangencia == "" {
-		b.Abrangencia = "municipio"
-	}
 	ctx, c := ctxCurto(r)
 	defer c()
+	abrangencia, ids := "municipio", b.Municipios
+	if len(ids) == 0 && b.Municipio != "" {
+		ids = []string{b.Municipio}
+	}
+	if b.UF != "" {
+		if b.UF != "PE" {
+			erro(w, 400, "UF indisponível")
+			return
+		}
+		abrangencia = "uf"
+		linhas, err := a.db.Query(ctx, `SELECT ibge FROM ref.municipio WHERE uf='PE' ORDER BY ibge = '2611606' DESC, ibge`)
+		if err != nil {
+			erroDB(w, err)
+			return
+		}
+		ids = nil
+		for linhas.Next() {
+			var id string
+			if linhas.Scan(&id) == nil {
+				ids = append(ids, id)
+			}
+		}
+		linhas.Close()
+	}
+	ids, err := validarMunicipios(ids)
+	if err != nil {
+		erro(w, 400, err.Error())
+		return
+	}
+	if abrangencia != "uf" && len(ids) > 1 {
+		abrangencia = "municipios"
+	}
+	principal := ids[0]
+	for _, id := range ids {
+		if id == recife {
+			principal = recife
+		}
+	}
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		erroDB(w, err)
+		return
+	}
+	defer tx.Rollback(ctx)
+	var encontrados int
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM ref.municipio WHERE ibge = ANY($1::text[])`, ids).Scan(&encontrados); err != nil || encontrados != len(ids) {
+		erro(w, 400, "município indisponível")
+		return
+	}
 	var id int64
-	err := a.db.QueryRow(ctx, `INSERT INTO ops.importacao (municipio_ibge, fontes, data_inicial, data_final, abrangencia)
-	  SELECT ibge, $2::text[], $3::date, LEAST($4::date, (now() AT TIME ZONE 'America/Recife')::date), $5 FROM ref.municipio WHERE ibge=$1 AND ativo RETURNING id`,
-		b.Municipio, b.Fontes, b.DataInicial, b.DataFinal, b.Abrangencia).Scan(&id)
+	err = tx.QueryRow(ctx, `INSERT INTO ops.importacao (municipio_ibge, fontes, data_inicial, data_final, abrangencia)
+	  VALUES ($1, $2::text[], $3::date, LEAST($4::date, (now() AT TIME ZONE 'America/Recife')::date), $5) RETURNING id`,
+		principal, b.Fontes, b.DataInicial, b.DataFinal, abrangencia).Scan(&id)
 	if err != nil {
 		var pg *pgconn.PgError
 		if errors.As(err, &pg) && pg.Code == "23505" {
-			erro(w, 409, "já existe uma importação ativa para este município")
+			erro(w, 409, "já existe uma importação em andamento. Aguarde a conclusão ou cancele-a")
 			return
 		}
 		if errors.As(err, &pg) && pg.Code == "23514" {
 			erro(w, 400, "fontes ou período inválidos")
 			return
 		}
-		erro(w, 400, "município indisponível")
+		erroDB(w, err)
+		return
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO ops.importacao_municipio (importacao_id, municipio_ibge) SELECT $1, unnest($2::text[])`, id, ids); err != nil {
+		erroDB(w, err)
+		return
+	}
+	if err := tx.Commit(ctx); err != nil {
+		erroDB(w, err)
 		return
 	}
 	a.disparar(w, ctx, id)
@@ -136,7 +204,7 @@ func (a *App) retomarImportacao(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var pg *pgconn.PgError
 		if errors.As(err, &pg) && pg.Code == "23505" {
-			erro(w, 409, "já existe uma importação ativa para este município")
+			erro(w, 409, "já existe uma importação em andamento. Aguarde a conclusão ou cancele-a")
 			return
 		}
 		erroDB(w, err)
