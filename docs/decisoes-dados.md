@@ -1,0 +1,60 @@
+# Decisões de dados
+
+Registro das escolhas que mudam os números exibidos no Aedes BI. Medições feitas em 21/11/2026.
+
+## D01. Superfície de chuva usa somente estações automáticas
+
+**Decisão:** a interpolação e a chuva da cidade usam apenas estações automáticas da APAC e do CEMADEN (18 das 21 de Recife). As 3 convencionais continuam guardadas, passam pelo QC e aparecem como pontos clicáveis no mapa, mas não entram no cálculo.
+
+**Por quê:**
+
+- **Continuidade:** das 3 convencionais, só Alto da Brasileira segue ativa. Várzea parou em 04/06/2024 e Codecipe em 21/05/2025.
+- **Atualização:** a API de 24 h da APAC traz as automáticas. As convencionais só chegam pelo histórico diário.
+- **Sem perda de qualidade:** escondendo cada estação automática e estimando pelas demais, o resultado não piorou.
+
+| Rede usada na interpolação | Correlação diária | Erro médio | Erro em dias com 10 mm ou mais |
+|---|---:|---:|---:|
+| Automáticas + convencionais | 0,87 | 1,55 mm | 6,53 mm |
+| Somente automáticas | 0,87 | 1,50 mm | 6,44 mm |
+| Open-Meteo, para comparação | 0,40 | 4,72 mm | 20,2 mm |
+
+**Consequências:**
+
+- A primeira automática válida é de 01/02/2024. Antes disso não há superfície da APAC, e o mapa e a chuva da cidade usam o Open-Meteo, com a fonte indicada.
+- Alto da Brasileira mede 40% acima da mediana da rede. Sem ela, o noroeste da cidade depende de Guabiraba e Nova Descoberta.
+
+## D02. Como a chuva vira área
+
+1. O QC da base marca cada dia de cada estação (`FALTANTE_APAC`, `MES_AUSENTE`, `PICO_ESPURIO`, `ZERO_FALSO` etc.). Só dias `OK` são usados.
+2. Estações com alerta de viés ficam fora. Hoje é o caso de Imbiribeira.
+3. Recife é dividido em 401 hexágonos de 500 m de lado.
+4. Cada hexágono recebe a média das até 4 estações mais próximas, dentro de 20 km, com peso 1/distância². O raio cobre a cidade inteira nos meses em que a rede está reduzida. Nesses casos, parte do norte e do oeste fica a mais de 10 km da estação mais próxima, e o painel mostra a distância média usada.
+5. A superfície só é gerada com pelo menos 5 estações automáticas aprovadas no dia. Foram 335 dias em 2024, 355 em 2025 e 313 em 2026.
+6. Nos demais dias, incluindo o dia corrente, ainda incompleto na APAC, o mapa usa o Open-Meteo e informa isso.
+
+A superfície é uma estimativa. Ela não representa medição por bairro e pode suavizar chuvas muito localizadas.
+
+## D03. Calendário e relatório da Compesa
+
+| | `compesa_calendario` | `compesa_relatorio` |
+|---|---|---|
+| Fonte na API | Tabelas `ID_DIAS` (5) e `ID_SIC` (2) | Tabela `Abast_Relatorio` (7) |
+| Conteúdo | Períodos com água e serviços programados | Resumo mensal por área: dias e horas com e sem água |
+| Granularidade | Início e fim de cada período | Um registro por área e mês, com regime por dia |
+| Quando existe | Antes e durante o mês | Só depois que o mês fecha |
+| Uso no Aedes BI | **Fonte do mapa** | **Conferência** do calendário |
+
+Em outubro de 2026, os dois coincidiram em 7.125 de 7.125 dias-área comparados. Uma diferença acima de 1 h em qualquer dia marca o mês da área como "contradiz o relatório".
+
+Ambos descrevem o abastecimento **programado**. Nenhum mede a água que chegou à torneira.
+
+## D04. Leitura do calendário da Compesa
+
+A API só lista períodos **com água**. Não existe registro de "sem água" nem de "não publicado".
+
+- **Mês publicado:** pelo menos metade das áreas tem período iniciado no mês.
+- **Mês publicado, área com período:** horas programadas.
+- **Mês publicado, área sem período no dia:** sem água (0 h), inclusive em dias futuros do mês.
+- **Mês não publicado:** vale o período que existir. O restante aparece como "calendário não publicado".
+- **Dia não consultado:** sem dados.
+- **Manutenções:** são sinalizadas e não descontam horas.
