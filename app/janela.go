@@ -3,7 +3,7 @@ package main
 import "net/http"
 
 const statusClimaJanela = `st AS (
-    SELECT CASE WHEN bool_or(status = 'previsto') THEN 'previsto' WHEN bool_or(status = 'provisorio') THEN 'provisorio'
+    SELECT CASE WHEN bool_or(status = 'previsto') THEN 'previsto'
       WHEN count(*) > 0 THEN 'consolidado' ELSE 'desconhecido' END s
     FROM gold.v_clima_dia, j WHERE data BETWEEN j.de AND j.ate
   )`
@@ -30,7 +30,7 @@ func (a *App) mapaJanela(w http.ResponseWriter, r *http.Request, camada, ate str
 		  )
 		  SELECT CASE WHEN EXISTS (SELECT 1 FROM i) THEN
 		    json_build_object('entidade', 'grade', 'fonte', format('APAC automáticas interpoladas (acumulado de %s dias)', $2::int),
-		      'status', CASE WHEN date_trunc('month', $1::date) = date_trunc('month', (now() AT TIME ZONE 'America/Recife')) THEN 'provisorio' ELSE 'consolidado' END,
+		      'status', 'consolidado',
 		      'valores', COALESCE((SELECT json_object_agg(id, x) FROM i), '{}'), 'estacoes', COALESCE((SELECT json_object_agg(codigo, m) FROM v), '{}'))
 		  ELSE json_build_object('entidade', 'grade', 'fonte', format('Open-Meteo (modelo; acumulado de %s dias)', $2::int),
 		      'status', (SELECT s FROM st),

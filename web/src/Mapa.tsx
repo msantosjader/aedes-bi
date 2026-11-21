@@ -3,10 +3,9 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
-import { expressaoCor, NIVEIS } from "./abastecimento";
-import { api, dataBR, num, somaDias } from "./api";
+import { COR_PENDENTE, expressaoCor, NIVEIS } from "./abastecimento";
+import { api, dataBR, num, somaDias, type MetaAnalise } from "./api";
 import { useDia, useExpandida, usePeriodo, type Periodo } from "./estado";
-import LinhaTempo from "./LinhaTempo";
 import { sincronizarVista, vistaInicial } from "./mapaBase";
 import { useTema } from "./tema";
 import BotaoExpandir from "./BotaoExpandir";
@@ -22,12 +21,11 @@ const CAMADAS: Record<Camada, { nome: string; un: string; escala: [number, strin
   temperatura: { nome: "Temperatura", un: "°C", escala: [[22, "#ffe9a8"], [25, "#ffc20e"], [28, "#f2762e"], [30, "#e02b2b"], [33, "#8e1620"]] },
   abastecimento: { nome: "Abastecimento", un: "h com água", escala: [[0, "#a61e1e"], [24, "#0b5ea8"]] },
 };
-const STATUS: Record<string, string> = { consolidado: "Consolidado", provisorio: "Provisório", previsto: "Previsão", desconhecido: "Sem dados" };
+const STATUS: Record<string, string> = { consolidado: "Histórico", previsto: "Previsão", publicado: "Calendário publicado", nao_publicado: "Calendário não publicado", desconhecido: "Sem dados" };
 const SRC = { estacao: "estacoes", celula: "celulas", area: "areas", grade: "grade" } as const;
 const CAMADAS_MAPA = ["areas", "estacoes", "celulas", "grade"];
 const intervalo = (dia: string, periodo: Periodo) => `De ${dataBR(somaDias(dia, 1 - periodo))} a ${dataBR(dia)}`;
 
-const COR_PENDENTE = "#8b5cf6";
 // O acumulado cresce com o período, então a escala de chuva acompanha cada janela.
 const LIMITES_CHUVA: Record<Periodo, number[]> = { 7: [0, 10, 40, 80, 150], 15: [0, 20, 60, 120, 250], 30: [0, 40, 100, 200, 400] };
 const escalaDe = (c: Camada, p: Periodo): [number, string][] => c === "chuva" ? CAMADAS.chuva.escala.map((e, i) => [LIMITES_CHUVA[p][i], e[1]]) : CAMADAS[c].escala;
@@ -35,20 +33,19 @@ const cor = (c: Camada, p: Periodo): any => ["case", ["boolean", ["feature-state
   c === "abastecimento" ? expressaoCor()
     : ["interpolate", ["linear"], ["to-number", ["feature-state", "v"]], ...escalaDe(c, p).flat()]];
 
-export default function Mapa({ camada }: { camada: Camada }) {
+export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnalise | null }) {
   const alvo = useRef<HTMLDivElement>(null);
   const grafico = useRef<HTMLDivElement>(null);
   const mapa = useRef<MLMap | null>(null);
   const cache = useRef(new Map<string, RespMapa>());
   const aplicado = useRef<[string, string[]][]>([]);
   const [pronto, setPronto] = useState(false);
-  const [meta, setMeta] = useState<any>(null);
   const popup = useRef<maplibregl.Popup | null>(null);
   const painel = useRef<HTMLElement>(null);
   const respAtual = useRef<RespMapa | null>(null);
   const camadaAtual = useRef<Camada>("chuva");
   camadaAtual.current = camada;
-  const [dia, setDia] = useDia();
+  const [dia] = useDia();
   const diaAtual = useRef(dia);
   diaAtual.current = dia;
   const [resp, setResp] = useState<RespMapa | null>(null);
@@ -63,7 +60,6 @@ export default function Mapa({ camada }: { camada: Camada }) {
   periodoAtual.current = periodo;
   const cacheJanela = useRef(new Map<string, any>());
 
-  useEffect(() => { api("/api/v1/meta").then((m) => { setMeta(m); setDia((d) => d || m.hoje); }).catch((e) => setErro(e.message)); }, []);
 
   function fecharPopup() {
     const atual = popup.current;
@@ -133,7 +129,6 @@ export default function Mapa({ camada }: { camada: Camada }) {
           novo.on("close", () => { if (popup.current === novo) voltarAoGeral(); });
           popup.current = novo;
           novo.setLngLat(e.lngLat).setDOMContent(el).addTo(m);
-          painel.current?.scrollTo({ top: 0 });
         });
       }
       m.on("click", (e) => {
@@ -276,7 +271,6 @@ export default function Mapa({ camada }: { camada: Camada }) {
 
   return (
     <div class={`tela-mapa${expandida ? " expandida" : ""}`}>
-      {meta && <LinhaTempo min={meta.min} hoje={meta.hoje} max={meta.max} provisorioDesde={meta.provisorio_desde} />}
       <div class="mapa-area">
         <div ref={alvo} class="mapa" role="application" aria-label="Mapa de Recife" />
         <BotaoExpandir />
@@ -308,7 +302,7 @@ export default function Mapa({ camada }: { camada: Camada }) {
           })}</ul>
           <p class="sub">% das economias. A relação com criadouros é uma hipótese e ainda precisa ser validada com as ovitrampas.</p>
         </section>}
-        {sel && dia && <Serie key={`${sel.tipo}/${sel.id}`} sel={sel} dia={dia} camada={camada} expandida={expandida} metricas={camada === "abastecimento" && sel.tipo === "area" ? resp?.detalhe?.[sel.id] : undefined} diasMetricas={periodo} onFechar={voltarAoGeral} />}
+        {sel && dia && <Serie key={sel.tipo} sel={sel} dia={dia} camada={camada} expandida={expandida} metricas={camada === "abastecimento" && sel.tipo === "area" ? resp?.detalhe?.[sel.id] : undefined} diasMetricas={periodo} onFechar={voltarAoGeral} />}
         <h2>{tituloGrafico}</h2>
         <div ref={grafico} class="grafico" role="img" aria-label={textoGrafico} />
         <details class="tabela-alt"><summary>Ver dados em tabela</summary>

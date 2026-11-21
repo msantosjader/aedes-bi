@@ -1,11 +1,10 @@
 import maplibregl, { type Map as MLMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { api, dataBR, difDias, num, rotuloPeriodo, somaDias } from "./api";
+import { api, dataBR, difDias, num, rotuloPeriodo, somaDias, type MetaAnalise } from "./api";
 import BotaoExpandir from "./BotaoExpandir";
 import Epi, { DOENCAS } from "./Epi";
 import { useDia, useExpandida } from "./estado";
-import LinhaTempo from "./LinhaTempo";
 import { sincronizarVista, vistaInicial } from "./mapaBase";
 
 const CLASSES: [number, string, string][] = [[0, "#eef6ff", "0"], [0.001, "#c9e4ff", "até 10"], [10, "#8ccbff", "10 a 50"], [50, "#3c9df2", "50 a 100"], [100, "#0a63bd", "100 a 300"], [300, "#05234b", "300 ou mais"]];
@@ -35,14 +34,14 @@ function Multiplos({ dia, municipio }: { dia: string; municipio: string }) {
   );
 }
 
-export default function Arboviroses() {
+export default function Arboviroses({ meta }: { meta: MetaAnalise | null }) {
   const alvo = useRef<HTMLDivElement>(null);
   const mapa = useRef<MLMap | null>(null);
   const aplicados = useRef<string[]>([]);
   const selecionado = useRef(RECIFE);
   const [pronto, setPronto] = useState(false);
-  const [meta, setMeta] = useState<any>(null);
-  const [dia, setDia] = useDia();
+  const [diaSelecionado, setDia] = useDia();
+  const dia = meta && diaSelecionado > meta.hoje ? meta.hoje : diaSelecionado;
   const [expandida] = useExpandida();
   const [doenca, setDoenca] = useState("todas");
   const [municipio, setMunicipio] = useState(RECIFE);
@@ -50,7 +49,6 @@ export default function Arboviroses() {
   const [erro, setErro] = useState("");
   const [nomes, setNomes] = useState<Record<string, string>>({});
 
-  useEffect(() => { api("/api/v1/meta").then((m) => { setMeta(m); setDia((d) => d || m.hoje); }).catch((e) => setErro(e.message)); }, []);
   useEffect(() => {
     const m = new maplibregl.Map({ container: alvo.current!, style: "https://tiles.openfreemap.org/styles/positron", ...vistaInicial(alvo.current!), attributionControl: { compact: true } });
     mapa.current = m;
@@ -110,8 +108,6 @@ export default function Arboviroses() {
 
   return (
     <div class={`tela-arbo${expandida ? " expandida" : ""}`}>
-      {meta && <LinhaTempo min={meta.min} hoje={meta.hoje} max={meta.hoje} provisorioDesde={res?.consolidacao_desde ?? somaDias(meta.hoje, -56)} passo={7}
-        rotulos={{ consolidado: "semanas fechadas", provisorio: "em consolidação" }} />}
       <section class="arbo-mapa">
         <div class="arbo-canvas">
           <div ref={alvo} class="mapa" role="application" aria-label={`Mapa de Pernambuco: ${nomeDoenca}, incidência por 100 mil habitantes, ${periodo}`} />

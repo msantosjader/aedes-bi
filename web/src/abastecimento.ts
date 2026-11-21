@@ -1,3 +1,5 @@
+export const COR_PENDENTE = "#8b5cf6";
+
 // Azul indica mais água; laranja e vermelho indicam falta. A paleta evita o par vermelho-verde.
 export const NIVEIS: { nome: string; regra: string; cor: string }[] = [
   { nome: "Contínuo", regra: "24 h todos os dias", cor: "#0b5ea8" },
