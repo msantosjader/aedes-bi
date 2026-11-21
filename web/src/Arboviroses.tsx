@@ -6,6 +6,7 @@ import BotaoExpandir from "./BotaoExpandir";
 import Epi, { DOENCAS } from "./Epi";
 import { useDia, useExpandida } from "./estado";
 import LinhaTempo from "./LinhaTempo";
+import { VISTA_RECIFE } from "./mapaBase";
 
 const CLASSES: [number, string, string][] = [[0, "#eef6ff", "0"], [0.001, "#c9e4ff", "até 10"], [10, "#8ccbff", "10 a 50"], [50, "#3c9df2", "50 a 100"], [100, "#0a63bd", "100 a 300"], [300, "#05234b", "300 ou mais"]];
 const COR: any = ["case", ["==", ["feature-state", "v"], null], "#9aa6b5", ["step", ["to-number", ["feature-state", "v"]], CLASSES[0][1], ...CLASSES.slice(1).flatMap((c) => [c[0], c[1]])]];
@@ -53,7 +54,7 @@ export default function Arboviroses() {
 
   useEffect(() => { api("/api/v1/meta").then((m) => { setMeta(m); setDia((d) => d || m.hoje); }).catch((e) => setErro(e.message)); }, []);
   useEffect(() => {
-    const m = new maplibregl.Map({ container: alvo.current!, style: "https://tiles.openfreemap.org/styles/positron", bounds: [-41.5, -9.65, -34.75, -7.2], fitBoundsOptions: { padding: 18 }, minZoom: 4, attributionControl: { compact: true } });
+    const m = new maplibregl.Map({ container: alvo.current!, style: "https://tiles.openfreemap.org/styles/positron", ...VISTA_RECIFE, attributionControl: { compact: true } });
     mapa.current = m;
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     const ajuste = new ResizeObserver(() => m.resize());
