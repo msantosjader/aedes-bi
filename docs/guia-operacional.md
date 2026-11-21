@@ -19,17 +19,18 @@ O interruptor em Administração → Processamento grava o motor em ops.configur
 | Coleta das fontes | Python e Prefect | A coleta continua em Python |
 | QC de chuva | Python | PySpark por rede |
 | Superfície de chuva | SQL no Postgres | PySpark |
+| Horas diárias de abastecimento Compesa | SQL no Postgres | PySpark |
 | Clima diário | Postgres | PySpark |
 | Consolidado InfoDengue | Python | PySpark |
-| Calendário e horas Compesa | Postgres | Ainda sem etapa PySpark |
 
 O worker Spark tem limite de quatro CPUs e 5 GB no Compose. Os padrões da sessão são local[4], 3 GB para o driver e oito partições de shuffle, configuráveis por SPARK_MASTER, SPARK_DRIVER_MEMORY e SPARK_SHUFFLE_PARTITIONS. O prazo padrão de espera é 1.800 segundos, ajustável por SPARK_TIMEOUT_S. Os workers de ingestão, transformação e Spark têm limites de concorrência de 3, 1 e 1.
 
 Quando a fila Spark está indisponível ou a execução retorna falha ou expira, o fluxo tenta o motor padrão e registra o motivo. Uma exceção ao iniciar a chamada ao Prefect pode falhar a etapa. A publicação usa tabelas de carga e validações próprias de cada etapa. A comparação entre motores foi realizada em testes e não acontece automaticamente em toda execução.
 
-Em Recife foram comparadas 402.203 linhas da superfície, 1.293 de InfoDengue e 9.639 de clima, com resultados idênticos entre motores nos testes registrados. Essas medições descrevem aquele ambiente e conjunto de dados. A Compesa continua pendente de implementação equivalente em Spark. Os detalhes estão no [planejamento](planejamento-pyspark-pe.md).
+As validações registradas encontraram resultados idênticos entre motores para a superfície de chuva, clima e InfoDengue em Recife e para o abastecimento nas 514 áreas disponíveis, numa janela de três dias. Essa última comparação não mede o tempo da carga histórica completa. Os detalhes estão no [planejamento](planejamento-pyspark-pe.md).
 
-A tela Processamento mostra a escolha, a disponibilidade do serviço, o progresso e o histórico. O botão Processar agora aciona o fluxo da superfície de chuva. O texto introdutório do interruptor menciona somente chuva, embora a tabela da tela também liste clima e InfoDengue.
+Na superfície de chuva, o PySpark também grava um intermediário Parquet no RustFS, particionado por município em `gold/chuva_celula_dia_municipio/`. O prefixo global legado `gold/chuva_celula_dia/` foi removido. Esse arquivo intermediário não é uma fonte de chuva: APAC fornece as medições das estações, Open-Meteo fornece os dados do modelo e o Postgres mantém as tabelas oficiais lidas pela API.
+A tela Processamento mostra a escolha, a disponibilidade do serviço, o progresso e o histórico. O botão Processar agora aciona o fluxo da superfície de chuva. O seletor também vale para as etapas diárias de clima e abastecimento e para o consolidado do InfoDengue.
 
 ## Importação
 
@@ -39,7 +40,7 @@ Em Administração → Importar, escolha o território, as fontes e o período. 
 |---|---|
 | Chuva | Blocos anuais entram na fila APAC, do mais recente para o mais antigo. Após cada coleta estadual, QC e superfície recalculam o histórico disponível dos municípios do bloco. |
 | Clima | Histórico Open-Meteo até ontem, em blocos anuais, seguido da previsão de 16 dias. Cada coleta chama a publicação de clima. |
-| Compesa | Atualiza áreas e enfileira calendário por ano com margem de 14 dias e limite de 21 dias à frente, além do relatório mensal por ano. A publicação atualiza horas diárias e conferência das áreas do lote completo. |
+| Compesa | Atualiza áreas e enfileira calendário por ano com margem de 14 dias e limite de 21 dias à frente, além do relatório mensal por ano. A publicação calcula as horas diárias no motor configurado e atualiza a conferência das áreas do lote completo. |
 | InfoDengue | Histórico enfileirado por município, doença e ano, com publicação por município após cada bloco. Na abrangência estadual, atualiza a referência de municípios de PE. |
 
 O período escolhido controla as coletas, com as exceções de previsão e margens acima. Confira mensagens e contagens por etapa. Coletas sem linhas podem terminar com aviso. Uma coleta InfoDengue pode registrar falhas parciais por município no resultado do adaptador.
@@ -102,7 +103,7 @@ O Prefect agenda e acompanha fluxos. O servidor mantém os agendamentos e o esta
 O caminho até o painel depende da fonte:
 
 1. A coleta em Python consulta a fonte, guarda a resposta original no RustFS e grava os registros tratados ou versionados em Silver no Postgres.
-2. A transformação prepara os dados para consumo. Quando a etapa está entre as quatro etapas com motor selecionável, usa Postgres/Python ou pede ao Prefect uma execução na fila Spark. A Compesa transforma seu calendário no Postgres durante a coleta.
+2. A transformação prepara os dados para consumo. Quando a etapa está entre as cinco etapas com motor selecionável, usa Postgres/Python ou pede ao Prefect uma execução na fila Spark. Para a Compesa, a coleta permanece em Python e a transformação das horas diárias usa o motor configurado.
 3. A etapa valida e publica o resultado na camada Gold. A execução diária de Qualidade verifica os dados e registra alertas separadamente. Ela não é uma aprovação obrigatória anterior à publicação.
 4. A API da aplicação consulta o Postgres e devolve valores, fonte e estado para a data ou período solicitado. O navegador combina esses valores com as geometrias das áreas ou dos hexágonos para colorir o mapa e montar séries e detalhes.
 
@@ -115,7 +116,7 @@ O caminho específico de cada fonte é o seguinte:
 | APAC API | Coleta leituras recentes de estações a cada hora e grava em Silver. Esse fluxo, isoladamente, não recalcula QC ou superfície. | As séries e a superfície diária dependem do fluxo diário e de suas etapas de QC e superfície. |
 | APAC diário | Coleta os últimos 62 dias, executa QC e depois superfície. | A API consulta a superfície Gold para chuva interpolada. Quando ela falta, o mapa usa o clima Open-Meteo. |
 | Open-Meteo | Coleta histórico recente ou previsão e chama a etapa de clima diário. | A API consulta clima Gold e associa cada ponto aos hexágonos para chuva e temperatura. |
-| Compesa | Coleta calendário ou relatório. O calendário atualiza abastecimento Gold e a conferência. | A API calcula os resumos por área e a aplicação colore as geometrias. O relatório serve à conferência. |
+| Compesa | Coleta calendário ou relatório. O calendário atualiza abastecimento Gold no motor configurado e a conferência. | A API calcula os resumos por área e a aplicação colore as geometrias. O relatório serve à conferência. |
 | InfoDengue | Coleta as últimas 12 semanas de cada doença e publica o consolidado após cada coleta. | A API consulta arboviroses Gold para incidência, séries e ranking. |
 
 A publicação torna os dados disponíveis à API. O navegador atualiza a visualização ao consultar novamente a data ou o período. Algumas respostas usam cache, e uma tela aberta pode exigir nova consulta ou atualização para refletir uma execução recém-concluída.
@@ -143,4 +144,4 @@ Os horários e filas estão em [../pipelines/prefect.yaml](../pipelines/prefect.
 
 ## Trabalho pendente
 
-A expansão para Pernambuco exige decidir a rede de referência do QC, a cobertura no Sertão, a estratégia de clima e a resolução adequada. Compesa ainda precisa de contrato de carga e implementação Spark equivalente. Permanecem a validação da hipótese de armazenamento com ovitrampas, a avaliação da temperatura com INMET e a identificação de rodada e resolução da previsão quando a fonte as fornecer. EDLs e ovitrampas ainda não têm integração implementada neste plano.
+A expansão para Pernambuco ainda exige validar a rede de referência do QC e a cobertura no Sertão. Permanecem a validação da hipótese de armazenamento com ovitrampas, a avaliação da temperatura com INMET e a identificação de rodada e resolução da previsão quando a fonte as fornecer. EDLs e ovitrampas ainda não têm integração implementada neste plano.

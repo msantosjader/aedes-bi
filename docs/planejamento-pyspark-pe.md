@@ -57,10 +57,9 @@ Manter os 401 hexágonos de 500 m e seus IDs. Temperatura, EDLs e ovitrampas pod
 
 ### Fase 4. Compesa
 
-- Separar `gold.atualizar_abastecimento()` da coleta e registrar a etapa `abastecimento_gold`.
-- Portar a regra de mês publicado, períodos e horas diárias. É a regra de negócio mais sensível.
-- A conferência com o relatório continua fora do painel analítico.
-- **Pronto quando:** `gold.abastecimento_area_dia` for idêntica nos dois motores.
+- Concluída: `abastecimento_gold` seleciona Postgres ou PySpark para transformar o calendário em horas diárias.
+- A regra de mês publicado, períodos, interrupções e horas foi portada; a conferência com o relatório continua fora do painel analítico.
+- Paridade validada nas 514 áreas disponíveis, em uma janela de três dias. A Gold oficial permanece no Postgres.
 
 ### Fase 5. Operação
 
@@ -92,4 +91,4 @@ Manter os 401 hexágonos de 500 m e seus IDs. Temperatura, EDLs e ovitrampas pod
 - Validar a tendência a estocar água com as ovitrampas.
 - Corrigir o viés de temperatura com o INMET.
 - Confirmar os zeros de novembro de 2026 quando o relatório da Compesa sair.
-- Remover o Parquet antigo em `gold/chuva_celula_dia`, substituído por `gold/chuva_celula_dia_municipio`.
+- O prefixo legado `gold/chuva_celula_dia/` foi removido do RustFS; o caminho por município permanece.

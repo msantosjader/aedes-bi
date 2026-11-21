@@ -132,7 +132,7 @@ As classes de horas são: **0 h**, **até 6 h**, **6 a 12 h**, **12 a 24 h** e *
 
 ## D11. Alcance atual do PySpark
 
-O interruptor muda somente o cálculo da **superfície de chuva**. Coletas, QC, abastecimento e arboviroses continuam como estão. O PySpark lê silver e referências do Postgres, calcula em paralelo, grava Parquet no RustFS e carrega o resultado em `gold.chuva_celula_dia`, no Postgres, de onde a API lê.
+O interruptor de `ops.configuracao.motor_transformacao` vale para as etapas registradas em `pipelines/aedes/motores.ETAPAS`: QC e superfície de chuva, clima diário, consolidado InfoDengue e horas diárias de abastecimento Compesa. As coletas continuam em Python. O Postgres permanece como motor padrão e fonte lida pela API; quando solicitado, o PySpark calcula a etapa e publica o mesmo contrato Gold no Postgres. A superfície de chuva também grava seu resultado intermediário particionado por município no RustFS, em `gold/chuva_celula_dia_municipio/`; esse Parquet não é fonte de dados nem substitui as tabelas Postgres.
 
 ## D12. Tema claro e escuro
 
@@ -179,6 +179,7 @@ Toda etapa recebe um **território** (município ou UF), calcula em tabelas de c
 |---|---|---|
 | QC da chuva | Python (pandas) | Mesma regra, distribuída por rede |
 | Superfície de chuva | Postgres | Interpolação distribuída |
+| Horas diárias de abastecimento | Postgres | Mesmo contrato Gold; paridade testada nas 514 áreas por três dias |
 
 - O QC usa uma única implementação da regra nos dois motores. Isso evita que os resultados divirjam.
 - Hoje cada rede de referência do QC é um município. **Antes de Pernambuco**, é preciso definir a rede regional, porque um município com menos de 4 estações não forma referência.

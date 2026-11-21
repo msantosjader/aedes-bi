@@ -2,6 +2,7 @@ import { num } from "./api";
 
 const etapasPython = new Set(["chuva_qc", "infodengue_gold"]);
 const nomesEtapa: Record<string, string> = {
+  abastecimento_gold: "Horas diárias da Compesa",
   chuva_qc: "QC da chuva",
   clima_gold: "Clima diário",
   infodengue_gold: "Consolidado do InfoDengue",

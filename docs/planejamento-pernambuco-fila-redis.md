@@ -203,7 +203,7 @@ Postgres/PostGIS
 |---|---|---|---|
 | T30 | Compesa nos dois motores | `feat/abastecimento-motores` | Concluída: contrato idêntico em Postgres e PySpark; paridade validada nas 514 áreas por três dias |
 | T31 | Remover o Parquet antigo da chuva | `chore/limpa-parquet-chuva` | Concluída: prefixo legado removido após inventário; prefixo por município preservado |
-| T32 | Atualizar guia operacional e decisões | `docs/operacao-pernambuco` | Documentação igual ao comportamento real |
+| T32 | Atualizar guia operacional e decisões | `docs/operacao-pernambuco` | Concluída: guias, decisões e tela Processamento refletem as cinco etapas e o Parquet intermediário da chuva |
 
 ## 6. Ordem de execução
 
