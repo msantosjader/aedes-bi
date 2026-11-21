@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from prefect import flow, get_run_logger, task
 from prefect.runtime import flow_run as contexto
 
-from . import apac, compesa, fila_apac, fila_clima, importacao, infodengue, motores, openmeteo, qualidade
+from . import apac, compesa, fila_apac, fila_clima, fila_compesa, importacao, infodengue, motores, openmeteo, qualidade
 from .comum import hoje
 
 
@@ -85,7 +85,9 @@ def fluxo_gold_chuva(motor: str | None = None) -> dict:
 
 @flow(name="compesa-calendario")
 def fluxo_compesa() -> dict:
-    r = t_compesa()
+    with fila_compesa.exclusao_diaria():
+        r = t_compesa()
+        fila_compesa.marcar_diaria()
     get_run_logger().info("Compesa: %s", r)
     return r
 
@@ -101,8 +103,16 @@ def t_compesa_relatorio(meses: int) -> dict:
 
 @flow(name="compesa-relatorio")
 def fluxo_compesa_relatorio(meses: int = 3) -> dict:
-    r = t_compesa_relatorio(meses)
+    with fila_compesa.exclusao_diaria():
+        r = t_compesa_relatorio(meses)
     get_run_logger().info("Relatório Compesa: %s", r)
+    return r
+
+
+@flow(name="fila-compesa")
+def fluxo_fila_compesa() -> dict:
+    r = fila_compesa.processar()
+    get_run_logger().info("Fila Compesa: %s", r)
     return r
 
 

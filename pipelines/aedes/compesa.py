@@ -172,6 +172,13 @@ def _ids_area(municipios: tuple[str, ...] | None) -> list[str]:
         return [r[0] for r in c.execute("SELECT area_id FROM ref.area_abastecimento ORDER BY 1")]
 
 
+def _ids_area_proprias(municipios: tuple[str, ...]) -> list[str]:
+    """Na fila, uma área compartilhada só é carregada pelo município dono."""
+    with conectar() as c:
+        return [r[0] for r in c.execute("""SELECT area_id FROM ref.area_abastecimento
+                                           WHERE municipio_ibge = ANY(%s) ORDER BY area_id""", (list(municipios),))]
+
+
 def _ms(v) -> datetime | None:
     return None if v is None else datetime(1970, 1, 1) + timedelta(milliseconds=v)
 
@@ -182,11 +189,14 @@ def _hash(evs) -> str:
 
 
 def coletar_calendario(inicio: date, fim: date, progresso: Progresso | None = None,
-                       municipios: tuple[str, ...] | None = None) -> dict:
+                       municipios: tuple[str, ...] | None = None, areas: tuple[str, ...] | None = None,
+                       publicar: bool = True) -> dict:
     """Consulta a janela [inicio, fim], com fim inclusivo."""
     fim_excl = fim + timedelta(days=1)
-    ids = _ids_area(municipios)
-    if not ids:
+    ids = _ids_area_proprias(municipios or ()) if areas is not None else _ids_area(municipios)
+    if areas is not None:
+        ids = sorted(set(ids) & set(areas))
+    if not ids and areas is None:
         atualizar_areas(municipios=municipios)
         ids = _ids_area(municipios)
     if not ids:
@@ -241,17 +251,19 @@ def coletar_calendario(inicio: date, fim: date, progresso: Progresso | None = No
                     gravados += len(evs)
         ing.gravadas = gravados
         ing.ultimo_dado = max((e[2] for s in novos.values() for e in s), default=None)
-        with conectar() as c:
-            c.execute("SELECT gold.atualizar_abastecimento(%s, %s, %s)", (inicio, fim, ids))
-            c.execute("SELECT gold.atualizar_conferencia()")
+        if publicar:
+            publicar_areas('calendario', inicio, fim, ids)
         return {"linhas": ing.lidas, "gravadas": gravados, "periodos": len(per), "servicos": len(srv)}
 
 
 def coletar_relatorio(inicio: date, fim: date, progresso: Progresso | None = None,
-                      municipios: tuple[str, ...] | None = None) -> dict:
+                      municipios: tuple[str, ...] | None = None, areas: tuple[str, ...] | None = None,
+                      publicar: bool = True) -> dict:
     """Relatório mensal por área. Grava uma nova versão só quando o conteúdo do mês mudou."""
-    ids = _ids_area(municipios)
-    if not ids:
+    ids = _ids_area_proprias(municipios or ()) if areas is not None else _ids_area(municipios)
+    if areas is not None:
+        ids = sorted(set(ids) & set(areas))
+    if not ids and areas is None:
         atualizar_areas(municipios=municipios)
         ids = _ids_area(municipios)
     if not ids:
@@ -292,8 +304,15 @@ def coletar_relatorio(inicio: date, fim: date, progresso: Progresso | None = Non
                 """INSERT INTO silver.abastecimento_relatorio_versao (area_id, ano, mes, capturado_em, hash, dias_com_agua, dias_sem_agua,
                      horas_com_agua, horas_sem_agua, horas_interrupcao, regime_dias, regime_horas, dados, ingestao_id)
                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""", novas)
-        with conectar() as c:
-            c.execute("SELECT gold.atualizar_conferencia()")
+        if publicar:
+            publicar_areas('relatorio', inicio, fim, ids)
         ing.gravadas = len(novas)
         ing.ultimo_dado = max((date(k[1], k[2], 1) for k in por_mes), default=None)
         return {"linhas": ing.lidas, "gravadas": ing.gravadas}
+
+
+def publicar_areas(tipo: str, inicio: date, fim: date, areas: list[str]) -> None:
+    with conectar() as c:
+        if tipo == 'calendario':
+            c.execute("SELECT gold.atualizar_abastecimento(%s, %s, %s)", (inicio, fim, areas))
+        c.execute("SELECT gold.atualizar_conferencia(%s)", (areas,))

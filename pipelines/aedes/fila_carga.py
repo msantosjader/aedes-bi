@@ -4,13 +4,13 @@ from __future__ import annotations
 from .comum import conectar
 
 
-def inserir(cur, fonte, importacao_id, etapa_id, municipios, inicio, fim, custo):
-    cur.execute("""INSERT INTO ops.fila_carga (fonte, importacao_id, etapa_id, municipios, inicio, fim, custo)
-                   VALUES (%s,%s,%s,%s,%s,%s,%s)
-                   ON CONFLICT (fonte, etapa_id, municipios, inicio, fim) DO UPDATE
+def inserir(cur, fonte, importacao_id, etapa_id, municipios, inicio, fim, custo, tipo='historico', areas=None):
+    cur.execute("""INSERT INTO ops.fila_carga (fonte, importacao_id, etapa_id, municipios, inicio, fim, custo, tipo, areas)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                   ON CONFLICT (fonte, etapa_id, municipios, inicio, fim, tipo, areas) DO UPDATE
                      SET status='pendente', tentativas=0, mensagem=NULL
                      WHERE ops.fila_carga.status IN ('falha', 'cancelado')""",
-                (fonte, importacao_id, etapa_id, municipios, inicio, fim, round(custo, 2)))
+                (fonte, importacao_id, etapa_id, municipios, inicio, fim, round(custo, 2), tipo, areas or []))
 
 
 def pendentes(cur, fonte):

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from . import compesa, fila_apac, fila_clima, infodengue, motores, openmeteo, referencias
+from . import compesa, fila_apac, fila_clima, fila_compesa, infodengue, motores, openmeteo, referencias
 from .comum import conectar, hoje
 
 FONTE_REGISTRO = {"chuvas": "apac", "clima": "openmeteo", "compesa": "compesa", "infodengue": "infodengue"}
@@ -42,8 +42,8 @@ def planejar(fontes: list[str], ini: date, fim: date, abrangencia: str = "munici
         # A margem evita tratar como "sem calendário" um dia de rodízio entre dois períodos na borda da janela.
         limite = hoje() + timedelta(days=21)
         fim_c = limite if fim >= hoje() else min(fim + timedelta(days=14), limite)
-        etapas += [("compesa", f"Calendário Compesa {a.year}", a, b) for a, b in _anos(ini - timedelta(days=14), fim_c)]
-        etapas += [("compesa", f"Relatório mensal Compesa {a.year}", a, b) for a, b in _anos(ini, fim)]
+        etapas += [("compesa", f"Calendário Compesa {a.year}", a, b) for a, b in reversed(list(_anos(ini - timedelta(days=14), fim_c)))]
+        etapas += [("compesa", f"Relatório mensal Compesa {a.year}", a, b) for a, b in reversed(list(_anos(ini, fim)))]
     if "infodengue" in fontes:
         etapas += [("infodengue", f"InfoDengue: {d}", ini, fim) for d in infodengue.DOENCAS]
     return etapas
@@ -83,10 +83,11 @@ def _rodar(iid: int, eid: int, fonte: str, desc: str, a: date, b: date, prog, mu
         return openmeteo.publicar_clima(openmeteo.coletar_previsao(municipios), municipios)
     if fonte == "compesa":
         if desc.startswith("Relatório"):
-            return compesa.coletar_relatorio(a, b, prog, municipios)
+            return fila_compesa.enfileirar(iid, eid, a, b, municipios, 'relatorio')
         if desc.startswith("Áreas"):
-            return compesa.atualizar_areas(prog, municipios)
-        return compesa.coletar_calendario(a, b, prog, municipios)
+            with fila_compesa.exclusao_diaria():
+                return compesa.atualizar_areas(prog, municipios)
+        return fila_compesa.enfileirar(iid, eid, a, b, municipios, 'calendario')
     if fonte == "infodengue":
         alvo = list(pendentes or municipios)
         r = infodengue.coletar_e_publicar(desc.split(": ")[1], a, b, alvo, prog)
@@ -181,4 +182,6 @@ def executar(iid: int, flow_run_id: str | None = None) -> dict:
         fila_clima.disparar()
     if not cancelou and "chuvas" in fontes:
         fila_apac.disparar()
+    if not cancelou and "compesa" in fontes:
+        fila_compesa.disparar()
     return {"importacao": iid, "status": final}
