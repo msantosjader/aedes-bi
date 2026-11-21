@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from prefect import flow, get_run_logger, task
 from prefect.runtime import flow_run as contexto
 
-from . import apac, compesa, fila_apac, fila_clima, fila_compesa, importacao, infodengue, motores, openmeteo, qualidade
+from . import apac, compesa, fila_apac, fila_clima, fila_compesa, fila_infodengue, importacao, infodengue, motores, openmeteo, qualidade
 from .comum import hoje
 
 
@@ -142,8 +142,18 @@ def fluxo_fila_clima() -> dict:
 
 @flow(name="infodengue")
 def fluxo_infodengue(semanas: int = 12) -> dict:
-    r = {d: t_infodengue(d, semanas) for d in infodengue.DOENCAS}
+    with fila_infodengue.exclusao_diaria():
+        r = {d: t_infodengue(d, semanas) for d in infodengue.DOENCAS}
+        if not any(v.get('falhas') or v.get('municipios_falha') for v in r.values()):
+            fila_infodengue.marcar_diaria()
     get_run_logger().info("InfoDengue: %s", r)
+    return r
+
+
+@flow(name="fila-infodengue")
+def fluxo_fila_infodengue() -> dict:
+    r = fila_infodengue.processar()
+    get_run_logger().info("Fila InfoDengue: %s", r)
     return r
 
 

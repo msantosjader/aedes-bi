@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from . import compesa, fila_apac, fila_clima, fila_compesa, infodengue, motores, openmeteo, referencias
+from . import compesa, fila_apac, fila_clima, fila_compesa, fila_infodengue, infodengue, motores, openmeteo, referencias
 from .comum import conectar, hoje
 
 FONTE_REGISTRO = {"chuvas": "apac", "clima": "openmeteo", "compesa": "compesa", "infodengue": "infodengue"}
@@ -45,7 +45,8 @@ def planejar(fontes: list[str], ini: date, fim: date, abrangencia: str = "munici
         etapas += [("compesa", f"Calendário Compesa {a.year}", a, b) for a, b in reversed(list(_anos(ini - timedelta(days=14), fim_c)))]
         etapas += [("compesa", f"Relatório mensal Compesa {a.year}", a, b) for a, b in reversed(list(_anos(ini, fim)))]
     if "infodengue" in fontes:
-        etapas += [("infodengue", f"InfoDengue: {d}", ini, fim) for d in infodengue.DOENCAS]
+        etapas += [("infodengue", f"InfoDengue: {d} {a.year}", a, b)
+                   for a, b in reversed(list(_anos(ini, fim))) for d in infodengue.DOENCAS]
     return etapas
 
 
@@ -90,10 +91,7 @@ def _rodar(iid: int, eid: int, fonte: str, desc: str, a: date, b: date, prog, mu
         return fila_compesa.enfileirar(iid, eid, a, b, municipios, 'calendario')
     if fonte == "infodengue":
         alvo = list(pendentes or municipios)
-        r = infodengue.coletar_e_publicar(desc.split(": ")[1], a, b, alvo, prog)
-        if r.get("municipios_falha"):
-            raise FalhaParcial(r["municipios_falha"], len(alvo))
-        return r
+        return fila_infodengue.enfileirar(iid, eid, a, b, alvo, desc.split(": ")[1].split()[0])
     raise ValueError(f"fonte desconhecida: {fonte}")
 
 
@@ -184,4 +182,6 @@ def executar(iid: int, flow_run_id: str | None = None) -> dict:
         fila_apac.disparar()
     if not cancelou and "compesa" in fontes:
         fila_compesa.disparar()
+    if not cancelou and "infodengue" in fontes:
+        fila_infodengue.disparar()
     return {"importacao": iid, "status": final}
