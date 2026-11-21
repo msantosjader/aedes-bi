@@ -52,20 +52,20 @@ Plano de 21/11/2026. Ele organiza o histórico da GEVACZ e a passagem do trabalh
 
 ### Estado no banco
 
-O schema `vig` contém apenas o cadastro: `armadilha`, `armadilha_codigo`, `armadilha_local` e `pendencia_cadastro`. **Ele foi criado fora das migrações e ainda não está versionado.** As leituras de ovos **não** foram carregadas.
+O schema `vig` agora é versionado pela migração `036` e tem a estrutura final de armadilhas, códigos, locais, instalações e pendências. **Ele está vazio** até o ETL das tarefas O10 a O14 e O41 carregar os dados a partir dos originais. As leituras de ovos **não** foram carregadas.
 
-O banco ainda mostra 47 pendências e 31 posições pelo Excel, anteriores às regras finais desta seção e da seção 4. **Esse cadastro é provisório.** O ETL das tarefas O10 a O14 e O41 deve reconstruí-lo a partir dos arquivos originais, sem depender dos scripts avulsos.
+O cadastro anterior foi preservado sem alteração em `vig_provisorio`, com 2.871 armadilhas e as pendências antigas. Ele serve só para conferência e não deve ser usado em painéis ou no ETL final.
 
-Os scripts de geração e as listas de pendências estão em `base/ovitrampas/`, fora do Git.
+Os scripts avulsos, as listas de pendências e um backup do schema provisório estão em `base/ovitrampas/`, fora do Git.
 
 ### Relação com o plano de Pernambuco
 
-- As tarefas T30 a T32 estão concluídas, e a última migração da `main` é a `034`. As migrações deste plano começam na `035`, usada pela O04.
+- As tarefas T30 a T32 estão concluídas, e a última migração da `main` é a `034`. As migrações deste plano começam na `035`.
 - As frentes são independentes. Este plano não depende da T13 nem da carga histórica de Pernambuco (T18 e T19).
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Nenhuma carga de Pernambuco ou de leituras de ovos deve começar sem pedido explícito.
 
-**Próximo passo:** O05, versionar o cadastro de ovitrampas. As tarefas O02 a O04 estão concluídas.
+**Próximo passo:** O06, criar pessoas com matrícula e nome. As tarefas O01 a O05 e O38 estão concluídas.
 
 ## 4. Regras de dados
 
@@ -202,6 +202,9 @@ A palheta e a manutenção da EDL apontam para a **instalação**. Assim, o sist
 - Uma mudança não reprocessa o passado.
 - O código da armadilha continua o mesmo nos dois casos.
 - Se a data exata da mudança for desconhecida, registra-se o ciclo e a precisão da data.
+- O banco impede alterar ou apagar versões e instalações. Os registros passam por `vig.corrigir_local` e `vig.mudar_local_armadilha`.
+- `vig.local_da_armadilha` devolve o local de uma armadilha em uma data, sempre com a versão corrigida mais recente.
+- As EDLs usarão as mesmas tabelas de local na O09.
 
 ### Procedência
 
@@ -292,12 +295,12 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
 | O04 | Criar distritos, bairros, microáreas e relação com hexágonos | `feat/territorio-distritos` | Concluída: 8 DS, 94 bairros e 401 hexágonos com frações que somam 1 |
-| O05 | Versionar o cadastro `vig` | `feat/cadastro-ovitrampas` | Migração cria a estrutura final e substitui com segurança o schema provisório |
+| O05 | Versionar o cadastro `vig` | `feat/cadastro-ovitrampas` | Concluída: estrutura final na migração 036 e schema provisório preservado |
 | O06 | Criar pessoas com matrícula e nome | `feat/pessoas-matricula` | Grafias ligadas por alias, com conflitos em lista de revisão |
 | O07 | Criar ciclos e calendários | `feat/ciclos-calendario` | Ciclos de 2024 a 2026 com instalação e coleta previstas |
 | O08 | Criar palheta, visita, remessa, leitura e aprovação | `feat/modelo-palheta` | Restrições impedem duplicidade e autoaprovação |
 | O09 | Criar o modelo de EDL | `feat/modelo-edl` | Ponto, instalação, unidade e manutenção separados |
-| O38 | Criar locais versionados de ovitrampas e EDLs | `feat/locais-historico` | Correção e mudança de local testadas, sem perder versões |
+| O38 | Criar locais versionados de ovitrampas e EDLs | `feat/cadastro-ovitrampas` | Concluída junto com a O05: correção e mudança de local testadas, sem perder versões |
 | O39 | Criar a estrutura de procedência e processamento | `feat/procedencia` | Todo registro final leva à origem, à regra e à execução |
 
 ### Fase 2. Importação do histórico
