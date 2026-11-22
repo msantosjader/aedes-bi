@@ -1,3 +1,4 @@
+import { PALETAS } from "./paletas";
 import maplibregl, { type Map as MLMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -43,7 +44,8 @@ const cor = (c: Camada, p: Periodo): any => ["case", ["boolean", ["feature-state
 const CAMADAS_UNIDADE = ["uni-bairros", "uni-distritos"];
 const LINHAS_UNIDADE = ["uni-bairros-linha", "uni-distritos-linha"];
 // Unidades têm média de horas, e não os níveis por área. Azul continua significando mais água.
-const CLASSES_HORAS: [number, string, string][] = [[0, "#ee8a3c", "até 12 h"], [12, "#f2e6c2", "12 a 18 h"], [18, "#7db9e8", "18 a 23,9 h"], [23.9, "#0b5ea8", "24 h"]];
+const H = PALETAS.abastecimento.cores;
+const CLASSES_HORAS: [number, string, string][] = [[0, H[0], "até 12 h"], [12, H[1], "12 a 18 h"], [18, H[2], "18 a 23,9 h"], [23.9, H[3], "24 h"]];
 const corUnidade = (c: Camada, p: Periodo): any => c !== "abastecimento" ? cor(c, p) : ["case", ["==", ["feature-state", "v"], null], "#9aa6b5",
   ["step", ["to-number", ["feature-state", "v"]], CLASSES_HORAS[0][1], ...CLASSES_HORAS.slice(1).flatMap(([q, c]) => [q, c])]];
 

@@ -18,6 +18,10 @@ export const PALETAS = {
     quebras: [-50, -15, 15, 50],
     cores: ["#1b5fa8", "#8dbbe6", "#e7e7e3", "#f0a468", "#b13f0c"],
   },
+  // Casos: uma só matiz, com passos medidos também em daltonismo.
+  infodengue: { cores: ["#edf5fd", "#bcdaf5", "#7fb9ea", "#3b8bd3", "#125a9e", "#05234b"] },
+  // Horas de água: laranja para pouca água e azul para abastecimento contínuo.
+  abastecimento: { cores: ["#d9701f", "#f0d48e", "#6fb1e6", "#0b4f8f"] },
   semDado: "#acb0b6",
   contorno: "#40505f",
   superficies: { claro: "#ffffff", escuro: "#0e2038", mapa: "#f4f5f2" },
