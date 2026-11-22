@@ -112,16 +112,29 @@ class TestPlanejamento(unittest.TestCase):
         self.assertEqual(pendencias, [])
         self.assertEqual(relatorio["situacoes"], {"ovt_extraviada": 1, "sem_acesso": 1})
 
-    def test_contradicao_vira_pendencia_sem_leitura(self):
-        _, pendencias = self.planejar(longas=[longa(ovos=91.0, obs="F")])
-        self.assertEqual(pendencias[0]["tipo"], "status_sem_palheta_com_ovos")
+    def test_contradicao_conta_e_vai_para_conferencia(self):
+        relatorio, pendencias = self.planejar(longas=[longa(ovos=91.0, obs="F")])
+        self.assertEqual((pendencias, relatorio["situacoes"]["lida"]), ([], 2))
+        ajustes = s.listar_ajustes(s.registros_longos([longa(ovos=91.0, obs="F")], REFERENCIAS), REFERENCIAS)
+        self.assertEqual(ajustes[0]["tipo"], "status_sem_palheta_com_ovos")
+
+    def test_data_fora_do_ciclo_vira_estimada_com_original(self):
+        vizinhas = [self._registro(f"ABC200{i}", date(2026, 1, 28)) for i in range(1, 4)]
+        fora = self._registro("ABC2009", date(2026, 9, 1))
+        r = [x for x in s.aplicar_datas_propostas(vizinhas + [fora], REFERENCIAS) if x.codigo == "ABC2009"][0]
+        self.assertEqual((r.data.valor, r.data.original, r.data.classe, r.data.confianca), (date(2026, 1, 28), date(2026, 9, 1), "estimada", "baixa"))
+        self.assertIn("data_estimada_ciclo", r.data.regras)
+
+    def test_recuperada_nunca_fica_antes_do_ciclo(self):
+        self.assertEqual(s.primeira_data_depois(date(2025, 1, 3), date(2024, 6, 27)), date(2025, 1, 3))
+        self.assertEqual(s.primeira_data_depois(date(2024, 1, 3), date(2024, 6, 27)), date(2025, 1, 3))
+        self.assertEqual(s.primeira_data_depois(date(2026, 10, 15), date(2025, 4, 16)), date(2025, 10, 15))
 
     def test_pendencia_informa_celulas_da_planilha(self):
         linha = lei.LinhaLonga("b.xlsx", "CICLO 1", 8, 2026, 2, "II", "CENTRO", "CENTRO 1", "ANA", "7", "ABC2001", date(2026, 2, 12), None, None,
                                None, "TEC", None, None, 91.0, "F", (8, 15, 16))
-        _, pendencias = self.planejar(longas=[linha])
-        p = pendencias[0]
-        self.assertEqual((p["celula_data"], p["celula_ovos"], p["celula_obs"], p["valor_ovos"], p["valor_obs"]), ("I8", "P8", "Q8", "91", "F"))
+        p = s.listar_ajustes(s.registros_longos([linha], REFERENCIAS), REFERENCIAS)[0]
+        self.assertEqual((p["celula_data"], p["celula_ovos"], p["celula_obs"], p["valor_ovos"], p["valor_obs"]), ("I8", "P8", "Q8", 91, "F"))
 
     def test_celulas_de_aba_com_tres_colunas_por_ciclo(self):
         linhas = [["BAIRRO", "AGENTE", "", "QT", "ID. OVT", "", "DATA", "NÚMERO OVOS", "OBS", "DATA", "NÚMERO OVOS", "OBS"],
@@ -136,6 +149,26 @@ class TestPlanejamento(unittest.TestCase):
         r = s.registros_largos(lei.linhas_largas(linhas, "a.xls", "CENTRO", 2026, "II"), REFERENCIAS)[0]
         c = s.celulas_excel(r)
         self.assertEqual((c["celula_data"], c["celula_ovos"], c["celula_obs"], c["valor_ovos"]), ("H2", "I2", "", 201))
+
+    def _registro(self, codigo, data, agente="ANA/12.345-6", obs="", ciclo=1):
+        return s.registros_largos([larga(codigo, celulas=[celula(ciclo, data, 10.0, obs)], agente=agente)], REFERENCIAS)[0]
+
+    def test_proposta_usa_vizinhas_do_mesmo_agente(self):
+        vizinhas = [self._registro(f"ABC200{i}", date(2026, 1, 28)) for i in range(1, 4)]
+        fora = self._registro("ABC2009", date(2026, 9, 1))
+        p = s.propor_datas(vizinhas + [fora], REFERENCIAS)[("ABC2009", 2026, 1)]
+        self.assertEqual((p["data_proposta"], p["base_proposta"], p["vizinhas_na_data"]), (date(2026, 1, 28), "mesmo_agente", "3 de 3"))
+
+    def test_proposta_usa_calendario_sem_vizinhas_suficientes(self):
+        fora = self._registro("ABC2009", date(2026, 9, 1))
+        p = s.propor_datas([self._registro("ABC2001", date(2026, 1, 28)), fora], REFERENCIAS)[("ABC2009", 2026, 1)]
+        self.assertEqual((p["data_proposta"], p["base_proposta"]), (date(2026, 1, 29), "calendario"))
+
+    def test_proposta_mantem_data_da_recuperada(self):
+        vizinhas = [self._registro(f"ABC200{i}", date(2026, 1, 28)) for i in range(1, 4)]
+        fora = self._registro("ABC2009", date(2026, 9, 1), obs="REC")
+        p = s.propor_datas(vizinhas + [fora], REFERENCIAS)[("ABC2009", 2026, 1)]
+        self.assertEqual((p["data_proposta"], p["base_proposta"]), (date(2026, 9, 1), "mantida_recuperada"))
 
     def test_relatorio_nao_tem_nome_de_pessoa(self):
         relatorio, pendencias = self.planejar()

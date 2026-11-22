@@ -19,7 +19,7 @@ from .comum import conectar
 from .gevacz_cadastro import Posicao, _bairros_oficiais, resolver_posicoes
 from .gevacz_leitores import Fonte, LinhaGeorreferenciamento, LinhaLarga, LinhaLonga, PontoShapefile
 from .gevacz_normaliza import normalizar_bairro, normalizar_codigo, texto_chave
-from .gevacz_simulacao import (Registro, _distritos_oficiais, consolidar_registros, planejar, registros_largos,
+from .gevacz_simulacao import (Registro, _distritos_oficiais, planejar, preparar_registros, registros_largos,
                                registros_longos)
 from .pessoas import Pessoa, consolidar, separar
 from .procedencia import VERSAO_REGRAS, processamento
@@ -78,7 +78,7 @@ def aplicar_decisoes(registros: list[Registro], posicoes: dict[str, Posicao], de
         if decisao:
             if "n_ovos" in decisao:
                 n = int(decisao["n_ovos"])
-                r = replace(r, status=replace(r.status, situacao="lida", resultado="realizada", n_ovos=n, examinada=True, positiva=n > 0,
+                r = replace(r, status=replace(r.status, situacao="lida", resultado="realizada", n_ovos=n, examinada=not r.status.recuperada, positiva=n > 0 and not r.status.recuperada,
                                               destino="aceito", motivo=None, regras=r.status.regras + ("decisao_manual",)))
             if "data_coleta" in decisao:
                 valor = date.fromisoformat(str(decisao["data_coleta"]))
@@ -106,7 +106,7 @@ def destino_registro(r: Registro) -> tuple[str, str | None]:
         return "pendencia", r.status.motivo or "status"
     if r.status.destino == "aceito_alerta":
         return "aceito_alerta", r.status.motivo or "alerta"
-    if r.data.classe in ("alerta", "recuperacao_tardia"):
+    if r.data.classe in ("alerta", "recuperacao_tardia", "estimada"):
         return "aceito_alerta", f"data_{r.data.classe}"
     if r.alertas:
         return "aceito_alerta", ",".join(r.alertas)
@@ -146,7 +146,7 @@ def montar_plano(largas: list[LinhaLarga], longas: list[LinhaLonga], geo: list[L
                  bairros: dict, distritos: dict[str, str], referencias: dict, decisoes: list[Decisao]) -> Plano:
     relatorio, pendencias = planejar(largas, longas, geo, pontos, bairros, distritos, referencias)
     brutos = registros_largos(largas, referencias) + registros_longos(longas, referencias)
-    registros, _, _ = consolidar_registros(brutos)
+    registros, _, _ = preparar_registros(brutos, referencias)
     posicoes, _ = resolver_posicoes(geo, pontos, bairros)
     registros, posicoes = aplicar_decisoes(registros, posicoes, decisoes)
 

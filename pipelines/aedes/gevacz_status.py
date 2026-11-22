@@ -45,15 +45,15 @@ def codigo_legenda(texto: str | None) -> tuple[str, int | None]:
 
 def _resultado(codigo: str, n_ovos, original, tem_data: bool, ano_rec, regras: list[str], alerta: str | None) -> StatusTratado:
     def criar(situacao, resultado, destino, motivo, ovos=None, tipo="coleta", recuperada=False):
-        return StatusTratado(situacao, resultado, tipo, recuperada, ano_rec, ovos, original, ovos is not None,
-                             bool(ovos), destino, motivo, tuple(dict.fromkeys(regras)))
+        return StatusTratado(situacao, resultado, tipo, recuperada, ano_rec, ovos, original, ovos is not None and not recuperada,
+                             bool(ovos) and not recuperada, destino, motivo, tuple(dict.fromkeys(regras)))
 
     if codigo in SEM_ACESSO or codigo == "E":
         situacao = "ovt_extraviada" if codigo == "E" else "sem_acesso"
         resultado = "ovt_extraviada" if codigo == "E" else SEM_ACESSO[codigo]
         if n_ovos is not None:
             regras.append("status_contradicao")
-            return criar(situacao, resultado, "pendencia", "status_sem_palheta_com_ovos")
+            return criar("lida", "realizada", "aceito_alerta", "status_sem_palheta_com_ovos", n_ovos)
         return criar(situacao, resultado, "aceito_alerta" if alerta else "aceito", alerta)
     if codigo == "REC":
         if n_ovos is not None:
@@ -68,8 +68,8 @@ def _resultado(codigo: str, n_ovos, original, tem_data: bool, ano_rec, regras: l
         return criar("lida", "realizada", "aceito_alerta" if motivo else "aceito", motivo, n_ovos)
     if codigo == "OUTRO":
         regras.append("status_observacao_invalida")
-        return criar("recolhida" if tem_data else "planejada", "sem_informacao", "pendencia", "observacao_fora_da_legenda")
-    return criar("recolhida" if tem_data else "planejada", "sem_informacao", "pendencia", "sem_contagem")
+        return criar("recolhida" if tem_data else "planejada", "sem_informacao", "aceito_alerta", "observacao_fora_da_legenda")
+    return criar("recolhida" if tem_data else "planejada", "sem_informacao", "aceito_alerta", "sem_contagem")
 
 
 def tratar_status(observacao: str | None, ovos: float | None, ovos_texto: str | None = None, tem_data: bool = True,
@@ -82,8 +82,8 @@ def tratar_status(observacao: str | None, ovos: float | None, ovos_texto: str | 
     original = None if ovos is None else str(n_ovos)
     if ovos is None and ovos_texto:
         original = ovos_texto
-        if re.fullmatch(r"\d+\.?", ovos_texto.strip()):
-            n_ovos = int(ovos_texto.strip().rstrip("."))
+        if re.fullmatch(r"\d+(\.0*)?", ovos_texto.strip()):
+            n_ovos = int(ovos_texto.strip().split(".")[0])
             regras.append("ovos_texto")
             alerta = "ovos_em_texto"
         else:
@@ -93,9 +93,12 @@ def tratar_status(observacao: str | None, ovos: float | None, ovos_texto: str | 
                 regras.append("status_em_coluna_trocada")
             elif trocado in LEGENDA and trocado != codigo:
                 regras.append("status_contradicao")
-                situacao = "ovt_extraviada" if codigo == "E" else "sem_acesso" if codigo in SEM_ACESSO else "recolhida"
-                return StatusTratado(situacao, SEM_ACESSO.get(codigo, "sem_informacao"), "coleta", False, ano_rec, None,
-                                     original, False, False, "pendencia", "status_conflitante", tuple(regras))
+                if "REC" in (trocado, codigo):
+                    codigo, alerta = "REC", "status_conflitante"
+                else:
+                    situacao = "ovt_extraviada" if codigo == "E" else "sem_acesso" if codigo in SEM_ACESSO else "recolhida"
+                    return StatusTratado(situacao, SEM_ACESSO.get(codigo, "sem_informacao"), "coleta", False, ano_rec, None,
+                                         original, False, False, "pendencia", "status_conflitante", tuple(regras))
     if codigo == "VAZIO" and n_ovos is None and data_texto:
         trocado, ano = codigo_legenda(data_texto)
         if trocado in LEGENDA:
@@ -121,7 +124,7 @@ def simular() -> dict:
         contagem["registros"] += 1
         contagem["examinadas"] += tratado.examinada
         contagem["positivas"] += tratado.positiva
-        contagem["ovos"] += tratado.n_ovos or 0
+        contagem["ovos"] += (tratado.n_ovos or 0) if tratado.examinada else 0
 
     for linha in fonte.planilhas_largas():
         chave = (linha.ano, normalizar_codigo(linha.id_original).chave)

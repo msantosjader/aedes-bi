@@ -24,11 +24,13 @@ class TestClassificacao(unittest.TestCase):
         itens = [item("A", 100.0, linha=1), item("B", 10.0, linha=2), item("A", 100.0, linha=3)]
         self.assertEqual(c.classificar(70.0, itens), "linha_duplicada")
 
-    def test_ovos_em_registro_fechado(self):
-        self.assertEqual(c.classificar(60.0, [item("A", 20.0), item("B", 100.0, "F")]), "status_com_ovos")
+    def test_ovos_em_registro_fechado_contam(self):
+        self.assertEqual(c.classificar(60.0, [item("A", 20.0), item("B", 100.0, "F")]), "igual")
 
-    def test_recuperadas_fora(self):
-        self.assertEqual(c.classificar(20.0, [item("A", 20.0), item("B", 100.0, "REC")]), "recuperadas_fora")
+    def test_recuperadas_ficam_fora_do_indicador(self):
+        itens = [item("A", 20.0), item("B", 100.0, "REC")]
+        self.assertEqual(c.classificar(20.0, itens), "igual")
+        self.assertEqual(c.classificar(60.0, itens), "recuperadas_incluidas")
 
     def test_rodape_incoerente(self):
         rodape = c.Rodape(15.0, None, 120.0)

@@ -50,7 +50,7 @@ class TestDestino(unittest.TestCase):
     def test_destinos(self):
         self.assertEqual(e.destino_registro(registro()), ("aceito", None))
         self.assertEqual(e.destino_registro(registro(ovos=None, obs="REC"))[0], "aceito_alerta")
-        self.assertEqual(e.destino_registro(registro(ovos=91.0, obs="F")), ("pendencia", "status_sem_palheta_com_ovos"))
+        self.assertEqual(e.destino_registro(registro(ovos=91.0, obs="F")), ("aceito_alerta", "status_sem_palheta_com_ovos"))
         self.assertEqual(e.destino_registro(registro(data=date(2026, 9, 1))), ("pendencia", "data_fora_do_ciclo"))
 
 

@@ -39,7 +39,7 @@ Plano de 21/11/2026. Ele organiza o histórico da GEVACZ e a passagem do trabalh
 | Item | Resultado |
 |---|---:|
 | Ovitrampas | 2.871 |
-| Leituras com ovos em 2024 | 56.943 |
+| Leituras com ovos em 2024 | 56.945 |
 | Leituras com ovos em 2025 | 56.968 |
 | Leituras com ovos em 2026 | 29.462 |
 | Códigos históricos ligados ao código atual | 278 |
@@ -128,15 +128,18 @@ Fora do shapefile, a posição é validada pela rua do endereço, pelo bairro e 
 | Até 20 dias da referência | 142.986 | Aceita |
 | De 21 a 30 dias | 719 | Aceita com alerta |
 | Palheta recuperada, até 120 dias depois | 496 | Aceita com alerta |
-| Demais casos | 184 | Revisão humana, fora das análises |
+| Recuperada mais tarde, com data legível | 21 | Mantém a data digitada, com confiança baixa |
+| Demais datas incompatíveis com o ciclo | 163 | Data estimada, com confiança baixa |
 
 O ano foi corrigido em **12.369** datas: 4.528 em 2024 e 7.841 em 2025. Em 2026, nenhuma.
 
 - Coletas de janeiro nos últimos ciclos pertencem legitimamente ao ano seguinte.
 - Recuperação tardia não é erro: das 680 datas a mais de 30 dias, 496 são palhetas recuperadas dentro do limite.
-- **Mês errado e inversão de dia e mês não são corrigidos automaticamente**, porque quase qualquer data encontraria um ciclo compatível.
+- **Data estimada:** usa a data mais comum do mesmo agente e bairro no ciclo, depois a do bairro e, por fim, a do calendário. As vizinhas precisam ser ao menos 3, com maioria na mesma data. Foram 104, 33 e 26 casos, respectivamente.
+- O sistema não tenta adivinhar se o erro foi no dia ou no mês. O valor digitado fica guardado.
+- Uma palheta recuperada nunca recebe data anterior ao ciclo.
 - Texto só é aceito no formato dia/mês, como `16/;12`. Das 46 datas em texto, 9 foram aproveitadas.
-- A data em revisão não entra nas análises, mas o original e a sugestão ficam guardados.
+- Nenhuma data bloqueia a carga. Os 184 ajustes ficam em `base/ovitrampas/simulacao/simulacao_ajustes.csv`, com célula, valor digitado, data usada e base, para conferência quando possível.
 - Em 2026, 819 etapas do fluxo estão fora de ordem. Elas geram alerta e não são alteradas.
 
 ### Status
@@ -156,20 +159,22 @@ Resultado da simulação em **152.515 registros** de armadilha por ciclo:
 | Destino | Registros | Exemplo |
 |---|---:|---|
 | Aceito | 151.469 | Leitura, fechado, recusado, desocupado ou extraviada |
-| Aceito com alerta | 1.031 | Recuperada sem contagem, leitura sem data ou observação fora da legenda |
-| Pendência | 15 | Status contraditório ou registro sem contagem |
+| Aceito com alerta | 1.046 | Recuperada sem contagem, leitura sem data, status contraditório ou sem leitura |
+| Pendência | 0 | |
 
 | Ano | Examinadas | Positivas | IPO | IDO | IDV |
 |---|---:|---:|---:|---:|---:|
-| 2024 | 56.940 | 56.278 | 98,84% | 201,67 | 199,33 |
-| 2025 | 56.967 | 56.194 | 98,64% | 234,85 | 231,67 |
-| 2026, ciclos 1 a 12 | 29.462 | 28.966 | 98,32% | 203,96 | 200,52 |
+| 2024 | 54.989 | 54.354 | 98,85% | 201,16 | 198,83 |
+| 2025 | 54.904 | 54.157 | 98,64% | 234,21 | 231,02 |
+| 2026, ciclos 1 a 12 | 28.782 | 28.293 | 98,30% | 202,69 | 199,25 |
 
-- São **143.369 leituras válidas**. As 143.373 contagens originais perdem 5 com status contraditório e ganham 1 gravada como texto (`646.`).
-- Fechado ou extraviado **com ovos** vai para pendência. A contagem fica preservada, mas não entra nos indicadores até a revisão.
+- São **143.375 leituras guardadas**. Delas, **138.675 entram nos indicadores** e **4.700 de palhetas recuperadas ficam fora**.
+- **Decisão sobre recuperadas:** elas não entram em IPO, IDO e IDV, porque ficaram fora do período correto de coleta e sem manutenção, o que pode distorcer a contagem para qualquer lado. A leitura e a marca `recuperada` ficam guardadas, e a regra pode ser revista.
+- Fechado ou extraviado **com ovos** (5 casos) mantém a contagem, com alerta, porque a palheta foi lida.
+- Registro sem contagem e sem status útil fica como **sem leitura**, em perdas.
+- `F` junto com `REC` (`IBU8036`) é tratado como recuperada sem contagem.
 - Observação fora da legenda, como `+` ou um número, **não invalida a contagem**. Ela segue com alerta.
-- As 1.009 recuperadas sem contagem ficam fora do denominador e aparecem em perdas.
-- Os indicadores anuais são conferência da simulação. A conciliação oficial com os consolidados é a O14.
+- As 1.010 recuperadas sem contagem ficam fora do denominador e aparecem em perdas.
 
 `QT` é o **quarteirão**.
 
@@ -183,11 +188,11 @@ Fórmulas das [Diretrizes Nacionais de 2025](https://bvsms.saude.gov.br/bvs/publ
 | **IDO** | ovos / armadilhas positivas, **sem multiplicar por 100** |
 | **IDV** | ovos / armadilhas examinadas, positivas ou não |
 
-- O “× 100” do IDO no slide do treinamento não é usado. A fórmula sem multiplicação reproduz 93,15% das 3.035 células bairro-ciclo dos consolidados de 2024 e 2025.
+- O “× 100” do IDO no slide do treinamento não é usado. Com o mesmo critério dos resumos, que incluem recuperadas, a fórmula sem multiplicação reproduz 97,23% das 3.035 células bairro-ciclo dos consolidados de 2024 e 2025.
 - **Positiva:** contagem maior que zero.
 - **Negativa:** contagem igual a zero. Entra como examinada, conforme as notas técnicas.
-- **Examinada:** palheta com contagem válida, inclusive zero.
-- **Recuperada com contagem:** entra em IPO, IDO e IDV, no ciclo da linha da planilha. A decisão é reversível: toda palheta guarda a marca `recuperada`, e os indicadores podem ser recalculados sem ela.
+- **Examinada:** palheta com contagem válida, inclusive zero, **exceto recuperada**.
+- **Recuperada:** não entra em IPO, IDO e IDV. A leitura e a marca `recuperada` ficam guardadas, e os indicadores podem ser recalculados se a regra mudar.
 - **Sem contagem:** fechado, recusado, desocupado, extraviada, seca ou recuperada sem ovos não entram no denominador e aparecem em cobertura e perdas. As fontes mandam registrar essas intercorrências, mas não definem o denominador. Esta é uma decisão do projeto.
 - Um hexágono sem armadilha aparece como “sem armadilha”, nunca como zero.
 
@@ -326,7 +331,7 @@ AEDES_VERSAO=$(git rev-parse --short HEAD) docker compose run --rm --no-deps \
 |---|---:|
 | Armadilhas | 2.871 |
 | Códigos originais ligados | 3.149, sem código inválido |
-| Leituras 2024 / 2025 / 2026 | 56.943 / 56.968 / 29.462 |
+| Leituras 2024 / 2025 / 2026 | 56.945 / 56.968 / 29.462 |
 | Posições pelo shapefile | 2.867 |
 | Posições pelo Excel validado no bairro | 4 |
 | Sem posição | 0 |
@@ -340,14 +345,14 @@ AEDES_VERSAO=$(git rev-parse --short HEAD) docker compose run --rm --no-deps \
 
 ### Simulação da importação
 
-`python -m aedes.gevacz_simulacao --saida <pasta>` combina código, posição, data, status e pessoa, e informa o que entraria em cada tabela. O relatório e a lista de pendências ficam em `base/ovitrampas/simulacao/`, fora do Git.
+`python -m aedes.gevacz_simulacao --saida <pasta>` combina código, posição, data, status e pessoa, e informa o que entraria em cada tabela. O relatório, as pendências e os ajustes para conferência ficam em `base/ovitrampas/simulacao/`, fora do Git.
 
 | Tabela | Registros previstos |
 |---|---:|
 | `vig.armadilha`, `vig.local`, `vig.local_versao` e `vig.armadilha_instalacao` | 2.871 cada |
 | `vig.armadilha_codigo` | 3.149 |
 | `vig.palheta` e `vig.visita` | 152.515 cada |
-| `vig.leitura` | 143.369 |
+| `vig.leitura` | 143.375, sendo 138.675 nos indicadores |
 | `vig.armadilha_responsavel` | 5.398 períodos |
 | `org.pessoa` / `org.pessoa_alias` | 723 / 1.133 |
 | `ref.microarea` | 116 |
@@ -356,12 +361,12 @@ AEDES_VERSAO=$(git rev-parse --short HEAD) docker compose run --rm --no-deps \
 | Destino da palheta | Registros |
 |---|---:|
 | Aceito | 149.325 |
-| Aceito com alerta | 2.992 |
-| Pendência | 198 |
+| Aceito com alerta | 3.190 |
+| Pendência | 0 |
 
 - As 11 verificações passaram: totais, posição, bairro, distrito, ciclo, conflitos e registros divergentes.
 - Linhas repetidas da mesma armadilha contam uma vez. O ETL mantém a linha mais completa e desconsidera a linha sem valor. Em `SJS1002` e `SJS1003` (2024), as linhas 41 e 42 têm agente e são as usadas; as linhas 23 e 24 têm os mesmos valores, sem agente.
-- Uma palheta pode ter pendência de data e de status. Por isso há 199 itens de pendência em 198 palhetas.
+- Nenhuma palheta fica bloqueada. Os 210 ajustes aplicados ficam em `simulacao_ajustes.csv` para conferência opcional.
 - 178 grafias de pessoas ficam para revisão, sem impedir a carga das leituras.
 - O relatório não contém nomes nem matrículas.
 
@@ -371,26 +376,27 @@ AEDES_VERSAO=$(git rev-parse --short HEAD) docker compose run --rm --no-deps \
 
 | Comparação | Resultado |
 |---|---:|
-| IDO por bairro e ciclo igual ao consolidado | 2.827 de 3.035 (93,15%) |
-| Total de ovos igual ao rodapé da aba | 4.043 de 4.059 (99,61%) |
-| Ovos nos ciclos do consolidado | 19.452.741 nas linhas e 19.384.075 no consolidado (+0,35%) |
+| IDO igual ao consolidado, com nossa regra sem recuperadas | 1.792 de 3.035 (59,04%) |
+| IDO igual ao consolidado, no critério dele ou com a diferença só pelas recuperadas | 2.951 de 3.035 (97,23%) |
+| Total de ovos igual ao rodapé da aba | 4.049 de 4.059 (99,75%) |
+| Ovos nos ciclos do consolidado, incluindo recuperadas | 19.454.065 nas linhas e 19.384.075 no consolidado (+0,36%) |
 | Armadilhas por bairro e ano iguais | 165 de 168 |
 
-| Causa das 208 diferenças de IDO | Células |
+| Causa das 1.243 diferenças de IDO | Células |
 |---|---:|
-| Consolidado sem leituras recuperadas presentes na planilha | 120 |
+| **Resumo inclui recuperadas, e nossa regra não** | 1.159 |
 | Consolidado difere do rodapé, que confere com as linhas | 46 |
-| Compatível com uma leitura a menos no consolidado | 21 |
+| Compatível com uma leitura a menos no consolidado | 22 |
 | Consolidado com zero em ciclo que tem leituras | 7 |
-| Resumo contou ovos de registro fechado ou extraviado | 4 |
 | IDO do rodapé incoerente com o total da aba | 3 |
 | Data digitada na coluna de ovos e somada como ovos | 2 |
-| Sem causa identificada | 5 |
+| Sem causa identificada | 4 |
 
+- **Nosso IDO será diferente do publicado pela GEVACZ na maior parte das células com recuperadas.** A diferença é intencional. No ano, o IDO muda de 201,67 para 201,16 em 2024, de 234,85 para 234,21 em 2025 e de 203,96 para 202,69 em 2026.
 - As causas são testes numéricos. Elas indicam a explicação provável, sem confirmar o que ocorreu na digitação.
 - Os consolidados usam vínculos externos para os rodapés das planilhas e guardam o último valor salvo. Em Ibura III, ciclo 1 de 2024, a célula `C80` aponta para `'[8]IBURA 3'!G43`, mas guarda 142,40, enquanto `G43` hoje vale 348,59. **Confirmado como erro do consolidado: vale 348,59.** Ao abrir o arquivo, não atualize os vínculos se quiser ver o valor original.
 - Os consolidados só cobrem até o ciclo 18 de 2024 e o ciclo 19 de 2025. Os ciclos seguintes são conferidos pelos rodapés.
-- A conciliação encontrou 16 abas com uma coluna a menos, que o leitor não lia. Após a correção, os totais passaram a 152.515 palhetas e 143.369 leituras válidas.
+- A conciliação encontrou 16 abas com uma coluna a menos, que o leitor não lia. Após a correção, os totais passaram a 152.515 palhetas e 143.375 leituras guardadas.
 
 ### ETL automático
 
@@ -499,11 +505,11 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 | O40 | **Subir os arquivos históricos da GEVACZ para o object storage** | `feat/gevacz-bronze` | Concluída: 961 arquivos e 709 conteúdos únicos, em área privada, com manifesto, hash e releitura |
 | O10 | Implementar leitores e normalização de IDs e coordenadas | `feat/gevacz-leitores` | Concluída: leem do RustFS e reproduzem 2.871 armadilhas, 3.149 códigos, 143.373 contagens e 2.871 posições em simulação |
 | O11 | Implementar a correção de datas | `feat/gevacz-datas` | Concluída: 144.385 datas tratadas em simulação, 99,87% utilizáveis e original preservado |
-| O12 | Implementar o mapeamento de status | `feat/gevacz-status` | Concluída: 152.515 registros com destino, 143.369 leituras válidas e 15 pendências |
+| O12 | Implementar o mapeamento de status | `feat/gevacz-status` | Concluída: 152.515 registros com destino, 143.375 leituras guardadas e nenhuma pendência |
 | O13 | Criar a simulação de importação | `feat/gevacz-simulacao` | Concluída: relatório completo, 11 verificações aprovadas e nada gravado nas tabelas finais |
-| O14 | Conciliar com os consolidados | `analise/gevacz-conciliacao` | Concluída: 93,15% das células iguais e 203 das 208 diferenças com causa provável |
+| O14 | Conciliar com os consolidados | `analise/gevacz-conciliacao` | Concluída: 97,23% das células compatíveis e 1.239 das 1.243 diferenças com causa provável |
 | O41 | Orquestrar o ETL completo no Prefect | `feat/gevacz-etl` | Concluída: `gevacz-etl/manual` ensaia e desfaz por padrão, repete sem duplicar e preserva decisões manuais |
-| O15 | **Carregar as leituras pelo ETL, com autorização** | `feat/gevacz-carga` | 143.369 leituras válidas e pendências com origem rastreável, em carga idempotente |
+| O15 | **Carregar as leituras pelo ETL, com autorização** | `feat/gevacz-carga` | 143.375 leituras guardadas, 138.675 nos indicadores, com origem rastreável e carga idempotente |
 | O16 | Importar as EDLs | `feat/gevacz-edls` | Detalhe conciliado com o resumo da planilha (379 locais e 1.431 unidades) por DS, sem inventar datas de instalação ou retirada |
 
 ### Fase 3. Processamento
