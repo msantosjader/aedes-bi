@@ -299,6 +299,8 @@ function DialogoFichas({ lista, onFechar, onImprimir }: { lista: Palheta[]; onFe
 const TITULOS: Record<TelaOperacao, string> = { painel: "Painel do ciclo", recebimento: "Recebimento", ciclos: "Ciclos", laboratorio: "Laboratório", conferencia: "Conferência", pendencias: "Pendências", manutencao: "Manutenção EDL" };
 
 /** Telas de trabalho da demonstração. Usam dados fictícios e não alimentam os painéis. */
+const INTERVALO_PAINEL = 30000;
+
 export default function OperacaoDemo({ tela }: { tela: TelaOperacao }) {
   const [estado, setEstado] = useState<{ atipico: number; ciclos: Ciclo[] } | null>(null);
   const [lista, setLista] = useState<Palheta[]>([]);
@@ -308,21 +310,41 @@ export default function OperacaoDemo({ tela }: { tela: TelaOperacao }) {
   const [dialogoFicha, setDialogoFicha] = useState(false);
   const [impressao, setImpressao] = useState<{ bairros: string[]; tipo: "ovt" | "recuperacao" } | null>(null);
   const mudou = () => setVersao((v) => v + 1);
-  useEffect(() => {
-    let vivo = true;
-    chamar<{ atipico: number; ciclos: Ciclo[] }>("/estado").then(async (e) => {
+  const [atualizadoEm, setAtualizadoEm] = useState<Date | null>(null), [semConexao, setSemConexao] = useState(false), [buscando, setBuscando] = useState(false);
+  const pedido = useRef(0);
+  const carregar = async (automatico: boolean) => {
+    const n = ++pedido.current;
+    setBuscando(true);
+    try {
+      const e = await chamar<{ atipico: number; ciclos: Ciclo[] }>("/estado");
       const c = e.ciclos.find((x) => x.status === "aberto");
       const [p, r] = await Promise.all([c ? chamar<Palheta[]>(`/ciclos/${c.id}/palhetas`) : Promise.resolve([] as Palheta[]), chamar<{ pendentes: Palheta[]; recuperadas: Palheta[] }>("/recuperacoes")]);
-      if (vivo) { setEstado(e); setLista(p); setRec(r); }
-    }).catch((x) => { if (vivo) setErro(x.message); });
-    return () => { vivo = false; };
-  }, [versao, tela]);
+      if (n !== pedido.current) return;
+      setEstado(e); setRec(r); setAtualizadoEm(new Date()); setSemConexao(false);
+      setLista((atual) => (JSON.stringify(atual) === JSON.stringify(p) ? atual : p)); // Sem mudança, o mapa não é redesenhado.
+    } catch (x) {
+      if (n !== pedido.current) return;
+      setSemConexao(true);
+      if (!automatico) setErro((x as Error).message);
+    } finally {
+      if (n === pedido.current) setBuscando(false);
+    }
+  };
+  useEffect(() => { carregar(false); return () => { pedido.current++; }; }, [versao, tela]);
+  useEffect(() => {
+    if (tela !== "painel") return;
+    const atualizar = () => { if (!document.hidden) carregar(true); };
+    const t = setInterval(atualizar, INTERVALO_PAINEL);
+    document.addEventListener("visibilitychange", atualizar);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", atualizar); };
+  }, [tela]);
   const cicloAberto = estado?.ciclos.find((c) => c.status === "aberto"), aberto = !!cicloAberto;
   return <div class="pagina vigilancia operacao-demo">
     <header><p class="vig-sobre">Operação do ciclo</p><h1>{TITULOS[tela]}</h1></header>
     <p class="op-demo-aviso" role="note"><b>Uso local, sem login.</b> Mostra endereços reais. Os registros ficam à parte e não alteram o cadastro, os indicadores oficiais nem os painéis.</p>
     {erro && <p class="alerta" role="alert">{erro}</p>}
-    {!estado ? <p class="vazio" role="status">Carregando…</p> : tela === "manutencao" ? <VisitasEdl setErro={setErro} /> : tela === "painel" ? (cicloAberto ? <PainelCiclo lista={lista} titulo={`Ciclo ${cicloAberto.numero} de ${cicloAberto.ano}`} /> : <section class="cartao"><p class="vazio">Nenhum ciclo aberto. <a href="#ciclos">Abrir um ciclo</a></p></section>) : tela === "recebimento" ? (aberto ? <Recebimento lista={[...lista, ...rec.recuperadas]} onMudou={mudou} setErro={setErro} /> : <section class="cartao"><p class="vazio">Nenhum ciclo aberto. <a href="#ciclos">Abrir um ciclo</a></p></section>) : tela === "ciclos" ? <Ciclos ciclos={estado.ciclos} onMudou={mudou} setErro={setErro} onImprimir={() => setDialogoFicha(true)} /> : !aberto ? <section class="cartao"><p class="vazio">Nenhum ciclo aberto. <a href="#ciclos">Abrir um ciclo</a></p></section> : tela === "laboratorio" ? <Laboratorio lista={[...lista, ...rec.recuperadas]} atipico={estado.atipico} onMudou={mudou} setErro={setErro} /> : tela === "conferencia" ? <Conferencia lista={lista} atipico={estado.atipico} onMudou={mudou} setErro={setErro} /> : <Pendencias lista={lista} anteriores={rec.pendentes} onMudou={mudou} setErro={setErro} />}
+    {tela === "painel" && cicloAberto && atualizadoEm && <div class="op-atualizacao"><span class={semConexao ? "falha" : ""} role={semConexao ? "alert" : undefined}>{semConexao ? `Sem conexão. Mostrando os dados de ${atualizadoEm.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.` : `Atualizado às ${atualizadoEm.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} · atualiza a cada 30 segundos`}</span><button type="button" disabled={buscando} onClick={() => carregar(false)}>{buscando ? "Atualizando…" : "Atualizar agora"}</button></div>}
+    {!estado ? <p class="vazio" role="status">Carregando…</p> : tela === "manutencao" ? <VisitasEdl setErro={setErro} /> : tela === "painel" ? (cicloAberto ? <PainelCiclo atualizacao={atualizadoEm?.getTime() ?? 0} lista={lista} titulo={`Ciclo ${cicloAberto.numero} de ${cicloAberto.ano}`} /> : <section class="cartao"><p class="vazio">Nenhum ciclo aberto. <a href="#ciclos">Abrir um ciclo</a></p></section>) : tela === "recebimento" ? (aberto ? <Recebimento lista={[...lista, ...rec.recuperadas]} onMudou={mudou} setErro={setErro} /> : <section class="cartao"><p class="vazio">Nenhum ciclo aberto. <a href="#ciclos">Abrir um ciclo</a></p></section>) : tela === "ciclos" ? <Ciclos ciclos={estado.ciclos} onMudou={mudou} setErro={setErro} onImprimir={() => setDialogoFicha(true)} /> : !aberto ? <section class="cartao"><p class="vazio">Nenhum ciclo aberto. <a href="#ciclos">Abrir um ciclo</a></p></section> : tela === "laboratorio" ? <Laboratorio lista={[...lista, ...rec.recuperadas]} atipico={estado.atipico} onMudou={mudou} setErro={setErro} /> : tela === "conferencia" ? <Conferencia lista={lista} atipico={estado.atipico} onMudou={mudou} setErro={setErro} /> : <Pendencias lista={lista} anteriores={rec.pendentes} onMudou={mudou} setErro={setErro} />}
     {tela === "ciclos" && cicloAberto && dialogoFicha && <DialogoFichas lista={lista} onFechar={() => setDialogoFicha(false)} onImprimir={(b, x) => { setImpressao({ bairros: b, tipo: x }); setTimeout(() => print(), 60); }} />}
     {tela === "ciclos" && cicloAberto && impressao?.bairros.map((b) => <Fichas key={b} ciclo={cicloAberto} lista={lista} bairro={b} tipo={impressao.tipo} />)}
   </div>;
