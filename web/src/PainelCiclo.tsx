@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { num } from "./api";
+import { dataBR, num } from "./api";
 import { chamar, dataHoraBR } from "./operacaoApi";
 
 export type PalhetaFase = { id: number; codigo: string; ds: string; bairro: string; logradouro: string | null; numero: string | null; lat: number | null; lon: number | null; situacao: string | null; ovos: number | null; contagens: number; tecnico: string | null; visita_em: string | null; apoio_em: string | null; laboratorio_em: string | null; leitura_em: string | null; devolucao: string | null; conflito: boolean; fase: string };
+type EdlPainel = { id: number; bairro: string | null; ds: string; quantidade: number | null; endereco: string | null; numero: string | null; lat: number | null; lon: number | null; ultima_visita: string | null };
 type Evento = { id: string; tipo: string; ocorrido_em: string; recebido_em: string; dados: Record<string, any> };
 
 export const FASES: [string, string, string][] = [["a_visitar", "A visitar", "#c4ccd6"], ["visitada", "Visitada", "#8fc1ee"], ["apoio", "No ponto de apoio", "#3f8fd6"], ["laboratorio", "No laboratório", "#125a9e"], ["lida", "Lida", "#0d8a65"], ["fechado", "Fechado", "#f0a468"], ["recusado", "Recusado", "#d9701f"], ["ovt_seca", "OVT seca", "#b9a13a"], ["ovt_extraviada", "OVT extraviada", "#b13f0c"], ["palheta_extraviada", "Palheta extraviada", "#7a2b08"], ["recuperada", "Recuperada, para contagem", "#6d4bb0"], ["substituida", "Substituída, sem contagem", "#a99bd0"]];
@@ -25,9 +26,17 @@ function Auditoria({ p, onFechar }: { p: PalhetaFase; onFechar: () => void }) {
   </dialog>;
 }
 
-function MapaFases({ lista, onPonto }: { lista: PalhetaFase[]; onPonto: (id: number) => void }) {
-  const alvo = useRef<HTMLDivElement>(null), mapa = useRef<any>(null), pronto = useRef(false), atual = useRef(lista), clique = useRef(onPonto);
-  atual.current = lista; clique.current = onPonto;
+const imagemEdl = (preenchido: boolean) => {
+  const t = 22, c = document.createElement("canvas"); c.width = c.height = t;
+  const x = c.getContext("2d")!; x.beginPath(); x.moveTo(t / 2, 2); x.lineTo(t - 2, t / 2); x.lineTo(t / 2, t - 2); x.lineTo(2, t / 2); x.closePath();
+  x.fillStyle = preenchido ? "#05234b" : "#ffffff"; x.fill(); x.lineWidth = 2.5; x.strokeStyle = preenchido ? "#ffffff" : "#05234b"; x.stroke();
+  return x.getImageData(0, 0, t, t);
+};
+
+function MapaFases({ lista, edls, onPonto }: { lista: PalhetaFase[]; edls: EdlPainel[]; onPonto: (id: number) => void }) {
+  const alvo = useRef<HTMLDivElement>(null), mapa = useRef<any>(null), pronto = useRef(false), atual = useRef(lista), clique = useRef(onPonto), atualEdl = useRef(edls);
+  atual.current = lista; clique.current = onPonto; atualEdl.current = edls;
+  const dadosEdl = () => ({ type: "FeatureCollection", features: atualEdl.current.filter((x) => x.lat !== null).map((x) => ({ type: "Feature", properties: { local: `${x.endereco ?? "Sem endereço"}${x.numero ? `, ${x.numero}` : ""}`, detalhe: `${x.bairro ?? "Sem bairro"} · ${x.ds} · ${num(x.quantidade ?? 0, 0)} EDLs`, visita: x.ultima_visita ? `Última visita: ${dataBR(x.ultima_visita)}` : "Sem visita registrada", icone: x.ultima_visita ? "edl-com" : "edl-sem" }, geometry: { type: "Point", coordinates: [Number(x.lon), Number(x.lat)] } })) });
   const dados = () => ({ type: "FeatureCollection", features: atual.current.filter((p) => p.lat !== null).map((p) => ({ type: "Feature", properties: { id: p.id, fase: p.fase, codigo: p.codigo }, geometry: { type: "Point", coordinates: [Number(p.lon), Number(p.lat)] } })) });
   const enquadrar = () => { const f = dados().features; if (!f.length || !mapa.current) return; const x = f.map((p) => p.geometry.coordinates[0]), y = f.map((p) => p.geometry.coordinates[1]); mapa.current.fitBounds([[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]], { padding: 34, maxZoom: 16, duration: 250 }); };
   useEffect(() => {
@@ -41,7 +50,16 @@ function MapaFases({ lista, onPonto }: { lista: PalhetaFase[]; onPonto: (id: num
       m.on("load", () => {
         m.addSource("p", { type: "geojson", data: dados() });
         m.addLayer({ id: "p", type: "circle", source: "p", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 2.6, 13, 4.5, 16, 8], "circle-color": ["match", ["get", "fase"], ...FASES.flatMap((f) => [f[0], f[2]]), "#999"], "circle-stroke-color": "#05234b", "circle-stroke-width": 0.7 } });
-        m.on("click", "p", (e: any) => clique.current(Number(e.features[0].properties.id)));
+        m.addImage("edl-com", imagemEdl(true)); m.addImage("edl-sem", imagemEdl(false));
+        m.addSource("edl", { type: "geojson", data: dadosEdl() });
+        m.addLayer({ id: "edl", type: "symbol", source: "edl", layout: { "icon-image": ["get", "icone"], "icon-allow-overlap": true, "icon-size": ["interpolate", ["linear"], ["zoom"], 10, 0.3, 13, 0.5, 16, 0.95] } });
+        m.on("click", "edl", (e: any) => {
+          const p = e.features[0].properties, caixa = document.createElement("div"), titulo = document.createElement("b"); caixa.className = "op-edl-popup"; titulo.textContent = p.local; caixa.append(titulo);
+          for (const t of [p.detalhe, p.visita]) { const l = document.createElement("small"); l.textContent = t; caixa.append(l); }
+          new ml.Popup({ offset: 10 }).setLngLat(e.features[0].geometry.coordinates).setDOMContent(caixa).addTo(m);
+        });
+        m.on("mouseenter", "edl", () => { m.getCanvas().style.cursor = "pointer"; }); m.on("mouseleave", "edl", () => { m.getCanvas().style.cursor = ""; });
+        m.on("click", "p", (e: any) => { if (!m.queryRenderedFeatures(e.point, { layers: ["edl"] }).length) clique.current(Number(e.features[0].properties.id)); });
         m.on("mouseenter", "p", () => { m.getCanvas().style.cursor = "pointer"; }); m.on("mouseleave", "p", () => { m.getCanvas().style.cursor = ""; });
         pronto.current = true; enquadrar();
       });
@@ -49,12 +67,18 @@ function MapaFases({ lista, onPonto }: { lista: PalhetaFase[]; onPonto: (id: num
     return () => { vivo = false; mapa.current?.remove(); mapa.current = null; pronto.current = false; };
   }, []);
   useEffect(() => { if (pronto.current) { mapa.current.getSource("p").setData(dados()); enquadrar(); } }, [lista]);
+  useEffect(() => { if (pronto.current) mapa.current.getSource("edl").setData(dadosEdl()); }, [edls]);
   return <div ref={alvo} class="op-mapa-fases" role="img" aria-label="Mapa das palhetas por fase" />;
 }
 
 /** Visão do ciclo inteiro: onde cada palheta está e o que falta. */
 export default function PainelCiclo({ lista, titulo }: { lista: PalhetaFase[]; titulo: string }) {
   const [ds, setDs] = useState(""), [bairro, setBairro] = useState(""), [fase, setFase] = useState(""), [sel, setSel] = useState<PalhetaFase | null>(null);
+  const [edls, setEdls] = useState<EdlPainel[]>([]), [verEdls, setVerEdls] = useState(true), [erroEdls, setErroEdls] = useState(false);
+  useEffect(() => { let vivo = true; chamar<EdlPainel[]>("/edls").then((x) => { if (vivo) setEdls(x); }).catch(() => { if (vivo) setErroEdls(true); }); return () => { vivo = false; }; }, []);
+  const edlsTerritorio = useMemo(() => edls.filter((x) => (!ds || x.ds === ds) && (!bairro || x.bairro === bairro)), [edls, ds, bairro]);
+  const edlsMapa = useMemo(() => (verEdls ? edlsTerritorio : []), [verEdls, edlsTerritorio]);
+  const edlsVisitadas = edlsTerritorio.filter((x) => x.ultima_visita).length;
   const noTerritorio = useMemo(() => lista.filter((p) => (!ds || p.ds === ds) && (!bairro || p.bairro === bairro)), [lista, ds, bairro]);
   const filtrada = useMemo(() => noTerritorio.filter((p) => !fase || p.fase === fase), [noTerritorio, fase]);
   const conta = (k: string, l = noTerritorio) => l.filter((p) => p.fase === k).length;
@@ -73,7 +97,7 @@ export default function PainelCiclo({ lista, titulo }: { lista: PalhetaFase[]; t
       <ol class="op-funil">{etapas.map(([n, v]) => <li key={n}><span>{n}</span><b>{num(v, 0)}</b><small>{total ? num((v * 100) / total, 1) : "0"}%</small><i><u style={{ width: `${total ? (v * 100) / total : 0}%` }} /></i></li>)}</ol>
       <div class="op-chips" role="group" aria-label="Filtrar por fase"><button type="button" aria-pressed={!fase} class={!fase ? "ativo" : ""} onClick={() => setFase("")}>Todas ({num(total, 0)})</button>{FASES.map(([k, n, c]) => { const v = conta(k); return v ? <button type="button" key={k} aria-pressed={fase === k} class={fase === k ? "ativo" : ""} onClick={() => setFase(fase === k ? "" : k)}><i style={{ background: c }} />{n} ({num(v, 0)})</button> : null; })}</div>
     </section>
-    <div class="op-painel"><section class="cartao"><div class="op-territorio-cab"><div><h2>Onde está cada palheta</h2><small>Visão atual: <b>{territorioAtual}</b>. Clique em um ponto para ver o histórico.</small></div>{(ds || bairro) && <button type="button" class="op-voltar-territorio" onClick={voltarTerritorio} aria-label={bairro ? `Voltar para ${ds}` : "Voltar para todos os distritos sanitários"}>‹ {bairro ? `Voltar para ${ds}` : "Todos os distritos sanitários"}</button>}</div><MapaFases lista={filtrada} onPonto={(id) => setSel(lista.find((p) => p.id === id) ?? null)} /></section>
+    <div class="op-painel"><section class="cartao"><div class="op-territorio-cab"><div><h2>Onde está cada palheta</h2><small>Visão atual: <b>{territorioAtual}</b>. Clique em um ponto para ver o histórico.</small></div>{(ds || bairro) && <button type="button" class="op-voltar-territorio" onClick={voltarTerritorio} aria-label={bairro ? `Voltar para ${ds}` : "Voltar para todos os distritos sanitários"}>‹ {bairro ? `Voltar para ${ds}` : "Todos os distritos sanitários"}</button>}</div><div class="op-edl-mapa"><label><input type="checkbox" checked={verEdls} onChange={(e) => setVerEdls((e.target as HTMLInputElement).checked)} />Mostrar EDLs</label><span><i class="com" aria-hidden="true" />com visita</span><span><i aria-hidden="true" />sem visita</span><small>{erroEdls ? "Não foi possível carregar as EDLs" : `${num(edlsVisitadas, 0)} de ${num(edlsTerritorio.length, 0)} locais com visita registrada, em qualquer data`}</small></div><MapaFases lista={filtrada} edls={edlsMapa} onPonto={(id) => setSel(lista.find((p) => p.id === id) ?? null)} /></section>
       <section class="cartao"><div class="op-territorio-cab"><div><h2>Andamento por {ds ? "bairro" : "distrito sanitário"}</h2><small>Visão atual: <b>{territorioAtual}</b>. Barra mostra a fase atual das palhetas.</small></div>{(ds || bairro) && <button type="button" class="op-voltar-territorio" onClick={voltarTerritorio} aria-label={bairro ? `Voltar para ${ds}` : "Voltar para todos os distritos sanitários"}>‹ {bairro ? `Voltar para ${ds}` : "Todos os distritos sanitários"}</button>}</div><div class="rolavel op-andamento" tabIndex={0} role="region" aria-label="Andamento"><table><caption class="sr-only">Andamento por território</caption><thead><tr><th scope="col">{ds ? "Bairro" : "Distrito Sanitário"}</th><th scope="col" class="n">Total</th><th scope="col">Fases</th><th scope="col" class="n">Lidas</th></tr></thead><tbody>{grupos.map(([k, l]) => <tr key={k}><th scope="row"><button type="button" class="op-link" onClick={() => (ds ? setBairro(k) : setDs(k))}>{k}</button></th><td class="n">{num(l.length, 0)}</td><td><span class="op-barra" title={FASES.filter((f) => conta(f[0], l)).map((f) => `${f[1]}: ${conta(f[0], l)}`).join(", ")}>{FASES.map((f) => { const v = conta(f[0], l); return v ? <i key={f[0]} style={{ flexGrow: v, background: f[2] }} /> : null; })}</span></td><td class="n">{num(conta("lida", l), 0)}</td></tr>)}</tbody></table></div></section></div>
     <section class="cartao"><h2>{num(filtrada.length, 0)} palhetas{fase ? `: ${NOME[fase]}` : ""}</h2><small>Clique em uma linha para ver todo o histórico. Mostrando até 200</small>
       <div class="rolavel op-edls" tabIndex={0} role="region" aria-label="Palhetas"><table><caption class="sr-only">Palhetas e etapas</caption><thead><tr><th scope="col">Armadilha</th><th scope="col">Bairro</th><th scope="col">Distrito Sanitário</th><th scope="col">Fase</th><th scope="col">Visita</th><th scope="col">Apoio</th><th scope="col">Laboratório</th><th scope="col" class="n">Ovos</th><th scope="col" class="n">Contagens</th><th scope="col">Técnico</th></tr></thead>
