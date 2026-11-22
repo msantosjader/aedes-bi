@@ -6,7 +6,10 @@ x-db-env: &db-env
   POSTGRES_DB: ${POSTGRES_DB}
 
 x-pipeline: &pipeline
-  build: ./pipelines
+  build:
+    context: ./pipelines
+    args:
+      AEDES_VERSAO: ${AEDES_VERSAO:-}
   image: aedes-bi/pipelines:dev
   restart: unless-stopped
   depends_on:
@@ -17,7 +20,6 @@ x-pipeline: &pipeline
     <<: *db-env
     POSTGRES_HOST: db
     POSTGRES_PORT: "5432"
-    AEDES_VERSAO: ${AEDES_VERSAO:-}
     S3_ENDPOINT: http://rustfs:9000
     S3_ACCESS_KEY: ${S3_ACCESS_KEY}
     S3_SECRET_KEY: ${S3_SECRET_KEY}

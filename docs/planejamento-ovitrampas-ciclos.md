@@ -354,7 +354,7 @@ A palheta aponta para a instalação da ovitrampa. Cada visita de EDL pertence a
 - Linhas originais e resultados de carga não podem ser alterados. Resultados de simulação podem ser limpos.
 - As regras ficam em `stg.regra`, com versão.
 - Decisões manuais só podem ser revogadas e são reaplicadas pelo ETL.
-- Carga real exige `AEDES_VERSAO`. Use `AEDES_VERSAO=$(git rev-parse --short HEAD)` ao executar.
+- Toda carga real registra a versão do código, gravada na imagem dos workers.
 - A área `stg` pode conter dados pessoais e não é exposta em painéis.
 
 Todo dado responde de onde veio e o que foi feito com ele:
@@ -381,7 +381,7 @@ Os originais da GEVACZ ficam em `bronze/gevacz/originais/`, identificados pelo h
 - O comando simula por padrão e só grava com `--enviar`:
 
 ```bash
-AEDES_VERSAO=$(git rev-parse --short HEAD) docker compose run --rm --no-deps \
+docker compose run --rm --no-deps \
   -v "$PWD/base/gevacz:/dados:ro" worker-ingest python -m aedes.gevacz_bronze /dados --enviar
 ```
 
@@ -483,7 +483,7 @@ RustFS (originais) → leitura → normalização → regras e validação
 | Modo | O que faz |
 |---|---|
 | `simulacao`, padrão | Grava tudo em uma transação, repete a gravação, confere que nada duplicou e **desfaz** |
-| `carga` | Confirma a gravação. Exige autorização explícita, `AEDES_VERSAO` e plano aprovado nas verificações |
+| `carga` | Confirma a gravação. Exige autorização explícita e plano aprovado nas verificações. A versão do código vem da imagem |
 
 - O ensaio pelo Prefect levou cerca de 1 minuto e deixou as tabelas finais vazias.
 - Com os mesmos arquivos, regras e decisões, uma nova carga termina como `sem_mudancas`.
@@ -566,7 +566,7 @@ A O20 colocou indicadores e contexto no contrato dos motores, como a etapa `ovit
 - Ele cede a vez à rodada diária e não altera as filas de importação. Uma falha aqui não derruba um bloco de coleta.
 - A execução aparece em Administração → Processamento como “Indicadores de ovitrampas”.
 - A etapa roda sempre no Postgres, mesmo com o PySpark ligado, porque são cerca de 150 mil palhetas e a publicação leva cerca de 10 segundos.
-- **Cuidado operacional:** ela exige `AEDES_VERSAO`. Recrie os workers com `AEDES_VERSAO=$(git rev-parse --short HEAD) docker compose up -d --build`. Sem a variável, a publicação falha de forma visível e mantém os dados anteriores.
+- A versão do código fica gravada na imagem, então recriar os workers não interrompe a publicação.
 - Primeira publicação automática: `vig.processamento.id = 281`, versão `64496ee`, com os mesmos totais da publicação manual.
 
 ## 6. Fluxo do ciclo
