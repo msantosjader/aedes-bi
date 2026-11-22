@@ -62,6 +62,7 @@ func main() {
 	m.HandleFunc("GET /api/v1/operacao/resumo", a.operacaoResumo)
 	m.HandleFunc("GET /api/v1/edl/resumo", a.edlResumo)
 	m.HandleFunc("GET /api/v1/edl/territorios", a.edlTerritorios)
+	m.HandleFunc("GET /api/v1/hexagonos/nomes", a.hexagonosNomes)
 	m.HandleFunc("GET /api/v1/cidade", a.cidade)
 	m.HandleFunc("GET /api/v1/epi", a.epi)
 	m.HandleFunc("GET /api/v1/arboviroses/mapa", a.arbovirosesMapa)
@@ -366,6 +367,8 @@ func (a *App) geo(w http.ResponseWriter, r *http.Request) {
 		"municipios.json": `SELECT ibge id, nome, ST_SimplifyPreserveTopology(geom, 0.002) g FROM ref.municipio
 		  WHERE uf='PE' AND geom IS NOT NULL AND cardinality($1::text[]) >= 0`,
 		"distritos.json": `SELECT d.id::text id, d.nome, ST_SimplifyPreserveTopology(d.geom, 0.0001) g
+		  FROM ref.distrito_sanitario d WHERE d.municipio_ibge = ANY($1::text[])`,
+		"distritos_rotulos.json": `SELECT d.id::text id, d.nome, ST_PointOnSurface(d.geom) g
 		  FROM ref.distrito_sanitario d WHERE d.municipio_ibge = ANY($1::text[])`,
 		"bairros.json": `SELECT b.id::text id, COALESCE(b.nome_exibicao, initcap(b.nome)) nome, b.distrito_id, d.nome distrito, ST_SimplifyPreserveTopology(b.geom, 0.00005) g
 		  FROM ref.bairro b JOIN ref.distrito_sanitario d ON d.id = b.distrito_id WHERE b.municipio_ibge = ANY($1::text[])`,

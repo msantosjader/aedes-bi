@@ -1,7 +1,7 @@
 import type { Map as MLMap, GeoJSONSource, MapGeoJSONFeature } from "maplibre-gl";
 
 export type TipoPonto = "ovt" | "edl";
-export const CAMADAS_PONTOS = ["ovt-grupo", "ovt-ponto", "edl-grupo", "edl-ponto"];
+export const CAMADAS_PONTOS = ["ovt-raio-ponto", "ovt-grupo", "ovt-ponto", "edl-grupo", "edl-ponto"];
 const GRUPOS: Record<TipoPonto, string[]> = { ovt: ["ovt-grupo", "ovt-grupo-n", "ovt-ponto"], edl: ["edl-grupo", "edl-ponto"] };
 const COR_OVT = "#05234b";
 const COR_EDL = "#ffc20e";
@@ -41,6 +41,9 @@ export function adicionarPontos(m: MLMap) {
     "text-field": ["get", "point_count_abbreviated"], "text-font": ["Noto Sans Bold"], "text-size": 11, "text-allow-overlap": true }, paint: { "text-color": "#ffffff" } });
   m.addLayer({ id: "ovt-ponto", type: "circle", source: "ovt", filter: ["!", ["has", "point_count"]], layout: { visibility: "none" }, paint: {
     "circle-color": COR_OVT, "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 4, 16, 7], "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.5 } });
+  m.addSource("ovt-raio", { type: "geojson", data: vazio as any, promoteId: "id" });
+  m.addLayer({ id: "ovt-raio-ponto", type: "circle", source: "ovt-raio", layout: { visibility: "none" }, paint: {
+    "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 2.6, 13, 4, 16, 7], "circle-color": "#ffffff", "circle-stroke-color": COR_OVT, "circle-stroke-width": 1.2 } });
   m.addLayer({ id: "edl-grupo", type: "symbol", source: "edl", filter: ["has", "point_count"], layout: { visibility: "none",
     "icon-image": "edl-losango", "icon-size": ["step", ["get", "point_count"], 1.5, 10, 1.8, 30, 2.1], "icon-allow-overlap": true,
     "text-field": ["get", "point_count_abbreviated"], "text-font": ["Noto Sans Bold"], "text-size": 11, "text-allow-overlap": true },
@@ -68,10 +71,36 @@ export async function abrirGrupo(m: MLMap, f: MapGeoJSONFeature) {
 }
 
 /** Círculo geodésico aproximado. É uma referência de ação, e não uma área de eficácia. */
-export function desenharAcao(m: MLMap, centro: [number, number] | null) {
+export function desenharAcao(m: MLMap, centro: [number, number] | [number, number][] | null, raio = RAIO_ACAO_M) {
   const fonte = m.getSource("acao") as GeoJSONSource;
-  if (!centro) { fonte.setData(vazio as any); return; }
-  const [lon, lat] = centro, dLat = RAIO_ACAO_M / 111320, dLon = dLat / Math.cos((lat * Math.PI) / 180);
-  const anel = Array.from({ length: 65 }, (_, i) => { const a = (i / 64) * 2 * Math.PI; return [lon + dLon * Math.cos(a), lat + dLat * Math.sin(a)]; });
-  fonte.setData({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [anel] } });
+  const lista: [number, number][] = !centro ? [] : typeof centro[0] === "number" ? [centro as [number, number]] : (centro as [number, number][]);
+  if (!lista.length) { fonte.setData(vazio as any); return; }
+  const dLat = raio / 111320;
+  fonte.setData({ type: "FeatureCollection", features: lista.map(([lon, lat]) => {
+    const dLon = dLat / Math.cos((lat * Math.PI) / 180);
+    const anel = Array.from({ length: 41 }, (_, i) => { const a = (i / 40) * 2 * Math.PI; return [lon + dLon * Math.cos(a), lat + dLat * Math.sin(a)]; });
+    return { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [anel] } };
+  }) } as any);
+}
+
+/** Distância de cada ovitrampa à EDL mais próxima, em metros. */
+export function comDistanciaEdl(ovt: any, edl: any) {
+  const e: [number, number][] = edl.features.map((f: any) => f.geometry.coordinates);
+  const R = 111320, cos = Math.cos((8.05 * Math.PI) / 180);
+  return { ...ovt, features: ovt.features.map((f: any) => {
+    const [x, y] = f.geometry.coordinates;
+    let m = Infinity;
+    for (const [a, b] of e) { const d = ((x - a) * cos) ** 2 + (y - b) ** 2; if (d < m) m = d; }
+    return { ...f, properties: { ...f.properties, d_edl: Math.round(Math.sqrt(m) * R) } };
+  }) };
+}
+
+/** Dentro do raio: círculo cheio. Fora: círculo vazado. A diferença não depende só da cor. */
+export function pintarRaio(m: MLMap, raio: number) {
+  m.setPaintProperty("ovt-raio-ponto", "circle-color", ["case", ["<=", ["get", "d_edl"], raio], COR_OVT, "#ffffff"]);
+}
+
+export function mostrarModoRaio(m: MLMap, ativo: boolean) {
+  m.setLayoutProperty("ovt-raio-ponto", "visibility", ativo ? "visible" : "none");
+  if (ativo) for (const l of GRUPOS.ovt) m.setLayoutProperty(l, "visibility", "none");
 }

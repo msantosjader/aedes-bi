@@ -1,6 +1,10 @@
 package main
 
-import "net/http"
+import (
+	"errors"
+	"net/http"
+	"strconv"
+)
 
 const pontosEdl = `p AS (
     SELECT e.id, e.categoria, COALESCE(e.quantidade_atual, 0) q, e.bairro_id, e.distrito_id, v.geom, v.confianca, h.celula_id
@@ -11,8 +15,25 @@ const pontosEdl = `p AS (
     WHERE e.ativa AND e.municipio_ibge = '2611606'
   )`
 
+// lerRaioEdl aceita de 50 m a 1 km. O padrão é a referência de ação da Nota Técnica nº 3/2025.
+func lerRaioEdl(s string) (int, error) {
+	if s == "" {
+		return 200, nil
+	}
+	v, err := strconv.Atoi(s)
+	if err != nil || v < 50 || v > 1000 {
+		return 0, errors.New("raio inválido")
+	}
+	return v, nil
+}
+
 // edlResumo mostra onde estão as EDLs. A distância de 200 m indica proximidade, e não eficácia.
 func (a *App) edlResumo(w http.ResponseWriter, r *http.Request) {
+	raio, err := lerRaioEdl(r.URL.Query().Get("raio"))
+	if err != nil {
+		erro(w, 400, err.Error())
+		return
+	}
 	w.Header().Set("Cache-Control", "private, max-age=60")
 	a.jsonSQL(w, r, `WITH `+pontosEdl+`,
 	  o AS (
@@ -24,7 +45,7 @@ func (a *App) edlResumo(w http.ResponseWriter, r *http.Request) {
 	  perto AS (
 	    SELECT o.*, EXISTS (SELECT 1 FROM vig.local_versao v JOIN vig.edl_instalacao i ON i.local_id = v.local_id AND i.fim IS NULL
 	      JOIN vig.edl_ponto e ON e.id = i.edl_ponto_id AND e.ativa
-	      WHERE v.vigente AND v.geom && ST_Expand(o.geom, 0.0025) AND ST_DWithin(v.geom::geography, o.geom::geography, 200)) perto FROM o
+	      WHERE v.vigente AND v.geom && ST_Expand(o.geom, $1::float8 / 105000) AND ST_DWithin(v.geom::geography, o.geom::geography, $1::float8)) perto FROM o
 	  ),
 	  ds AS (
 	    SELECT d.id, d.nome, d.area_km2, (SELECT count(*) FROM p WHERE p.distrito_id = d.id) pontos,
@@ -46,7 +67,7 @@ func (a *App) edlResumo(w http.ResponseWriter, r *http.Request) {
 	    WHERE s.nivel = 'bairro' AND s.situacao IN ('sustentada', 'atencao')
 	  )
 	  SELECT json_build_object(
-	    'pontos', (SELECT count(*) FROM p), 'edls', (SELECT COALESCE(sum(q), 0) FROM p),
+	    'raio', $1::int, 'pontos', (SELECT count(*) FROM p), 'edls', (SELECT COALESCE(sum(q), 0) FROM p),
 	    'sem_posicao', (SELECT count(*) FROM p WHERE geom IS NULL), 'baixa_confianca', (SELECT count(*) FROM p WHERE confianca = 'baixa'),
 	    'area_km2', (SELECT sum(area_km2) FROM ds), 'ovt', (SELECT count(*) FROM perto), 'ovt_perto', (SELECT count(*) FROM perto WHERE perto),
 	    'bairros', (SELECT count(*) FROM ref.bairro WHERE municipio_ibge = '2611606'),
@@ -57,8 +78,8 @@ func (a *App) edlResumo(w http.ResponseWriter, r *http.Request) {
 	    'distritos', (SELECT json_agg(json_build_object('id', id, 'nome', nome, 'area_km2', round(area_km2::numeric, 2), 'pontos', pontos, 'edls', edls, 'sem_posicao', sem_posicao,
 	       'densidade', round((edls / NULLIF(area_km2, 0))::numeric, 1), 'ovt', ovt, 'ovt_perto', ovt_perto) ORDER BY edls / NULLIF(area_km2, 0) DESC) FROM ds),
 	    'ciclo', (SELECT json_build_object('ano', ano, 'numero', ciclo) FROM ultimo),
-	    'prioridades', COALESCE((SELECT json_agg(pri ORDER BY pontos = 0 DESC, (ovt_perto::float / NULLIF(ovt, 0)) NULLS FIRST, nome) FROM pri), '[]')
-	  )::text`)
+	    'prioridades', COALESCE((SELECT json_agg(pri ORDER BY (ovt_perto::float / NULLIF(ovt, 0)) NULLS FIRST, nome) FROM pri), '[]')
+	  )::text`, raio)
 }
 
 // edlTerritorios entrega EDLs por km². Território sem EDL vem com zero, porque o cadastro é conhecido.
@@ -82,4 +103,20 @@ func (a *App) edlTerritorios(w http.ResponseWriter, r *http.Request) {
 	  SELECT json_build_object('nivel', $1::text, 'valores', COALESCE(json_object_agg(u.id::text, json_build_object('valor', round((COALESCE(s.edls, 0) / NULLIF(u.area_km2, 0))::numeric, 1),
 	    'pontos', COALESCE(s.pontos, 0), 'edls', COALESCE(s.edls, 0), 'nome', u.nome, 'distrito', u.distrito)), '{}'))::text
 	  FROM u LEFT JOIN s ON s.id = u.id`, c.nivel)
+}
+
+// hexagonosNomes identifica cada hexágono pelo código fixo e pelo bairro com maior fração da área.
+// O segundo bairro aparece quando cobre ao menos 30% do hexágono.
+func (a *App) hexagonosNomes(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	a.jsonSQL(w, r, `WITH o AS (
+	    SELECT h.celula_id, COALESCE(b.nome_exibicao, initcap(b.nome)) nome, h.fracao,
+	           row_number() OVER (PARTITION BY h.celula_id ORDER BY h.fracao DESC, b.id) n
+	    FROM ref.hexagono_bairro h JOIN ref.bairro b ON b.id = h.bairro_id)
+	  SELECT COALESCE(json_object_agg(g.id::text, 'Hexágono ' || g.id || COALESCE(' · ' || p.nome ||
+	    CASE WHEN s.fracao >= 0.3 THEN ' / ' || s.nome ELSE '' END, '')), '{}')::text
+	  FROM ref.grade_chuva g
+	  LEFT JOIN o p ON p.celula_id = g.id AND p.n = 1
+	  LEFT JOIN o s ON s.celula_id = g.id AND s.n = 2
+	  WHERE g.municipio_ibge = '2611606'`)
 }

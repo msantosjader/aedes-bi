@@ -22,8 +22,9 @@ const Arquivos = lazy(() => import("./Arquivos"));
 const Processamento = lazy(() => import("./Processamento"));
 const Qualidade = lazy(() => import("./Qualidade"));
 
-const ANALISE = [["visao", "Visão geral"], ["ovitrampas", "Ovitrampas"], ["operacao", "Operação"], ["edls", "EDLs"], ["chuva", "Chuva"], ["temperatura", "Temperatura"], ["abastecimento", "Abastecimento"], ["infodengue", "InfoDengue"]] as const;
+const ANALISE = [["visao", "Visão geral"], ["ovitrampas", "Ovitrampas"], ["edls", "EDLs"], ["operacao", "Operação"], ["chuva", "Chuva"], ["temperatura", "Temperatura"], ["abastecimento", "Abastecimento"], ["infodengue", "InfoDengue"]] as const;
 const PAINEIS = ANALISE.slice(1);
+const GRUPOS_MENU = [["Vigilância", PAINEIS.slice(0, 3)], ["Contexto", PAINEIS.slice(3)]] as const;
 const ADMIN = [["importar", "Importar", Importar], ["dados", "Dados", Dados], ["arquivos", "Arquivos", Arquivos], ["processamento", "Processamento", Processamento], ["qualidade", "Qualidade", Qualidade]] as const;
 const CAMADAS = ["chuva", "temperatura", "abastecimento"];
 const VALIDAS: string[] = [...ANALISE.map((a) => a[0]), "administracao", ...ADMIN.map((a) => a[0])];
@@ -61,7 +62,6 @@ const ICONES: Record<string, string> = {
   qualidade: "M12 3l8 3v6c0 4.5-3.2 7.5-8 9-4.8-1.5-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5",
 };
 const CHAVE_MENU = "aedes.menu";
-const CHAVE_PAINEIS = "aedes.menu.paineis";
 const Icone = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d={d} /></svg>;
 
 function App() {
@@ -70,7 +70,6 @@ function App() {
   const [erroMeta, setErroMeta] = useState("");
   const [recolhido, setRecolhido] = useState(() => { try { return localStorage.getItem(CHAVE_MENU) === "recolhido"; } catch { return false; } });
   const [gaveta, setGaveta] = useState(false);
-  const [paineisAbertos, setPaineisAbertos] = useState(() => { try { return localStorage.getItem(CHAVE_PAINEIS) !== "fechado"; } catch { return true; } });
   const abrir = useRef<HTMLButtonElement>(null);
   const fechar = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -88,10 +87,6 @@ function App() {
   const alternar = () => setRecolhido((r) => {
     try { localStorage.setItem(CHAVE_MENU, r ? "expandido" : "recolhido"); } catch { /* preferência opcional */ }
     return !r;
-  });
-  const alternarPaineis = () => setPaineisAbertos((v) => {
-    try { localStorage.setItem(CHAVE_PAINEIS, v ? "fechado" : "aberto"); } catch { /* preferência opcional */ }
-    return !v;
   });
   const secaoAdmin = ADMIN.find((a) => a[0] === aba);
   const emPainel = PAINEIS.some((a) => a[0] === aba);
@@ -131,11 +126,8 @@ function App() {
           <button ref={fechar} class="lateral-fechar" aria-label="Fechar menu" onClick={() => { setGaveta(false); abrir.current?.focus(); }}><Icone d="M6 6l12 12M18 6L6 18" /></button>
         </div>
         <nav class="lateral-itens" aria-label="Análises">
-          <div class="menu-linha">
-            {item("visao", "Visão geral", `menu-pai${emPainel && !paineisAbertos ? " indireto" : ""}`, aba === "visao" || (emPainel && !paineisAbertos))}
-            <button class="menu-grupo" aria-expanded={paineisAbertos} aria-controls="menu-paineis" aria-label={paineisAbertos ? "Recolher painéis" : "Mostrar painéis"} title={paineisAbertos ? "Recolher painéis" : "Mostrar painéis"} onClick={alternarPaineis}><Icone d={paineisAbertos ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} /></button>
-          </div>
-          <div id="menu-paineis" class={`menu-sub${paineisAbertos ? "" : " fechado"}`} role="group" aria-label="Painéis da Visão geral">{PAINEIS.map(([k, n]) => item(k, n))}</div>
+          {item("visao", "Visão geral")}
+          {GRUPOS_MENU.map(([nome, itens]) => <div class="menu-secao" role="group" aria-label={nome} key={nome}><p class="lateral-secao rotulo">{nome}</p>{itens.map(([k, n]) => item(k, n))}</div>)}
         </nav>
         <nav class="lateral-admin" aria-label="Administração">{item("administracao", "Administração", "", aba === "administracao" || !!secaoAdmin)}</nav>
         <div class="lateral-base">

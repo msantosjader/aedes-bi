@@ -74,6 +74,11 @@ export function tituloCalor(ind: "ido" | "idv" | "ipo" | "cobertura", nomeInd: s
     c: l.valores.filter((v, i) => v !== null && Number(l.n[i] ?? 0) >= 3 && (pior ? Number(v) < limite : Number(v) >= limite)).length }));
   const lider = conta.filter((x) => x.total > 0).sort((a, b) => b.c - a.c || a.nome.localeCompare(b.nome))[0];
   if (!lider || !lider.c) return `Nenhum bairro ${pior ? `ficou abaixo de ${inteiro(limite)}%` : `chegou a ${nomeInd} de ${inteiro(limite)}${s}`} no período.`;
+  const empate = conta.filter((x) => x.total > 0 && x.c === lider.c);
+  if (empate.length > 1) {
+    const quem = empate.length > 3 ? `${empate.length} bairros` : lista(empate.map((x) => x.nome));
+    return `${quem} empatam com ${lider.c} ${lider.c === 1 ? "ciclo" : "ciclos"} ${pior ? `abaixo de ${inteiro(limite)}% ${medida}` : `com ${nomeInd} de ${inteiro(limite)}${s} ou mais`}.`;
+  }
   return `${lider.nome} ${pior ? `ficou abaixo de ${inteiro(limite)}% ${medida}` : `teve ${nomeInd} de ${inteiro(limite)}${s} ou mais`} em ${lider.c} de ${lider.total} ciclos.`;
 }
 
@@ -121,9 +126,10 @@ export function etapaMaisLenta(m: FluxoOvt) {
 export function tituloOperacao(r: ResumoOperacao) {
   const m = r.municipio, c = `ciclo ${r.ciclo.numero} de ${r.ciclo.ano}`;
   if (m.d_coleta_leitura === null && m.d_coleta_envio === null) return `O ${c} não tem datas de fluxo. Elas só são registradas a partir de 2026.`;
-  const total = m.d_coleta_envio !== null ? `levou ${dias(m.d_coleta_envio)} da coleta ao envio ao distrito` : `levou ${dias(m.d_coleta_leitura as number)} da coleta à leitura`;
+  const fluxoTotal = (m.d_coleta_envio ?? m.d_coleta_leitura) as number;
   const e = etapaMaisLenta(m);
-  return `O ${c} ${total}, em mediana${e ? `. A maior espera foi de ${e.nome.toLowerCase()}: ${dias(e.v)}` : ""}.`;
+  if (e) return `${e.nome} é o maior gargalo do ${c}: mediana de ${dias(e.v)} em um fluxo de ${dias(fluxoTotal)}.`;
+  return `O ${c} levou ${dias(fluxoTotal)} da coleta ${m.d_coleta_envio !== null ? "ao envio ao distrito" : "à leitura"}, em mediana.`;
 }
 
 export function subtituloOperacao(r: ResumoOperacao) {
@@ -154,7 +160,7 @@ export function pendenciasOperacao(r: ResumoOperacao) {
 }
 
 export type ResumoEdl = {
-  pontos: number; edls: number; sem_posicao: number; baixa_confianca: number; area_km2: number; ovt: number; ovt_perto: number; bairros: number; bairros_sem_edl: number;
+  raio: number; pontos: number; edls: number; sem_posicao: number; baixa_confianca: number; area_km2: number; ovt: number; ovt_perto: number; bairros: number; bairros_sem_edl: number;
   manutencao: { sem_registro: number; em_dia: number; atrasada: number };
   categorias: { categoria: string; pontos: number; edls: number }[];
   distritos: { id: number; nome: string; area_km2: number; pontos: number; edls: number; sem_posicao: number; densidade: number; ovt: number; ovt_perto: number }[];
@@ -171,12 +177,12 @@ export function tituloEdl(r: ResumoEdl) {
 }
 
 export function subtituloEdl(r: ResumoEdl) {
-  const pri = r.prioridades, sem = pri.filter((p) => !Number(p.pontos));
   const perto = r.ovt ? (r.ovt_perto * 100) / r.ovt : 0;
-  const a = `${n1(perto)}% das ovitrampas estão a até 200 m de um ponto de EDL.`;
+  const a = `${n1(perto)}% das ovitrampas estão a até ${inteiro(r.raio)} m de um ponto de EDL.`;
+  const pri = r.prioridades.filter((p) => Number(p.ovt) > 0);
   if (!pri.length) return a;
-  if (!sem.length) return `${a} ${pri.length === 1 ? "O bairro prioritário tem" : `Todos os ${pri.length} bairros prioritários têm`} ao menos um ponto.`;
-  return `${a} ${sem.length === 1 ? `${sem[0].nome} é prioritário e não tem` : `${lista(sem.map((p) => p.nome))} são prioritários e não têm`} EDL.`;
+  const pior = [...pri].sort((x, y) => Number(x.ovt_perto) / Number(x.ovt) - Number(y.ovt_perto) / Number(y.ovt))[0];
+  return `${a} Entre os bairros prioritários, ${pior.nome} tem a menor proximidade: ${inteiro(Number(pior.ovt_perto))} de ${inteiro(Number(pior.ovt))} ovitrampas.`;
 }
 
 export function avisosEdl(r: ResumoEdl) {

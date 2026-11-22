@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, dataBR, num } from "./api";
+import GraficoLinhas from "./GraficoLinhas";
 import Kpi from "./Kpi";
 import { ETAPAS, etapaMaisLenta, pendenciasOperacao, subtituloOperacao, tituloOperacao, type FluxoOvt, type ResumoOperacao } from "./narrativa";
 
@@ -51,24 +52,14 @@ function Perdas({ r }: { r: ResumoOperacao }) {
 function SerieTempo({ r }: { r: ResumoOperacao }) {
   const s = r.serie;
   if (s.length < 2) return <section class="cartao op-serie"><h2>Evolução do tempo</h2><p class="vazio">As datas de fluxo existem só a partir de 2026.</p></section>;
-  const L = 620, A = 220, e = 34, d = 112, t = 14, b = 26;
-  const max = Math.max(...s.flatMap((p) => [Number(p.d_coleta_leitura ?? 0), Number(p.d_coleta_envio ?? 0)]), 5) * 1.1;
-  const x = (i: number) => e + (i * (L - e - d)) / (s.length - 1), y = (v: number) => A - b - (v * (A - t - b)) / max;
-  const linha = (k: "d_coleta_leitura" | "d_coleta_envio") => { let c = "", ab = false; s.forEach((p, i) => { if (p[k] === null) { ab = false; return; } c += `${ab ? "L" : "M"}${x(i).toFixed(1)} ${y(Number(p[k])).toFixed(1)}`; ab = true; }); return c; };
-  const u = s.length - 1, L1 = s[u].d_coleta_leitura, L2 = s[u].d_coleta_envio;
+  const u = s.length - 1, L1 = s[u].d_coleta_leitura;
   const primeiro = s.find((p) => p.d_coleta_leitura !== null)!;
   const mensagem = L1 !== null && primeiro.d_coleta_leitura !== null ? `A leitura passou de ${dia(primeiro.d_coleta_leitura)} para ${dia(L1)} dias após a coleta em ${s[u].ano}` : "Tempo por ciclo";
-  const topo = Math.ceil(max / 10) * 10 > max ? Math.floor(max / 10) * 10 : Math.ceil(max / 10) * 10;
+  const v = (k: "d_coleta_leitura" | "d_coleta_envio") => s.map((p) => (p[k] === null ? null : Number(p[k])));
   return <section class="cartao op-serie" aria-label="Evolução do tempo">
     <h2>{mensagem}</h2><small>Mediana em dias, por ciclo. O envio ao distrito só tem registro a partir do ciclo 8</small>
-    <svg viewBox={`0 0 ${L} ${A}`} role="img" aria-label={`${mensagem}. A tabela a seguir traz os valores.`}>
-      {[0, topo / 2, topo].map((v) => <g key={v}><line x1={e} x2={L - d} y1={y(v)} y2={y(v)} class="grade" /><text x={e - 6} y={y(v) + 4} text-anchor="end">{num(v, 0)}</text></g>)}
-      {s.map((p, i) => <text key={p.ciclo_id} x={x(i)} y={A - 8} text-anchor="middle">{p.ciclo}</text>)}
-      <path d={linha("d_coleta_envio")} class="l2" /><path d={linha("d_coleta_leitura")} class="l1" />
-      {s.map((p, i) => p.d_coleta_leitura !== null && <circle key={p.ciclo_id} cx={x(i)} cy={y(Number(p.d_coleta_leitura))} r="9" class="alvo"><title>Ciclo {p.ciclo} de {p.ano}: leitura em {dia(p.d_coleta_leitura)} dias{p.d_coleta_envio !== null ? `, envio em ${dia(p.d_coleta_envio)} dias` : ""}</title></circle>)}
-      {L1 !== null && <text class="rotulo" x={x(u) + 8} y={y(Number(L1)) + 4}>Leitura {dia(L1)} d</text>}
-      {L2 !== null && <text class="rotulo" x={x(u) + 8} y={y(Number(L2)) + 4}>Envio {dia(L2)} d</text>}
-    </svg>
+    <GraficoLinhas descricao={`${mensagem}.`} altura={240} formato={(x) => `${dia(x)} d`} pontos={s.map((p) => ({ id: p.ciclo_id, rotulo: `Ciclo ${p.ciclo} de ${p.ano}`, marca: String(p.ciclo) }))}
+      series={[{ nome: "Leitura", classe: "principal", valores: v("d_coleta_leitura") }, { nome: "Envio", classe: "referencia", valores: v("d_coleta_envio") }]} />
     <details class="tabela-alt"><summary>Ver dados em tabela</summary><div class="rolavel" tabIndex={0} role="region" aria-label="Tempo por ciclo"><table><caption class="sr-only">Dias da coleta à leitura e ao envio por ciclo</caption><thead><tr><th scope="col">Ciclo</th><th scope="col" class="n">Até a leitura</th><th scope="col" class="n">Até o envio</th></tr></thead><tbody>{[...s].reverse().map((p) => <tr key={p.ciclo_id}><td>{p.ciclo}/{p.ano}</td><td class="n">{dia(p.d_coleta_leitura)}</td><td class="n">{dia(p.d_coleta_envio)}</td></tr>)}</tbody></table></div></details>
   </section>;
 }

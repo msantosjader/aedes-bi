@@ -346,6 +346,9 @@ Um painel só é concluído quando:
 | V18 | Alta isolada não declara piora em bairro ou hexágono | Oscilação mediana de 29% a 32% entre ciclos |
 | V19 | Título com a conclusão, anotação e resto em cinza, sem afirmar causa | Protocolo do gráfico anotado, apostila 5.3.2 |
 | V20 | Título distingue previsão de fato e não elege vencedor em empate | Integridade da leitura |
+| V28 | O corte do mapa de calor (como IDO ≥ 340) é o início das classes altas da escala por quebras naturais, sem valor de meta ou risco oficial, e isso aparece no painel | Não inventar metas |
+| V30 | A malha se chama "Malha hexagonal", pois é uma grade própria de 500 m de lado e não H3. Cada célula é "Hexágono 402 · Várzea": código fixo e bairro de maior área, com o segundo bairro quando cobre ao menos 30% | Identificação estável, sem nomes inventados |
+| V29 | Título afirma o achado sem causa não comprovada. A ação fica em recomendação separada, pois a Big Idea completa exige uma causa que os dados não sustentam | Knaflic (2015), apostila 5.3 e ED2 aula 2 |
 | V21 | Prioridade por dois ciclos 25% acima da própria média recente | Marca 6,7% dos bairros, e 51,9% seguem altos, contra 29,4% sem filtro |
 | V22 | Visão Geral em quatro atos: conclusão, evidência, objeção e ação | Apostila 5.3.1 |
 | V23 | Amostra menor que 10 não recebe destaque no ranking | Taxa instável não deve definir a mensagem |
