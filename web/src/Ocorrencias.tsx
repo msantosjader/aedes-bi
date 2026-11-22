@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api, num } from "./api";
+import { useVisual, type Visual } from "./estado";
+import SeletorVisual from "./SeletorVisual";
+import { AMOSTRA_MINIMA } from "./visual";
 
 type Tipo = "sem_acesso" | "extraviada" | "recuperada";
 type Historico = { ciclo_id: number; ano: number; ciclo: number; tipo: Tipo };
-export type PontoOcorrencia = { id: number; codigo: string; ds: string | null; bairro: string | null; endereco: string | null; numero: string | null; quarteirao: string | null; lat: number | null; lon: number | null; total: number; sem_acesso: number; extraviada: number; recuperada: number; historico: Historico[] };
-export type RespostaOcorrencias = { ciclos: { id: number; ano: number; numero: number }[]; armadilhas: number; ocorrencias: number; pontos: PontoOcorrencia[] };
+export type TerritorioOc = { id: number; nome: string; distrito_id?: number; distrito?: string; armadilhas: number; reincidentes: number; ocorrencias: number; pct: number };
+export type PontoOcorrencia = { id: number; codigo: string; distrito_id: number | null; ds: string | null; bairro_id: number | null; bairro: string | null; endereco: string | null; numero: string | null; quarteirao: string | null; lat: number | null; lon: number | null; total: number; sem_acesso: number; extraviada: number; recuperada: number; historico: Historico[] };
+export type RespostaOcorrencias = { ciclos: { id: number; ano: number; numero: number }[]; armadilhas: number; ocorrencias: number; distritos: TerritorioOc[]; bairros: TerritorioOc[]; pontos: PontoOcorrencia[] };
 
 const TIPOS: [Tipo, string, string][] = [["sem_acesso", "Sem acesso", "#d9701f"], ["extraviada", "Extraviada", "#7a2b08"], ["recuperada", "Recuperada", "#6d4bb0"]];
 const NOME = Object.fromEntries(TIPOS.map((t) => [t[0], t[1]])) as Record<Tipo, string>;
@@ -24,97 +28,166 @@ function exportar(pontos: PontoOcorrencia[], janela: number) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function MapaOcorrencias({ pontos, janela, sel, enquadramento, onSel }: { pontos: PontoOcorrencia[]; janela: number; sel: number | null; enquadramento: string; onSel: (id: number) => void }) {
-  const alvo = useRef<HTMLDivElement>(null), mapa = useRef<any>(null), pronto = useRef(false), atual = useRef(pontos), clique = useRef(onSel), maximo = useRef(janela);
-  atual.current = pontos; clique.current = onSel; maximo.current = janela;
-  const dados = () => ({ type: "FeatureCollection", features: atual.current.filter((p) => p.lat !== null).map((p) => ({ type: "Feature", id: p.id, properties: { id: p.id, codigo: p.codigo, total: p.total, peso: p.total / maximo.current }, geometry: { type: "Point", coordinates: [Number(p.lon), Number(p.lat)] } })) });
-  const enquadrar = () => { const f = dados().features; if (!f.length || !mapa.current) return; const x = f.map((p) => p.geometry.coordinates[0]), y = f.map((p) => p.geometry.coordinates[1]); mapa.current.fitBounds([[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]], { padding: 40, maxZoom: 16, duration: 250 }); };
+const LIMITES: [[number, number], [number, number]] = [[-35.0167, -8.1551], [-34.859, -7.9292]];
+const CLASSES: [number, string, string][] = [[0, "#fde8d3", "até 5%"], [5, "#f6c08f", "5 a 10%"], [10, "#e8954f", "10 a 20%"], [20, "#c9601a", "20 a 30%"], [30, "#6b2607", "30% ou mais"]];
+const COR_PCT: any = ["case", ["==", ["feature-state", "v"], null], "#9aa6b5", ["step", ["to-number", ["feature-state", "v"]], CLASSES[0][1], ...CLASSES.slice(1).flatMap((c) => [c[0], c[1]])]];
+const OPACIDADE: any = ["case", ["boolean", ["feature-state", "b"], false], 0.32, 0.88];
+const AMOSTRA = AMOSTRA_MINIMA;
+
+function limitesDe(fs: any[]): [[number, number], [number, number]] | null {
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  const ver = (x: any) => { if (typeof x[0] === "number") { a = Math.min(a, x[0]); b = Math.min(b, x[1]); c = Math.max(c, x[0]); d = Math.max(d, x[1]); } else x.forEach(ver); };
+  fs.forEach((f) => ver(f.geometry.coordinates));
+  return Number.isFinite(a) ? [[a, b], [c, d]] : null;
+}
+
+type PropsMapa = { pontos: PontoOcorrencia[]; distritos: TerritorioOc[]; bairros: TerritorioOc[]; janela: number; sel: number | null; visual: Visual; dsId: number | null; bairroId: number | null; rotuloVoltar: string | null; onVoltar: () => void; onPonto: (id: number) => void; onDistrito: (id: number) => void; onBairro: (id: number) => void; onFora: () => void };
+
+function MapaOcorrencias(props: PropsMapa) {
+  const { pontos, distritos, bairros, janela, sel, visual, dsId, bairroId, rotuloVoltar, onVoltar } = props;
+  const alvo = useRef<HTMLDivElement>(null), mapa = useRef<any>(null), geo = useRef<{ d: any[]; b: any[] }>({ d: [], b: [] }), atual = useRef(props), marcado = useRef<number | null>(null);
+  const [pronto, setPronto] = useState(false);
+  atual.current = props;
+  const dados = () => ({ type: "FeatureCollection", features: atual.current.pontos.filter((p) => p.lat !== null).map((p) => ({ type: "Feature", id: p.id, properties: { id: p.id, peso: p.total / atual.current.janela }, geometry: { type: "Point", coordinates: [Number(p.lon), Number(p.lat)] } })) });
   useEffect(() => {
     let vivo = true, ajuste: ResizeObserver | undefined;
     Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")]).then(([g]) => {
       if (!vivo || !alvo.current) return;
       const ml = (g as any).default ?? g;
-      const m = new ml.Map({ container: alvo.current, style: "https://tiles.openfreemap.org/styles/positron", bounds: [[-35.0167, -8.1551], [-34.859, -7.9292]], fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true } });
+      const m = new ml.Map({ container: alvo.current, style: "https://tiles.openfreemap.org/styles/positron", bounds: LIMITES, fitBoundsOptions: { padding: 24 }, attributionControl: { compact: true } });
       mapa.current = m;
       ajuste = new ResizeObserver(() => m.resize()); ajuste.observe(alvo.current);
       m.addControl(new ml.NavigationControl({ showCompass: false }), "top-right");
-      m.on("load", () => {
+      m.on("load", async () => {
+        const [d, b] = await Promise.all([api<any>("/geo/distritos.json"), api<any>("/geo/bairros.json")]);
+        if (!vivo) return;
+        geo.current = { d: d.features, b: b.features };
+        m.addSource("oc-d", { type: "geojson", data: d, promoteId: "id" });
+        m.addSource("oc-b", { type: "geojson", data: b, promoteId: "id" });
         m.addSource("o", { type: "geojson", data: dados() });
+        m.addLayer({ id: "oc-distritos", type: "fill", source: "oc-d", layout: { visibility: "none" }, paint: { "fill-color": COR_PCT, "fill-opacity": OPACIDADE } });
+        m.addLayer({ id: "oc-bairros", type: "fill", source: "oc-b", layout: { visibility: "none" }, paint: { "fill-color": COR_PCT, "fill-opacity": OPACIDADE } });
+        m.addLayer({ id: "oc-bairros-l", type: "line", source: "oc-b", layout: { visibility: "none" }, paint: { "line-color": ["case", ["boolean", ["feature-state", "s"], false], "#05234b", "#ffffff"], "line-width": ["case", ["boolean", ["feature-state", "s"], false], 3, 0.8] } });
+        m.addLayer({ id: "oc-distritos-l", type: "line", source: "oc-d", paint: { "line-color": "#05234b", "line-width": 1.2 } });
         m.addLayer({ id: "o", type: "circle", source: "o", paint: {
           "circle-radius": ["interpolate", ["linear"], ["get", "peso"], 0, 3.5, 0.5, 8, 1, 13],
           "circle-color": ["interpolate", ["linear"], ["get", "peso"], 0, "#f6c08f", 0.4, "#d9701f", 1, "#6b2607"],
           "circle-opacity": 0.86, "circle-stroke-color": ["case", ["boolean", ["feature-state", "s"], false], "#05234b", "#ffffff"], "circle-stroke-width": ["case", ["boolean", ["feature-state", "s"], false], 3, 0.8] } });
-        m.on("click", "o", (e: any) => clique.current(Number(e.features[0].properties.id)));
-        m.on("mouseenter", "o", () => { m.getCanvas().style.cursor = "pointer"; }); m.on("mouseleave", "o", () => { m.getCanvas().style.cursor = ""; });
-        pronto.current = true; enquadrar();
+        for (const l of ["o", "oc-distritos", "oc-bairros"]) { m.on("mouseenter", l, () => { m.getCanvas().style.cursor = "pointer"; }); m.on("mouseleave", l, () => { m.getCanvas().style.cursor = ""; }); }
+        m.on("click", (e: any) => {
+          const ativa = (l: string) => m.getLayoutProperty(l, "visibility") !== "none", em = (l: string) => (ativa(l) ? m.queryRenderedFeatures(e.point, { layers: [l] })[0] : null);
+          const p = em("o"); if (p) { atual.current.onPonto(Number(p.properties.id)); return; }
+          const f = em("oc-distritos"); if (f) { atual.current.onDistrito(Number(f.id)); return; }
+          const x = em("oc-bairros"); if (x) { atual.current.onBairro(Number(x.id)); return; }
+          atual.current.onFora();
+        });
+        setPronto(true);
       });
     });
-    return () => { vivo = false; ajuste?.disconnect(); mapa.current?.remove(); mapa.current = null; pronto.current = false; };
+    return () => { vivo = false; ajuste?.disconnect(); mapa.current?.remove(); mapa.current = null; };
   }, []);
-  useEffect(() => { if (pronto.current) mapa.current.getSource("o").setData(dados()); }, [pontos, janela]);
-  useEffect(() => { if (pronto.current) enquadrar(); }, [enquadramento]);
-  const marcado = useRef<number | null>(null);
+  useEffect(() => { if (pronto) mapa.current.getSource("o").setData(dados()); }, [pronto, pontos, janela]);
   useEffect(() => {
     const m = mapa.current;
-    if (!pronto.current || !m) return;
+    if (!pronto) return;
+    const aplicar = (fonte: string, fs: any[], l: TerritorioOc[]) => { const v = new Map(l.map((t) => [t.id, t])); for (const f of fs) { const t = v.get(Number(f.id)); m.setFeatureState({ source: fonte, id: f.id }, { v: t ? Number(t.pct) : null, b: !!t && t.armadilhas < AMOSTRA }); } };
+    aplicar("oc-d", geo.current.d, distritos); aplicar("oc-b", geo.current.b, bairros);
+  }, [pronto, distritos, bairros]);
+  useEffect(() => {
+    const m = mapa.current;
+    if (!pronto) return;
+    const ver = (l: string, v: boolean) => m.setLayoutProperty(l, "visibility", v ? "visible" : "none");
+    const nivel = visual === "hexagonos" ? null : visual === "distritos" && dsId === null ? "distrito" : "bairro";
+    ver("oc-distritos", nivel === "distrito"); ver("oc-bairros", nivel === "bairro"); ver("o", visual === "hexagonos" || bairroId !== null);
+    ver("oc-bairros-l", nivel === "bairro" || bairroId !== null);
+    const so: any = ["==", ["to-number", ["get", "id"]], bairroId ?? -1], doDs: any = ["==", ["get", "distrito_id"], dsId ?? -1];
+    const filtro = visual === "distritos" && dsId !== null ? doDs : visual === "bairros" ? null : so;
+    m.setFilter("oc-bairros", filtro); m.setFilter("oc-bairros-l", filtro);
+    for (const f of geo.current.b) m.setFeatureState({ source: "oc-b", id: f.id }, { s: Number(f.id) === bairroId });
+    const fs = bairroId !== null ? geo.current.b.filter((f) => Number(f.id) === bairroId) : dsId !== null ? geo.current.b.filter((f) => f.properties.distrito_id === dsId) : [];
+    m.fitBounds(limitesDe(fs) ?? LIMITES, { padding: 36, maxZoom: 15, duration: 350 });
+  }, [pronto, visual, dsId, bairroId]);
+  useEffect(() => {
+    const m = mapa.current;
+    if (!pronto) return;
     if (marcado.current !== null) m.setFeatureState({ source: "o", id: marcado.current }, { s: false });
     marcado.current = sel;
-    if (sel === null) return;
-    m.setFeatureState({ source: "o", id: sel }, { s: true });
-    const p = atual.current.find((x) => x.id === sel);
-    if (p?.lat != null) m.easeTo({ center: [Number(p.lon), Number(p.lat)], zoom: Math.max(m.getZoom(), 15), duration: 350 });
-  }, [sel]);
+    if (sel !== null) m.setFeatureState({ source: "o", id: sel }, { s: true });
+  }, [pronto, sel, pontos]);
+  const comClasses = visual !== "hexagonos";
   return <div class="vig-mapa-corpo oc-mapa"><div ref={alvo} class="mapa" role="application" aria-label="Mapa das ovitrampas com ocorrências repetidas. Os dados estão na lista ao lado." />
-    <div class="vig-legenda"><b>Ocorrências</b><div class="oc-escala" aria-hidden="true" /><small>menos · mais repetição</small></div></div>;
+    {rotuloVoltar && <button type="button" class="mapa-voltar" onClick={onVoltar}><span aria-hidden="true">‹</span> {rotuloVoltar}</button>}
+    <div class="vig-legenda">{comClasses ? <><b>OVTs reincidentes</b><ul class="legenda-classes">{[...CLASSES].reverse().map((c) => <li key={c[2]}><i style={{ background: c[1] }} />{c[2]}</li>)}<li><i style={{ background: "#9aa6b5" }} />sem OVT</li><li><i style={{ background: "#e8954f", opacity: 0.32 }} />menos de {AMOSTRA} OVTs</li></ul></> : <><b>Ocorrências</b><div class="oc-escala" aria-hidden="true" /><small>menos · mais repetição</small></>}</div></div>;
 }
 
 /** Levanta as ovitrampas em que a coleta falha com mais frequência. */
 export default function Ocorrencias({ cicloId }: { cicloId: number }) {
+  const { visual } = useVisual();
   const [janela, setJanela] = useState<6 | 12 | 24>(12), [minimo, setMinimo] = useState(3), [tipos, setTipos] = useState<Tipo[]>(["sem_acesso", "extraviada", "recuperada"]);
   const [ds, setDs] = useState(""), [bairro, setBairro] = useState(""), [sel, setSel] = useState<number | null>(null), [limite, setLimite] = useState(PASSO_LISTA);
   const [d, setD] = useState<RespostaOcorrencias | null>(null), [erro, setErro] = useState("");
+  const geral = () => { setDs(""); setBairro(""); setSel(null); };
+  useEffect(() => { geral(); }, [visual]);
   useEffect(() => {
     let vivo = true;
-    api<RespostaOcorrencias>(`/api/v1/demo/ocorrencias?ciclo=${cicloId}&janela=${janela}&minimo=${minimo}&tipos=${tipos.join(",")}`).then((x) => { if (vivo) { setD(x); setErro(""); setSel(null); setLimite(PASSO_LISTA); } }).catch((e) => { if (vivo) setErro(e.message); });
+    api<RespostaOcorrencias>(`/api/v1/demo/ocorrencias?ciclo=${cicloId}&janela=${janela}&minimo=${minimo}&tipos=${tipos.join(",")}`).then((x) => { if (vivo) { setD(x); setErro(""); setSel(null); } }).catch((e) => { if (vivo) setErro(e.message); });
     return () => { vivo = false; };
   }, [cicloId, janela, minimo, tipos.join(",")]);
+  useEffect(() => { setLimite(PASSO_LISTA); }, [d, ds, bairro, visual]);
   const pontos = useMemo(() => (d?.pontos ?? []).filter((p) => (!ds || p.ds === ds) && (!bairro || p.bairro === bairro)), [d, ds, bairro]);
   useEffect(() => { if (sel !== null) document.getElementById(`oc-${sel}`)?.scrollIntoView({ block: "nearest" }); }, [sel]);
   if (erro && !d) return <p class="alerta" role="alert">{erro}</p>;
   if (!d) return <p class="vazio" role="status">Levantando as ocorrências…</p>;
-  const dsLista = [...new Set(d.pontos.map((p) => p.ds).filter(Boolean) as string[])].sort((a, b) => ordemDs(a) - ordemDs(b));
-  const bairros = [...new Set(d.pontos.filter((p) => !ds || p.ds === ds).map((p) => p.bairro).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const dsLista = [...d.distritos].map((x) => x.nome).sort((a, b) => ordemDs(a) - ordemDs(b));
+  const bairros = d.bairros.filter((x) => !ds || x.distrito === ds).map((x) => x.nome).sort((a, b) => a.localeCompare(b, "pt-BR"));
   const soma = d.pontos.reduce((t, p) => t + p.total, 0), parcela = d.ocorrencias ? (soma * 100) / d.ocorrencias : 0;
   const semPosicao = pontos.filter((p) => p.lat === null).length;
-  const escolher = (id: number) => { const i = pontos.findIndex((p) => p.id === id); if (i >= limite) setLimite(i + PASSO_LISTA); setSel(id); };
+  const dsId = d.distritos.find((x) => x.nome === ds)?.id ?? null, bairroId = d.bairros.find((x) => x.nome === bairro)?.id ?? null;
+  const focarPonto = (id: number) => { const p = d.pontos.find((x) => x.id === id); if (!p) return; setDs(p.ds ?? ""); setBairro(p.bairro ?? ""); setSel(id); };
+  const abrirDistrito = (id: number) => { const t = d.distritos.find((x) => x.id === id); if (t) { setDs(t.nome); setBairro(""); setSel(null); } };
+  const abrirBairro = (id: number) => { const t = d.bairros.find((x) => x.id === id); if (t) { setDs(t.distrito ?? ""); setBairro(t.nome); setSel(null); } };
+  const voltar = () => { if (visual === "distritos" && bairro) { setBairro(""); setSel(null); } else geral(); };
+  const rotuloVoltar = !ds && !bairro ? null : visual === "distritos" && bairro ? `Voltar para ${ds}` : "Todo o Recife";
   const alternar = (t: Tipo) => setTipos((l) => (l.includes(t) ? (l.length > 1 ? l.filter((x) => x !== t) : l) : TIPOS.map((x) => x[0]).filter((x) => x === t || l.includes(x))));
+  const nivelLista = bairro || visual === "hexagonos" ? "ovt" : visual === "distritos" && !ds ? "distritos" : "bairros";
+  const territorios = (nivelLista === "distritos" ? d.distritos : d.bairros.filter((x) => !ds || x.distrito === ds)).slice().sort((a, b) => Number(a.armadilhas < AMOSTRA) - Number(b.armadilhas < AMOSTRA) || Number(b.pct) - Number(a.pct) || b.reincidentes - a.reincidentes || a.nome.localeCompare(b.nome, "pt-BR"));
+  const lider = territorios.find((x) => x.armadilhas >= AMOSTRA && x.reincidentes > 0);
+  const maxPct = Math.max(1, ...territorios.map((x) => Number(x.pct)));
   return <>
     <section class="cartao oc-filtros" aria-label="Filtros de ocorrências">
-      <div><h2 aria-live="polite">{num(pontos.length, 0)} OVTs com {minimo} ou mais ocorrências nos últimos {janela} ciclos</h2>
-        <small>{ds || bairro ? `${bairro || ds}. ` : `${num(d.pontos.length, 0)} de ${num(d.armadilhas, 0)} OVTs concentram ${num(parcela, 0)}% das ${num(d.ocorrencias, 0)} ocorrências. `}Fechado e recusado aparecem juntos como sem acesso no histórico.</small></div>
+      <div><h2 aria-live="polite">{num(pontos.length, 0)} OVTs com {minimo} ou mais ocorrências nos últimos {janela} ciclos{bairro ? ` em ${bairro}` : ds ? ` no ${ds}` : ""}</h2>
+        <small>{ds || bairro ? "" : `${num(d.pontos.length, 0)} de ${num(d.armadilhas, 0)} OVTs concentram ${num(parcela, 0)}% das ${num(d.ocorrencias, 0)} ocorrências. `}Fechado e recusado aparecem juntos como sem acesso no histórico.</small></div>
       <div class="oc-controles">
         <div class="op-chips" role="group" aria-label="Tipos de ocorrência">{TIPOS.map(([k, n, c]) => <button type="button" key={k} class={tipos.includes(k) ? "ativo" : ""} aria-pressed={tipos.includes(k)} onClick={() => alternar(k)}><i style={{ background: c }} />{n}</button>)}</div>
         <div class="janelas pequena" role="group" aria-label="Período">{([6, 12, 24] as const).map((n) => <button type="button" key={n} class={janela === n ? "ativo" : ""} aria-pressed={janela === n} onClick={() => { setJanela(n); if (minimo > n) setMinimo(n); }}>{n} ciclos</button>)}</div>
         <label class="op-filtro">Mínimo<select value={minimo} onChange={(e) => setMinimo(Number((e.target as HTMLSelectElement).value))}>{[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n === 1 ? "1 ocorrência" : `${n} ocorrências`}</option>)}</select></label>
-        <label class="op-filtro">Distrito Sanitário<select value={ds} onChange={(e) => { setDs((e.target as HTMLSelectElement).value); setBairro(""); setSel(null); setLimite(PASSO_LISTA); }}><option value="">Todos</option>{dsLista.map((x) => <option key={x}>{x}</option>)}</select></label>
-        <label class="op-filtro">Bairro<select value={bairro} onChange={(e) => { setBairro((e.target as HTMLSelectElement).value); setSel(null); setLimite(PASSO_LISTA); }}><option value="">Todos</option>{bairros.map((x) => <option key={x}>{x}</option>)}</select></label>
+        <label class="op-filtro">Distrito Sanitário<select value={ds} onChange={(e) => { setDs((e.target as HTMLSelectElement).value); setBairro(""); setSel(null); }}><option value="">Todos</option>{dsLista.map((x) => <option key={x}>{x}</option>)}</select></label>
+        <label class="op-filtro">Bairro<select value={bairro} onChange={(e) => { const v = (e.target as HTMLSelectElement).value; setBairro(v); if (v) setDs(d.bairros.find((x) => x.nome === v)?.distrito ?? ds); setSel(null); }}><option value="">Todos</option>{bairros.map((x) => <option key={x}>{x}</option>)}</select></label>
         <button type="button" class="oc-exportar" disabled={!pontos.length} onClick={() => exportar(pontos, janela)}>Exportar CSV</button>
       </div>
     </section>
     <div class="vig-corpo">
-      <section class="cartao vig-mapa" aria-label="Mapa de ocorrências"><div class="cab"><div><h2>Onde a coleta falha com mais frequência</h2><small>Pontos maiores e mais escuros repetem mais{semPosicao ? `. ${semPosicao} sem posição ficam só na lista` : ""}</small></div></div>
-        <MapaOcorrencias pontos={pontos} janela={janela} sel={sel} enquadramento={`${ds}|${bairro}|${janela}|${minimo}|${tipos.join(",")}`} onSel={escolher} /></section>
-      <section class="cartao oc-lista" aria-label="Lista de ovitrampas com ocorrências">
+      <section class="cartao vig-mapa" aria-label="Mapa de ocorrências"><div class="cab"><div><h2>Onde a coleta falha com mais frequência</h2><small>{visual === "hexagonos" || bairro ? `Pontos maiores e mais escuros repetem mais${semPosicao ? `. ${semPosicao} sem posição ficam só na lista` : ""}` : "Parcela das OVTs do território com ocorrências repetidas. Clique para abrir"}</small></div><SeletorVisual /></div>
+        <MapaOcorrencias pontos={pontos} distritos={d.distritos} bairros={d.bairros} janela={janela} sel={sel} visual={visual} dsId={dsId} bairroId={bairroId} rotuloVoltar={rotuloVoltar} onVoltar={voltar} onPonto={focarPonto} onDistrito={abrirDistrito} onBairro={abrirBairro} onFora={geral} /></section>
+      {nivelLista === "ovt" ? <section class="cartao oc-lista" aria-label="Lista de ovitrampas com ocorrências">
         <h2>Mais reincidentes primeiro</h2>
         <small>Cada quadrado é um ciclo, do mais antigo ao mais recente</small>
         <p class="oc-legenda">{TIPOS.filter((t) => tipos.includes(t[0])).map(([k, n, c]) => <span key={k}><i style={{ background: c }} />{n}</span>)}</p>
-        {!pontos.length ? <p class="vazio">Nenhuma OVT com esses filtros.</p> : <ol>{pontos.slice(0, limite).map((p) => { const h = new Map(p.historico.map((x) => [x.ciclo_id, x.tipo])); return <li key={p.id} id={`oc-${p.id}`} class={sel === p.id ? "selecionado" : ""}><button type="button" aria-pressed={sel === p.id} onClick={() => setSel(p.id)}>
+        {!pontos.length ? <p class="vazio">Nenhuma OVT com esses filtros.</p> : <ol>{pontos.slice(0, Math.max(limite, sel === null ? 0 : pontos.findIndex((p) => p.id === sel) + 1)).map((p) => { const h = new Map(p.historico.map((x) => [x.ciclo_id, x.tipo])); return <li key={p.id} id={`oc-${p.id}`} class={sel === p.id ? "selecionado" : ""}><button type="button" aria-pressed={sel === p.id} onClick={() => focarPonto(p.id)}>
           <span class="oc-nome"><b>{p.codigo}</b><small>{endereco(p)}</small><small>{p.bairro ?? "Sem bairro"} · {p.ds ?? "—"}{p.quarteirao ? ` · QT ${p.quarteirao}` : ""}</small></span>
           <strong aria-label={`${p.total} ocorrências: ${TIPOS.filter((t) => p[t[0]]).map((t) => `${p[t[0]]} ${t[1].toLowerCase()}`).join(", ")}`}>{p.total}</strong>
           <span class="oc-ciclos" aria-hidden="true">{d.ciclos.map((c) => { const t = h.get(c.id); return <i key={c.id} title={`Ciclo ${c.numero}/${c.ano}: ${t ? NOME[t] : "sem ocorrência"}`} style={t ? { background: COR[t] } : undefined} />; })}</span>
         </button></li>; })}</ol>}
         {pontos.length > limite && <button type="button" class="oc-mais" onClick={() => setLimite((n) => n + PASSO_LISTA)}>Mostrar mais ({num(pontos.length - limite, 0)})</button>}
-      </section>
+      </section> : <section class="cartao oc-lista" aria-label={`Ranking de ${nivelLista}`}>
+        <h2>{lider ? `${lider.nome} tem a maior parcela de OVTs reincidentes: ${num(Number(lider.pct), 0)}%` : "Nenhum território com OVT reincidente"}</h2>
+        <small>{ds ? `Bairros do ${ds}` : nivelLista === "distritos" ? "Distritos Sanitários" : "Bairros de Recife"}. Parcela das OVTs com {minimo} ou mais ocorrências</small>
+        <ol class="oc-territorios">{territorios.map((t) => <li key={t.id} class={t.armadilhas < AMOSTRA ? "pequena" : ""}><button type="button" onClick={() => (nivelLista === "distritos" ? abrirDistrito(t.id) : abrirBairro(t.id))}>
+          <span class="oc-nome"><b>{t.nome}</b><small>{num(t.reincidentes, 0)} de {num(t.armadilhas, 0)} OVTs · {num(t.ocorrencias, 0)} ocorrências{t.armadilhas < AMOSTRA ? " · poucas OVTs" : ""}</small></span>
+          <strong>{num(Number(t.pct), 0)}%</strong>
+          <span class="oc-barra" aria-hidden="true"><i style={{ width: `${(Number(t.pct) * 100) / maxPct}%` }} /></span>
+        </button></li>)}</ol>
+      </section>}
     </div>
     <p class="fonte">Fonte: planilhas da GEVACZ. Ocorrência é a palheta sem leitura válida no ciclo por falta de acesso, extravio ou recuperação. Repetição indica dificuldade de coleta, não maior infestação. Uso interno: contém endereços.</p>
   </>;

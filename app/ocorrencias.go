@@ -72,7 +72,7 @@ func (a *App) demoOcorrencias(w http.ResponseWriter, r *http.Request) {
 	      AND ($1::int IS NULL OR (x.ano, x.numero) <= (SELECT y.ano, y.numero FROM vig.ciclo y WHERE y.id = $1::int))
 	    ORDER BY x.ano DESC, x.numero DESC LIMIT $2::int
 	  ), o AS (
-	    SELECT g.armadilha_id, g.ciclo_id, g.ano, g.ciclo,
+	    SELECT g.armadilha_id, g.bairro_id, g.ciclo_id, g.ano, g.ciclo,
 	           CASE WHEN g.motivo_fora IN ('recuperada_com_contagem', 'recuperada_sem_contagem') THEN 'recuperada'
 	                WHEN g.motivo_fora IN ('sem_acesso', 'extraviada') THEN g.motivo_fora END tipo
 	    FROM gold.ovt_palheta_ciclo g JOIN u ON u.id = g.ciclo_id
@@ -84,19 +84,29 @@ func (a *App) demoOcorrencias(w http.ResponseWriter, r *http.Request) {
 	           count(*) FILTER (WHERE tipo = 'recuperada') recuperada,
 	           json_agg(json_build_object('ciclo_id', ciclo_id, 'ano', ano, 'ciclo', ciclo, 'tipo', tipo) ORDER BY ano DESC, ciclo DESC) historico
 	    FROM f GROUP BY 1 HAVING count(*) >= $4::int
+	  ), loc AS (
+	    SELECT DISTINCT ON (armadilha_id) armadilha_id, bairro_id FROM o WHERE bairro_id IS NOT NULL ORDER BY armadilha_id, ano DESC, ciclo DESC
+	  ), base AS (
+	    SELECT l.armadilha_id, b.id bairro_id, COALESCE(b.nome_exibicao, initcap(b.nome)) bairro, d.id distrito_id, d.nome ds,
+	           t.armadilha_id IS NOT NULL reincidente, COALESCE(n.total, 0) ocorrencias
+	    FROM loc l JOIN ref.bairro b ON b.id = l.bairro_id JOIN ref.distrito_sanitario d ON d.id = b.distrito_id
+	    LEFT JOIN t ON t.armadilha_id = l.armadilha_id
+	    LEFT JOIN (SELECT armadilha_id, count(*) total FROM f GROUP BY 1) n ON n.armadilha_id = l.armadilha_id
 	  ), p AS (
-	    SELECT x.armadilha_id id, x.codigo, d.nome ds, COALESCE(b.nome_exibicao, initcap(b.nome)) bairro, x.endereco, x.numero, x.quarteirao,
+	    SELECT x.armadilha_id id, x.codigo, u2.distrito_id, u2.ds, u2.bairro_id, u2.bairro, x.endereco, x.numero, x.quarteirao,
 	           round(ST_Y(x.geom)::numeric, 6) lat, round(ST_X(x.geom)::numeric, 6) lon,
 	           t.total, t.sem_acesso, t.extraviada, t.recuperada, t.historico
 	    FROM t JOIN vig.armadilha_atual x ON x.armadilha_id = t.armadilha_id
-	    LEFT JOIN LATERAL (SELECT g.bairro_id FROM gold.ovt_palheta_ciclo g WHERE g.armadilha_id = t.armadilha_id AND g.bairro_id IS NOT NULL ORDER BY g.ano DESC, g.ciclo DESC LIMIT 1) ub ON true
-	    LEFT JOIN ref.bairro b ON b.id = COALESCE(ub.bairro_id, x.bairro_id)
-	    LEFT JOIN ref.distrito_sanitario d ON d.id = b.distrito_id
+	    LEFT JOIN base u2 ON u2.armadilha_id = t.armadilha_id
 	  )
 	  SELECT json_build_object(
 	    'ciclos', COALESCE((SELECT json_agg(json_build_object('id', id, 'ano', ano, 'numero', numero) ORDER BY ano, numero) FROM u), '[]'),
 	    'armadilhas', (SELECT count(DISTINCT armadilha_id) FROM o),
 	    'ocorrencias', (SELECT count(*) FROM f),
+	    'distritos', COALESCE((SELECT json_agg(x) FROM (SELECT distrito_id id, ds nome, count(*) armadilhas, count(*) FILTER (WHERE reincidente) reincidentes,
+	       sum(ocorrencias) ocorrencias, round(100.0 * count(*) FILTER (WHERE reincidente) / count(*), 1) pct FROM base GROUP BY 1, 2) x), '[]'),
+	    'bairros', COALESCE((SELECT json_agg(x) FROM (SELECT bairro_id id, bairro nome, distrito_id, ds distrito, count(*) armadilhas, count(*) FILTER (WHERE reincidente) reincidentes,
+	       sum(ocorrencias) ocorrencias, round(100.0 * count(*) FILTER (WHERE reincidente) / count(*), 1) pct FROM base GROUP BY 1, 2, 3, 4) x), '[]'),
 	    'pontos', COALESCE((SELECT json_agg(p ORDER BY p.total DESC, p.ds, p.bairro, p.codigo) FROM p), '[]'))::text`,
 		c.ciclo, c.janela, c.tipos, c.minimo)
 }
