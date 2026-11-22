@@ -527,7 +527,7 @@ func (a *App) authPedir(w http.ResponseWriter, r *http.Request) {
 	}
 	email := normalizarEmail(b.Email)
 	if !emailPermitido(email, a.auth.dominio) {
-		erro(w, 400, "Use um email da Cesar School")
+		erro(w, 400, "Use um email do Cesar School.")
 		return
 	}
 	if !limiteIP.permite(a.ipDe(r), time.Now()) {
