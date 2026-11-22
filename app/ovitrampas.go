@@ -53,7 +53,7 @@ func (a *App) ovitrampasSerie(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "private, max-age=60")
 	a.jsonSQL(w, r, `SELECT COALESCE(json_agg(json_build_object('id', m.ciclo_id, 'ano', m.ano, 'ciclo', m.ciclo,
-	    'ido', u.ido, 'idv', u.idv, 'ipo', u.ipo, 'cobertura', u.cobertura, 'n', u.examinadas,
+	    'ido', u.ido, 'idv', u.idv, 'ipo', u.ipo, 'cobertura', u.cobertura, 'n', u.examinadas, 'palhetas', u.palhetas, 'positivas', u.positivas, 'ovos', u.ovos,
 	    'm_ido', m.ido, 'm_idv', m.idv, 'm_ipo', m.ipo, 'm_cobertura', m.cobertura) ORDER BY m.ano, m.ciclo), '[]')::text
 	  FROM `+tabelaIndices(r.URL.Query())+` m
 	  LEFT JOIN `+tabelaIndices(r.URL.Query())+` u ON u.ciclo_id = m.ciclo_id AND u.nivel = $1::text AND u.territorio_id = $2::int
