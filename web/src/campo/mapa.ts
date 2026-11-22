@@ -14,7 +14,8 @@ function losango(cor: string) {
 }
 const geo = (d: DadosMapa, ver: { ovt: boolean; edl: boolean }) => ({ type: "FeatureCollection", features: d.pontos.filter((p) => ver[p.tipo]).map((p) => ({ type: "Feature", properties: { tipo: p.tipo, id: p.id, rotulo: p.rotulo, estado: p.estado }, geometry: { type: "Point", coordinates: [p.lon, p.lat] } })) });
 function limites(d: DadosMapa): [[number, number], [number, number]] | null {
-  const c: number[][] = d.pontos.map((p) => [p.lon, p.lat]);
+  // Enquadra o bairro. Um ponto com coordenada distante continua no mapa, mas não afasta a visão.
+  const c: number[][] = d.contorno ? [] : d.pontos.map((p) => [p.lon, p.lat]);
   const andar = (x: any) => { if (typeof x?.[0] === "number") c.push(x); else x?.forEach(andar); };
   andar(d.contorno?.coordinates);
   if (!c.length) return null;
