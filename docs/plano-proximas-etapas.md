@@ -6,27 +6,29 @@ A execução em cartões pequenos está em [`tarefas-implementacao.md`](tarefas-
 
 ## 1. Onde estamos
 
+Atualizado em 22/11/2026, ao fim da execução autônoma.
+
 | Frente | Situação |
 |---|---|
-| Carga | 152.515 palhetas, 143.375 leituras, 379 pontos e 1.430 EDLs carregados |
-| Processamento | Indicadores por hexágono, bairro, distrito e município, com republicação automática |
-| Painéis | Visão geral, Ovitrampas, Operação, EDLs e Contexto publicados na `main` |
-| Revisão de interface | Pronta na branch `fix/mapa-distritos`, **sem commit** |
-| Histórico de Compesa, chuva e clima | Na fila. Conferir ao terminar |
-| Operação real do ciclo | Planejada, sem telas construídas |
+| Revisão de interface | **Concluída na `main`:** três visões, mapa, gráficos, mapa de calor, ranking, KPIs, menu e títulos |
+| Contexto | **Concluído:** três janelas lado a lado em Visão geral e Ovitrampas |
+| EDLs | **Concluído:** raio, filtro por tipo de local e comparação perto × longe |
+| Fluxo do ciclo | **Concluído:** perda de amostra por ciclo |
+| Operação do ciclo | **Concluída como demonstração:** ciclos, ficha impressa, campo offline, laboratório, conferência, pendências, fechamento e reabertura, com dados fictícios |
+| Operação com dados reais | **Não iniciada.** Depende de login, perfis e LGPD |
 
-### Feito na revisão, aguardando commit
+### O que falta, e por quê
 
-- **Navegação:** menu em Visão geral, Vigilância e Contexto.
-- **Layout:** telas de Vigilância com largura total, mapa acompanhando a altura da janela e sem a rolagem extra da página.
-- **Mapa:** nomes dos distritos, contorno dos bairros, destaque da seleção, troca direta de distrito, clique fora para voltar, botão de voltar no canto e botão de centralizar.
-- **Malha hexagonal:** novo nome, identificação como “Hexágono 402 · Várzea” e ranking próprio, que segue indicador e ciclo.
-- **Gráficos:** linhas com valores ao passar o mouse.
-- **Mapa de calor:** todas as classes, ordem alfabética, ordenação por ciclos, valor ao passar o mouse e colunas legíveis.
-- **Ranking:** amostra separada em grupos, com legenda desenhada.
-- **Visão geral:** 3 KPIs compactos e seletor de ciclo maior.
-- **EDLs:** raio ajustável de 50 m a 1 km, com ovitrampa cheia dentro do raio e vazada fora.
-- **Textos:** título da Operação como achado, empate sem vencedor e corte do mapa de calor declarado como não oficial.
+| Tarefa | Bloqueio |
+|---|---|
+| O59, 12 locais de EDL | Autorização para gravar, com backup |
+| O60, cobertura da rede | Resposta da GEVACZ. O aviso no painel já existe |
+| O61, critério de elevação | Muda a priorização e depende da GEVACZ |
+| O49, painel de Relações | Confirmar prazos biológicos e concluir o histórico da fila |
+| O50, acessibilidade | Decisão sobre `axe-core` e teste com pessoas |
+| O51, casos por bairro | Decisão sobre o uso dos dados |
+| O26 e versão real de O28 a O34, O43, O63 e O64 | Perfis, login e LGPD. Também falta o nº de ordem da ficha no modelo |
+| O35 a O37, implantação | Depende da operação real, de HTTPS e de teste em celular físico |
 
 ## 2. Decisões já tomadas
 

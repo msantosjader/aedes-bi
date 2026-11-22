@@ -180,6 +180,8 @@ Branch: `feat/leituras-operacao`.
 - **Passos:** mostrar por ciclo as palhetas examinadas e as fora do cálculo, em barras empilhadas e com tabela alternativa. Usar `gold.ovt_territorio_ciclo`.
 - **Pronto quando:** a soma fecha com o total de palhetas de cada ciclo e o título não trata perda como queda de infestação.
 
+**Todos os cartões C00 a C18 foram concluídos em 22/11/2026.**
+
 ## Ainda não quebrar
 
 Estas tarefas dependem de decisão ou de desenho, e devem ser detalhadas com o Opus antes de ir para o Sonnet:
