@@ -77,6 +77,8 @@ function MapaOcorrencias(props: PropsMapa) {
           "circle-radius": ["interpolate", ["linear"], ["get", "peso"], 0, 3.5, 0.5, 8, 1, 13],
           "circle-color": ["interpolate", ["linear"], ["get", "peso"], 0, "#f6c08f", 0.4, "#d9701f", 1, "#6b2607"],
           "circle-opacity": 0.86, "circle-stroke-color": ["case", ["boolean", ["feature-state", "s"], false], "#05234b", "#ffffff"], "circle-stroke-width": ["case", ["boolean", ["feature-state", "s"], false], 3, 0.8] } });
+        m.addSource("oc-rotulos", { type: "geojson", data: "/geo/distritos_rotulos.json?v=1" });
+        m.addLayer({ id: "oc-rotulos", type: "symbol", source: "oc-rotulos", layout: { "text-field": ["get", "nome"], "text-font": ["Noto Sans Bold"], "text-size": 14, "text-allow-overlap": true, "text-ignore-placement": true }, paint: { "text-color": "#05234b", "text-halo-color": "#ffffff", "text-halo-width": 2 } });
         for (const l of ["o", "oc-distritos", "oc-bairros"]) { m.on("mouseenter", l, () => { m.getCanvas().style.cursor = "pointer"; }); m.on("mouseleave", l, () => { m.getCanvas().style.cursor = ""; }); }
         m.on("click", (e: any) => {
           const ativa = (l: string) => m.getLayoutProperty(l, "visibility") !== "none", em = (l: string) => (ativa(l) ? m.queryRenderedFeatures(e.point, { layers: [l] })[0] : null);
@@ -107,6 +109,9 @@ function MapaOcorrencias(props: PropsMapa) {
     const so: any = ["==", ["to-number", ["get", "id"]], bairroId ?? -1], doDs: any = ["==", ["get", "distrito_id"], dsId ?? -1];
     const filtro = visual === "distritos" && dsId !== null ? doDs : visual === "bairros" ? null : so;
     m.setFilter("oc-bairros", filtro); m.setFilter("oc-bairros-l", filtro);
+    const rotulo = String(dsId ?? "");
+    m.setLayoutProperty("oc-rotulos", "text-size", dsId === null ? 14 : ["case", ["==", ["to-string", ["get", "id"]], rotulo], 17, 12]);
+    m.setPaintProperty("oc-rotulos", "text-color", dsId === null ? "#05234b" : ["case", ["==", ["to-string", ["get", "id"]], rotulo], "#05234b", "#4a5f7a"]);
     for (const f of geo.current.b) m.setFeatureState({ source: "oc-b", id: f.id }, { s: Number(f.id) === bairroId });
     const fs = bairroId !== null ? geo.current.b.filter((f) => Number(f.id) === bairroId) : dsId !== null ? geo.current.b.filter((f) => f.properties.distrito_id === dsId) : [];
     m.fitBounds(limitesDe(fs) ?? LIMITES, { padding: 36, maxZoom: 15, duration: 350 });
