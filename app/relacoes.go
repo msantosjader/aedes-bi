@@ -21,7 +21,7 @@ func (a *App) relacoes(w http.ResponseWriter, r *http.Request) {
 	           CASE WHEN count(d.chuva) = w.ate - w.de + 1 THEN round(sum(d.chuva)::numeric, 1) END chuva,
 	           CASE WHEN count(d.tmed) = w.ate - w.de + 1 THEN round(avg(d.tmed)::numeric, 2) END tmed
 	    FROM cic c
-	    CROSS JOIN LATERAL (VALUES ('anterior', c.i - 28, c.i - 15), ('recente', c.i - 14, c.i - 1), ('exposicao', c.i, c.f)) w(nome, de, ate)
+	    CROSS JOIN LATERAL (VALUES ('anterior', c.i - 28, c.i - 15), ('recente', c.i - 14, c.i - 1), ('trinta', c.i - 30, c.i - 1), ('exposicao', c.i, c.f)) w(nome, de, ate)
 	    LEFT JOIN dia d ON d.data BETWEEN w.de AND w.ate
 	    GROUP BY c.id, w.nome, w.de, w.ate),
 	  ter AS (

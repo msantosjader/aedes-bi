@@ -637,3 +637,6 @@ table.calor { table-layout: fixed; width: 100%; min-width: calc(310px + var(--ci
 .check-recuperadas { display: inline-flex !important; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px; border: 1px solid var(--borda); border-radius: 6px; background: var(--superficie); font-size: 13px; font-weight: 600; white-space: nowrap; } .check-recuperadas input { width: 17px; height: 17px; min-height: 0; margin: 0; } .ovt-controles { align-items: center; } .aviso-recuperadas { margin: 0; padding: 9px 13px; border-left: 4px solid #6d4bb0; border-radius: 4px; background: color-mix(in srgb, #6d4bb0 12%, var(--superficie)); font-size: 13.5px; }
 
 .blocos-fila { margin-top: 8px; } .blocos-fila summary { cursor: pointer; font-weight: 600; } .blocos-fila .rolavel { max-height: 300px; margin-top: 6px; }
+
+.sinais-contexto ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 10px 0; padding: 0; list-style: none; } .sinais-contexto li { display: grid; align-content: start; gap: 3px; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 7px; } .sinais-contexto li small { color: var(--texto2); }
+@media (max-width: 900px) { .sinais-contexto ul { grid-template-columns: minmax(0, 1fr); } }

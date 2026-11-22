@@ -56,3 +56,22 @@ export function tituloRelacao(territorio: string, indicador: string, contexto: s
   const m = sinais[0], r = m.a!.r;
   return `Em ${territorio}, ${contexto} ${m.nome.toLowerCase()} tem a associação mais clara com o ${indicador}: ${forca(r)} e ${r > 0 ? "positiva" : "negativa"} (r = ${r.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}).`;
 }
+
+export type CicloContexto = { ciclo: number; ano: number; id: number; valor: number | null };
+export type SinalContexto = { janela: string; r: number; valor: number; normal: number; diferenca: number; texto: string };
+
+/** Compara o ciclo com o mesmo número de ciclo nos outros anos. Descreve o histórico e não prevê. */
+export function sinalContexto(tema: "chuva" | "temperatura", janela: string, r: number, serie: CicloContexto[], cicloId: number): SinalContexto | null {
+  const atual = serie.find((c) => c.id === cicloId);
+  if (!atual || atual.valor === null) return null;
+  const outros = serie.filter((c) => c.ciclo === atual.ciclo && c.ano !== atual.ano && c.valor !== null).map((c) => c.valor as number);
+  if (!outros.length) return null;
+  const normal = media(outros), diferenca = tema === "chuva" ? (normal ? ((atual.valor - normal) * 100) / normal : 0) : atual.valor - normal;
+  const perto = tema === "chuva" ? Math.abs(diferenca) < 15 : Math.abs(diferenca) < 0.3;
+  const f = (v: number, c: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
+  const nome = tema === "chuva" ? "Chuva" : "Temperatura", v = tema === "chuva" ? `${f(atual.valor, 0)} mm` : `${f(atual.valor, 1)} °C`, n = tema === "chuva" ? `${f(normal, 0)} mm` : `${f(normal, 1)} °C`;
+  const desvio = tema === "chuva" ? `${f(Math.abs(diferenca), 0)}%` : `${f(Math.abs(diferenca), 1)} °C`;
+  const posicao = perto ? `perto do esperado (${n})` : `${desvio} ${diferenca > 0 ? "acima" : "abaixo"} do esperado (${n})`;
+  const leitura = perto ? "Sem sinal de contexto neste ciclo." : (diferenca > 0) === (r > 0) ? "Em ciclos anteriores, essa condição acompanhou IDO mais alto." : "Em ciclos anteriores, essa condição acompanhou IDO mais baixo.";
+  return { janela, r, valor: atual.valor, normal, diferenca, texto: `${nome} ${janela}: ${v}, ${posicao}. ${leitura}` };
+}
