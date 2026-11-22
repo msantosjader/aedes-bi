@@ -1,27 +1,15 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { dataBR, num } from "./api";
+import { agoraBR, chamar, enviar, mascaraData, mascaraHora, momentoISO } from "./operacaoApi";
+import PainelCiclo, { type PalhetaFase } from "./PainelCiclo";
 import { NOME_EDL } from "./categoriasEdl";
 import { SimboloEdl } from "./LegendaEdl";
 
 type Ciclo = { id: number; ano: number; numero: number; instalacao: string; coleta: string; status: "historico" | "planejado" | "aberto" | "fechado" | "descartado"; versao: number; observacao: string | null; aberto_em: string | null; fechado_em: string | null; vig_ciclo_id: number | null; palhetas: number; visitadas: number; lidas: number; completas: number; conflitos: number; devolvidas: number; resultado: { examinadas: number; positivas: number; ovos: number; ipo: number | null; ido: number | null; idv: number | null } | null };
-type Palheta = { id: number; codigo: string; ds: string; bairro: string; ordem: number; quarteirao: string | null; logradouro: string | null; numero: string | null; tipo_imovel: string | null; situacao: string | null; ovos: number | null; devolucao: string | null; conflito: boolean; completa: boolean; endereco_novo: string | null };
-export type TelaOperacao = "ciclos" | "laboratorio" | "conferencia" | "pendencias" | "manutencao";
+type Palheta = { id: number; codigo: string; ds: string; bairro: string; ordem: number; quarteirao: string | null; logradouro: string | null; numero: string | null; tipo_imovel: string | null; situacao: string | null; ovos: number | null; devolucao: string | null; conflito: boolean; completa: boolean; endereco_novo: string | null } & PalhetaFase;
+export type TelaOperacao = "painel" | "recebimento" | "ciclos" | "laboratorio" | "conferencia" | "pendencias" | "manutencao";
 
 export const SITUACAO: Record<string, string> = { visitado: "Visitado", fechado: "Fechado", recusado: "Recusado", ovt_seca: "OVT seca", ovt_extraviada: "OVT extraviada", palheta_extraviada: "Palheta extraviada", recuperada: "Palheta recuperada" };
-const id = () => crypto.randomUUID?.() ?? "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))).toString(16));
-
-async function chamar<T>(url: string, corpo?: unknown): Promise<T> {
-  const r = await fetch(`/api/v1/demo${url}`, corpo === undefined ? undefined : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.erro ?? "Não foi possível concluir.");
-  return j;
-}
-const enviar = (eventos: { palheta_id: number; tipo: string; dados: Record<string, unknown> }[]) =>
-  chamar<{ resultados: { status: string; motivo?: string }[] }>("/eventos", { eventos: eventos.map((e) => ({ ...e, id: id(), ocorrido_em: new Date().toISOString() })) }).then((r) => {
-    const falha = r.resultados.find((x) => x.status === "rejeitado" || x.status === "erro");
-    if (falha) throw new Error(falha.motivo ?? "Registro não aceito.");
-  });
-
 const isoDe = (s: string) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s); if (!m) return null; const d = new Date(Date.UTC(+m[3], +m[2] - 1, +m[1])); return d.getUTCDate() === +m[1] && d.getUTCMonth() === +m[2] - 1 ? `${m[3]}-${m[2]}-${m[1]}` : null; };
 const mascara = (s: string) => { const d = s.replace(/\D/g, "").slice(0, 8); return d.length > 4 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d; };
 const iso = (s: string) => { const d = new Date(s); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -32,17 +20,22 @@ async function metodo(url: string, method: "PUT" | "DELETE", corpo?: unknown) {
   if (!r.ok) throw new Error(j.erro ?? "Não foi possível concluir.");
 }
 
-function CadastroLote({ agir, ciclos }: { agir: (f: () => Promise<unknown>) => void; ciclos: Ciclo[] }) {
+function DialogoLote({ agir, ciclos, onFechar }: { agir: (f: () => Promise<unknown>, ok?: () => void, erro?: (m: string) => void) => void; ciclos: Ciclo[]; onFechar: () => void }) {
+  const caixa = useRef<HTMLDialogElement>(null);
   const anoPadrao = Math.max(new Date().getFullYear(), ...ciclos.map((c) => c.ano));
-  const [ano, setAno] = useState(String(anoPadrao + 1)), [inicio, setInicio] = useState("1"), [texto, setTexto] = useState("");
+  const [ano, setAno] = useState(String(anoPadrao + 1)), [inicio, setInicio] = useState("1"), [texto, setTexto] = useState(""), [msg, setMsg] = useState("");
+  useEffect(() => { caixa.current?.showModal(); }, []);
   const datas = texto.split(/[\s,;]+/).filter(Boolean);
-  return <details class="cartao op-lote"><summary>Cadastrar vários ciclos</summary>
-    <form onSubmit={(e) => { e.preventDefault(); agir(() => chamar("/ciclos/lote", { ano: Number(ano), inicio: Number(inicio), datas }).then(() => setTexto(""))); }}>
-      <p class="sub">Cole as datas do calendário, uma por ciclo, em dd/mm/aaaa. Cada data é o início planejado de um ciclo e o fim do anterior. O último fica com 14 dias, e você pode editar.</p>
-      <div class="op-lote-campos"><label>Ano<input inputMode="numeric" value={ano} onInput={(e) => setAno((e.target as HTMLInputElement).value)} /></label><label>Nº do primeiro ciclo<input inputMode="numeric" value={inicio} onInput={(e) => setInicio((e.target as HTMLInputElement).value)} /></label></div>
-      <label>Datas<textarea rows={6} placeholder={"14/01/2027\n28/01/2027\n11/02/2027"} value={texto} onInput={(e) => setTexto((e.target as HTMLTextAreaElement).value)} /></label>
-      <button type="submit" class="primario" disabled={!datas.length}>Cadastrar {datas.length || ""} ciclos</button>
-    </form></details>;
+  const salvar = (e: Event) => { e.preventDefault(); agir(() => chamar("/ciclos/lote", { ano: Number(ano), inicio: Number(inicio), datas }), () => caixa.current?.close(), setMsg); };
+  return <dialog ref={caixa} class="op-dialogo" aria-labelledby="titulo-lote" onClose={onFechar}><form onSubmit={salvar}>
+    <header><h2 id="titulo-lote">Cadastrar vários ciclos</h2><button type="button" aria-label="Fechar" onClick={() => caixa.current?.close()}>×</button></header>
+    <p class="sub">Cole uma data por ciclo. Cada data é o início de um ciclo e o fim do anterior. O último fica com 14 dias, e pode ser editado depois.</p>
+    <div class="op-dialogo-campos"><label>Ano<input inputMode="numeric" required value={ano} onInput={(e) => setAno((e.target as HTMLInputElement).value.replace(/\D/g, "").slice(0, 4))} /></label><label>Nº do primeiro ciclo<input inputMode="numeric" required value={inicio} onInput={(e) => setInicio((e.target as HTMLInputElement).value.replace(/\D/g, "").slice(0, 2))} /></label>
+      <label class="largo">Datas (dd/mm/aaaa)<textarea rows={8} placeholder={"14/01/2027\n28/01/2027\n11/02/2027"} value={texto} onInput={(e) => setTexto((e.target as HTMLTextAreaElement).value)} /></label></div>
+    {datas.length > 0 && <p class="sub">Serão criados os ciclos {inicio} a {Number(inicio) + datas.length - 1} de {ano}.</p>}
+    {msg && <p class="alerta" role="alert">{msg}</p>}
+    <div class="op-botoes"><button type="submit" class="primario" disabled={!datas.length}>Cadastrar {datas.length || ""} ciclos</button><button type="button" onClick={() => caixa.current?.close()}>Cancelar</button></div>
+  </form></dialog>;
 }
 
 function DialogoCiclo({ c, sugestao, onFechar, agir }: { c: Ciclo | null; sugestao: { ano: number; numero: number; inicio: string }; onFechar: () => void; agir: (f: () => Promise<unknown>, ok?: () => void, erro?: (m: string) => void) => void }) {
@@ -88,7 +81,7 @@ function LinhaCiclo({ c, temAberto, agir, onEditar }: { c: Ciclo; temAberto: boo
     </div></td></tr>;
 }
 
-function Ciclos({ ciclos, onMudou, setErro }: { ciclos: Ciclo[]; onMudou: () => void; setErro: (s: string) => void }) {
+function Ciclos({ ciclos, onMudou, setErro, onImprimir }: { ciclos: Ciclo[]; onMudou: () => void; setErro: (s: string) => void; onImprimir: () => void }) {
   const [motivo, setMotivo] = useState("");
   const aberto = ciclos.find((c) => c.status === "aberto");
   const anos = [...new Set(ciclos.map((c) => c.ano))].sort((a, b) => b - a);
@@ -96,6 +89,7 @@ function Ciclos({ ciclos, onMudou, setErro }: { ciclos: Ciclo[]; onMudou: () => 
   const anoAtivo = anos.includes(ano) ? ano : anos[0];
   const lista = ciclos.filter((c) => c.ano === anoAtivo).sort((a, b) => a.numero - b.numero);
   const [dialogo, setDialogo] = useState<{ c: Ciclo | null } | null>(null);
+  const [lote, setLote] = useState(false);
   const agir = (f: () => Promise<unknown>, ok?: () => void, falha?: (m: string) => void) => { Promise.resolve().then(f).then(() => { setErro(""); setMotivo(""); ok?.(); onMudou(); }).catch((e) => (falha ? falha(e.message) : setErro(e.message))); };
   const ultimo = lista[lista.length - 1];
   const sugestao = { ano: anoAtivo ?? new Date().getFullYear(), numero: (ultimo?.numero ?? 0) + 1, inicio: ultimo ? dataBR(ultimo.coleta) : "" };
@@ -103,7 +97,7 @@ function Ciclos({ ciclos, onMudou, setErro }: { ciclos: Ciclo[]; onMudou: () => 
   return <>
     {aberto ? <section class="cartao op-acao"><div><h2>Ciclo {aberto.numero} de {aberto.ano} aberto</h2><small>Início planejado em {dataBR(aberto.instalacao)}, fim planejado em {dataBR(aberto.coleta)}{aberto.aberto_em ? `. Aberto em ${dataBR(iso(aberto.aberto_em))}` : ""}. Versão {aberto.versao}</small></div>
       <div class="op-etapas">{[["Visitadas", aberto.visitadas], ["Lidas", aberto.lidas], ["Completas", aberto.completas]].map(([n, v]) => <div key={n as string}><span>{n}</span><b>{num(v as number, 0)} de {num(aberto.palhetas, 0)}</b><i><u style={{ width: `${((v as number) * 100) / Math.max(aberto.palhetas, 1)}%` }} /></i></div>)}</div>
-      <div class="op-botoes"><a class="botao" href="/campo">Abrir app de campo</a><a class="botao" href="#laboratorio">Laboratório</a>
+      <div class="op-botoes"><a class="botao" href="/campo">Abrir app de campo</a><a class="botao" href="#painel">Painel do ciclo</a><button type="button" class="botao" onClick={onImprimir}>Imprimir fichas</button>
         {!faltam && <button type="button" class="primario" onClick={() => agir(() => chamar(`/ciclos/${aberto.id}/fechar`, {}))}>Fechar e processar</button>}</div>
       <form class="op-encerrar" onSubmit={(e) => e.preventDefault()}>
         {faltam > 0 && <p class="sub">Faltam {num(faltam, 0)} palhetas{aberto.conflitos ? `, ${aberto.conflitos} em conflito` : ""}. Se fechar assim, elas ficam fora dos índices.</p>}
@@ -111,24 +105,50 @@ function Ciclos({ ciclos, onMudou, setErro }: { ciclos: Ciclo[]; onMudou: () => 
         <div class="op-botoes">{faltam > 0 && <button type="button" disabled={!motivo.trim()} onClick={() => { if (confirm(`Fechar o ciclo ${aberto.numero} com ${faltam} palhetas pendentes?`)) agir(() => chamar(`/ciclos/${aberto.id}/fechar`, { com_pendencias: true, motivo })); }}>Fechar com pendências</button>}
           <button type="button" onClick={() => { if (confirm(`Cancelar a abertura do ciclo ${aberto.numero}?`)) agir(() => chamar(`/ciclos/${aberto.id}/cancelar`, { motivo })); }}>Cancelar abertura</button></div>
       </form></section> : <section class="cartao op-acao"><h2>Nenhum ciclo aberto</h2><small>Escolha um ciclo planejado no calendário abaixo e clique em Abrir.</small></section>}
-    <section class="cartao"><div class="op-cab"><div><h2>Calendário de {anoAtivo}</h2><small>{lista.filter((c) => c.status === "historico").length} importados das planilhas, {lista.filter((c) => c.status === "planejado").length} planejados, {lista.filter((c) => c.status === "fechado").length} fechados. Editar aqui não altera o calendário oficial já importado</small></div><div class="op-cal-acoes">{anos.length > 1 && <label class="op-filtro">Ano <select value={anoAtivo} onChange={(e) => setAno(Number((e.target as HTMLSelectElement).value))}>{anos.map((a) => <option key={a}>{a}</option>)}</select></label>}<button type="button" class="primario" onClick={() => setDialogo({ c: null })}>Novo ciclo</button></div></div>
+    <section class="cartao"><div class="op-cab"><div><h2>Calendário de {anoAtivo}</h2><small>{lista.filter((c) => c.status === "historico").length} importados das planilhas, {lista.filter((c) => c.status === "planejado").length} planejados, {lista.filter((c) => c.status === "fechado").length} fechados. Editar aqui não altera o calendário oficial já importado</small></div><div class="op-cal-acoes">{anos.length > 1 && <label class="op-filtro">Ano <select value={anoAtivo} onChange={(e) => setAno(Number((e.target as HTMLSelectElement).value))}>{anos.map((a) => <option key={a}>{a}</option>)}</select></label>}<button type="button" class="botao" onClick={() => setLote(true)}>Cadastrar vários</button><button type="button" class="primario" onClick={() => setDialogo({ c: null })}>Novo ciclo</button></div></div>
       {!lista.length ? <p class="vazio">Nenhum ciclo cadastrado.</p> : <div class="rolavel" tabIndex={0} role="region" aria-label="Calendário de ciclos"><table><caption class="sr-only">Calendário de ciclos de {anoAtivo}</caption><thead><tr><th scope="col">Ciclo</th><th scope="col">Início planejado</th><th scope="col">Fim planejado</th><th scope="col">Aberto em</th><th scope="col">Fechado em</th><th scope="col">Situação</th><th scope="col" class="n">Examinadas</th><th scope="col" class="n">IPO</th><th scope="col" class="n">IDO</th><th scope="col" class="n">IDV</th><th scope="col">Ações</th></tr></thead>
       <tbody>{lista.map((c) => <LinhaCiclo key={c.id} c={c} temAberto={!!aberto} agir={agir} onEditar={(x) => setDialogo({ c: x })} />)}</tbody></table></div>}</section>
-    <CadastroLote agir={agir} ciclos={ciclos} />
+    {lote && <DialogoLote agir={agir} ciclos={ciclos} onFechar={() => setLote(false)} />}
     {dialogo && <DialogoCiclo key={dialogo.c?.id ?? "novo"} c={dialogo.c} sugestao={sugestao} agir={agir} onFechar={() => setDialogo(null)} />}
   </>;
 }
 
+function Momento({ data, hora, setData, setHora }: { data: string; hora: string; setData: (s: string) => void; setHora: (s: string) => void }) {
+  return <><label>Data<input class="op-data" inputMode="numeric" placeholder="dd/mm/aaaa" value={data} onInput={(e) => setData(mascaraData((e.target as HTMLInputElement).value))} /></label><label>Hora<input class="op-hora" inputMode="numeric" placeholder="hh:mm" value={hora} onInput={(e) => setHora(mascaraHora((e.target as HTMLInputElement).value))} /></label></>;
+}
+
+/** Registra em lote a chegada ao ponto de apoio e ao laboratório. */
+function Recebimento({ lista, onMudou, setErro }: { lista: Palheta[]; onMudou: () => void; setErro: (s: string) => void }) {
+  const a = agoraBR();
+  const [etapa, setEtapa] = useState<"apoio" | "laboratorio">("apoio"), [bairro, setBairro] = useState(""), [resp, setResp] = useState(""), [data, setData] = useState(a.data), [hora, setHora] = useState(a.hora), [marcadas, setMarcadas] = useState<Set<number>>(new Set());
+  const visitadas = lista.filter((p) => p.situacao === "visitado" || p.situacao === "recuperada");
+  const falta = visitadas.filter((p) => (etapa === "apoio" ? !p.apoio_em : !p.laboratorio_em) && (!bairro || p.bairro === bairro));
+  const bairros = [...new Set(visitadas.map((p) => p.bairro))].sort((x, y) => x.localeCompare(y, "pt-BR"));
+  const alternar = (id: number) => setMarcadas((m) => { const n = new Set(m); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const salvar = (e: Event) => { e.preventDefault(); const quando = momentoISO(data, hora); if (!quando) { setErro("Informe data e hora válidas, sem estar no futuro."); return; } enviar(falta.filter((p) => marcadas.has(p.id)).map((p) => ({ palheta_id: p.id, tipo: "etapa", ocorrido_em: quando, dados: { etapa, ...(resp.trim() ? { responsavel: resp.trim() } : {}) } }))).then(() => { setMarcadas(new Set()); setErro(""); onMudou(); }).catch((x) => setErro(x.message)); };
+  const qtd = falta.filter((p) => marcadas.has(p.id)).length;
+  return <form class="cartao" onSubmit={salvar}><div class="op-cab"><div><h2>{num(falta.length, 0)} palhetas a receber {etapa === "apoio" ? "no ponto de apoio" : "no laboratório"}</h2><small>Marque as palhetas que chegaram</small></div><button type="submit" class="primario" disabled={!qtd}>Registrar {qtd || ""} chegadas</button></div>
+    <div class="op-campos"><label>Etapa<select value={etapa} onChange={(e) => { setEtapa((e.target as HTMLSelectElement).value as any); setMarcadas(new Set()); }}><option value="apoio">Ponto de apoio</option><option value="laboratorio">Laboratório</option></select></label><label>Bairro<select value={bairro} onChange={(e) => setBairro((e.target as HTMLSelectElement).value)}><option value="">Todos</option>{bairros.map((b) => <option key={b}>{b}</option>)}</select></label><Momento data={data} hora={hora} setData={setData} setHora={setHora} /><label>Responsável<input value={resp} onInput={(e) => setResp((e.target as HTMLInputElement).value)} /></label></div>
+    {falta.length > 0 && <><label class="op-todas"><input type="checkbox" checked={qtd === falta.length} onChange={(e) => setMarcadas((e.target as HTMLInputElement).checked ? new Set(falta.map((p) => p.id)) : new Set())} />Marcar todas</label><div class="rolavel op-lista-check" tabIndex={0} role="region" aria-label="Palhetas a receber">{falta.map((p) => <label key={p.id}><input type="checkbox" checked={marcadas.has(p.id)} onChange={() => alternar(p.id)} /><b>{p.codigo}</b><span>{p.bairro} · {p.ds}</span></label>)}</div></>}
+  </form>;
+}
+
 function Laboratorio({ lista, atipico, onMudou, setErro }: { lista: Palheta[]; atipico: number; onMudou: () => void; setErro: (s: string) => void }) {
-  const [valores, setValores] = useState<Record<number, string>>({});
-  const alvo = lista.filter((p) => p.situacao === "visitado");
-  const novos = alvo.filter((p) => valores[p.id] !== undefined && valores[p.id] !== "" && Number(valores[p.id]) !== p.ovos);
+  const a = agoraBR();
+  const [valores, setValores] = useState<Record<number, string>>({}), [tecnico, setTecnico] = useState(""), [data, setData] = useState(a.data), [hora, setHora] = useState(a.hora), [bairro, setBairro] = useState(""), [modo, setModo] = useState<"aguardando" | "recontar">("aguardando");
+  const noLab = lista.filter((p) => (p.situacao === "visitado" || p.situacao === "recuperada") && (p.laboratorio_em || p.ovos !== null));
+  const pendente = (p: Palheta) => p.ovos === null || !!p.devolucao;
+  const bairros = [...new Set(noLab.map((p) => p.bairro))].sort((x, y) => x.localeCompare(y, "pt-BR"));
+  const alvo = noLab.filter((p) => (!bairro || p.bairro === bairro) && (modo === "aguardando" ? pendente(p) : !pendente(p) && p.contagens < 3));
+  const novos = alvo.filter((p) => (valores[p.id] ?? "") !== "");
   const invalido = novos.some((p) => !/^\d+$/.test(valores[p.id]));
-  const salvar = (e: Event) => { e.preventDefault(); enviar(novos.map((p) => ({ palheta_id: p.id, tipo: "leitura", dados: { ovos: Number(valores[p.id]) } }))).then(() => { setValores({}); setErro(""); onMudou(); }).catch((x) => setErro(x.message)); };
+  const salvar = (e: Event) => { e.preventDefault(); const quando = momentoISO(data, hora); if (!tecnico.trim()) { setErro("Informe o técnico que contou."); return; } if (!quando) { setErro("Informe data e hora válidas, sem estar no futuro."); return; } enviar(novos.map((p) => ({ palheta_id: p.id, tipo: "leitura", ocorrido_em: quando, dados: { ovos: Number(valores[p.id]), tecnico: tecnico.trim(), contagem: p.contagens + 1 } }))).then(() => { setValores({}); setErro(""); onMudou(); }).catch((x) => setErro(x.message)); };
   const proximo = (e: KeyboardEvent, i: number) => { if (e.key === "Enter") { e.preventDefault(); (document.getElementById(`ovos-${i + 1}`) as HTMLInputElement | null)?.focus(); } };
-  if (!alvo.length) return <section class="cartao"><p class="vazio">Nenhuma palheta visitada chegou ao laboratório.</p></section>;
-  return <form class="cartao" onSubmit={salvar}><div class="op-cab"><div><h2>{alvo.filter((p) => p.ovos === null || p.devolucao).length} palhetas aguardam contagem</h2><small>Digite e tecle Enter para ir à próxima. Valor a partir de {num(atipico, 0)} ovos (1% mais altos do histórico) recebe alerta, mas pode ser salvo</small></div><button type="submit" class="primario" disabled={!novos.length || invalido}>Salvar {novos.length || ""} contagens</button></div>
-    <div class="rolavel" tabIndex={0} role="region" aria-label="Contagem"><table><caption class="sr-only">Contagem de ovos por palheta</caption><thead><tr><th scope="col">Armadilha</th><th scope="col">Bairro</th><th scope="col">Situação</th><th scope="col" class="n">Ovos</th></tr></thead><tbody>{alvo.map((p, i) => { const v = valores[p.id] ?? (p.ovos === null ? "" : String(p.ovos)); return <tr key={p.id}><td><b>{p.codigo}</b></td><td>{p.bairro}</td><td>{p.devolucao ? <span class="op-selo alerta">Devolvida: {p.devolucao}</span> : p.ovos === null ? "Aguardando" : "Lida"}</td><td class="n"><input id={`ovos-${i}`} class="op-ovos" inputMode="numeric" aria-label={`Ovos de ${p.codigo}`} value={v} onInput={(e) => { const x = (e.target as HTMLInputElement).value; setValores((a) => ({ ...a, [p.id]: x })); }} onKeyDown={(e) => proximo(e, i)} />{Number(v) >= atipico && <small class="op-atipico">valor atípico</small>}</td></tr>; })}</tbody></table></div></form>;
+  return <form class="cartao" onSubmit={salvar}><div class="op-cab"><div><h2>{num(noLab.filter(pendente).length, 0)} palhetas aguardam contagem</h2><small>Enter vai para a próxima. A última contagem é a que vale, e as anteriores ficam no histórico. A partir de {num(atipico, 0)} ovos aparece alerta</small></div><button type="submit" class="primario" disabled={!novos.length || invalido}>Salvar {novos.length || ""} contagens</button></div>
+    <div class="op-campos"><label>Mostrar<select value={modo} onChange={(e) => { setModo((e.target as HTMLSelectElement).value as any); setValores({}); }}><option value="aguardando">Aguardando contagem</option><option value="recontar">Recontar (2ª ou 3ª)</option></select></label><label>Bairro<select value={bairro} onChange={(e) => setBairro((e.target as HTMLSelectElement).value)}><option value="">Todos</option>{bairros.map((b) => <option key={b}>{b}</option>)}</select></label><label>Técnico<input required value={tecnico} onInput={(e) => setTecnico((e.target as HTMLInputElement).value)} /></label><Momento data={data} hora={hora} setData={setData} setHora={setHora} /></div>
+    {!alvo.length ? <p class="vazio">{modo === "aguardando" ? "Nenhuma palheta no laboratório aguardando. Registre a chegada em Recebimento." : "Nenhuma palheta disponível para recontagem."}</p> :
+    <div class="rolavel op-edls" tabIndex={0} role="region" aria-label="Contagem"><table><caption class="sr-only">Contagem de ovos por palheta</caption><thead><tr><th scope="col">Armadilha</th><th scope="col">Bairro</th><th scope="col">Situação</th><th scope="col" class="n">Atual</th><th scope="col">Contagem</th><th scope="col" class="n">Ovos</th></tr></thead><tbody>{alvo.map((p, i) => { const v = valores[p.id] ?? ""; return <tr key={p.id}><td><b>{p.codigo}</b></td><td>{p.bairro}</td><td>{p.devolucao ? <span class="op-selo alerta">Devolvida: {p.devolucao}</span> : p.ovos === null ? "Aguardando" : "Lida"}{p.situacao === "recuperada" && <small class="op-obs">Recuperada, fora dos índices</small>}</td><td class="n">{p.ovos === null ? "—" : num(p.ovos, 0)}</td><td>{p.contagens + 1}ª</td><td class="n"><input id={`ovos-${i}`} class="op-ovos" inputMode="numeric" aria-label={`Ovos de ${p.codigo}, ${p.contagens + 1}ª contagem`} value={v} onInput={(e) => { const x = (e.target as HTMLInputElement).value; setValores((o) => ({ ...o, [p.id]: x })); }} onKeyDown={(e) => proximo(e, i)} />{v !== "" && Number(v) >= atipico && <small class="op-atipico">valor atípico</small>}</td></tr>; })}</tbody></table></div>}
+  </form>;
 }
 
 function Conferencia({ lista, atipico, onMudou, setErro }: { lista: Palheta[]; atipico: number; onMudou: () => void; setErro: (s: string) => void }) {
@@ -233,7 +253,26 @@ function VisitasEdl({ setErro }: { setErro: (s: string) => void }) {
     {noMapa && <MapaLocal key={noMapa.id} x={noMapa} onFechar={() => setNoMapa(null)} />}</section>;
 }
 
-const TITULOS: Record<TelaOperacao, string> = { ciclos: "Ciclos", laboratorio: "Laboratório", conferencia: "Conferência", pendencias: "Pendências", manutencao: "Visitas às EDLs" };
+function DialogoFichas({ lista, onFechar, onImprimir }: { lista: Palheta[]; onFechar: () => void; onImprimir: (bairros: string[], tipo: "ovt" | "recuperacao") => void }) {
+  const caixa = useRef<HTMLDialogElement>(null);
+  const [tipo, setTipo] = useState<"ovt" | "recuperacao">("ovt"), [ds, setDs] = useState(""), [bairro, setBairro] = useState("");
+  useEffect(() => { caixa.current?.showModal(); }, []);
+  const ordemDs = (s: string) => ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"].indexOf(s.replace("DS ", ""));
+  const dss = [...new Set(lista.map((p) => p.ds))].sort((a, b) => ordemDs(a) - ordemDs(b));
+  const bairros = [...new Set(lista.filter((p) => !ds || p.ds === ds).map((p) => p.bairro))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const escolhidos = bairro ? [bairro] : bairros;
+  const qtd = lista.filter((p) => escolhidos.includes(p.bairro)).length;
+  return <dialog ref={caixa} class="op-dialogo" aria-labelledby="titulo-fichas" onClose={onFechar}><form onSubmit={(e) => { e.preventDefault(); caixa.current?.close(); onImprimir(escolhidos, tipo); }}>
+    <header><h2 id="titulo-fichas">Imprimir fichas</h2><button type="button" aria-label="Fechar" onClick={() => caixa.current?.close()}>×</button></header>
+    <div class="op-dialogo-campos"><label class="largo">Ficha<select value={tipo} onChange={(e) => setTipo((e.target as HTMLSelectElement).value as any)}><option value="ovt">Ficha OVT</option><option value="recuperacao">Ficha de Recuperação</option></select></label>
+      <label>Distrito<select value={ds} onChange={(e) => { setDs((e.target as HTMLSelectElement).value); setBairro(""); }}><option value="">Todos</option>{dss.map((d) => <option key={d}>{d}</option>)}</select></label>
+      <label>Bairro<select value={bairro} onChange={(e) => setBairro((e.target as HTMLSelectElement).value)}><option value="">Todos</option>{bairros.map((b) => <option key={b}>{b}</option>)}</select></label></div>
+    <p class="sub">{escolhidos.length === 1 ? escolhidos[0] : `${num(escolhidos.length, 0)} bairros`}{tipo === "ovt" ? `, ${num(qtd, 0)} armadilhas` : ", uma ficha em branco por bairro"}.</p>
+    <div class="op-botoes"><button type="submit" class="primario">Imprimir</button><button type="button" onClick={() => caixa.current?.close()}>Cancelar</button></div>
+  </form></dialog>;
+}
+
+const TITULOS: Record<TelaOperacao, string> = { painel: "Painel do ciclo", recebimento: "Recebimento", ciclos: "Ciclos", laboratorio: "Laboratório", conferencia: "Conferência", pendencias: "Pendências", manutencao: "Visitas às EDLs" };
 
 /** Telas de trabalho da demonstração. Usam dados fictícios e não alimentam os painéis. */
 export default function OperacaoDemo({ tela }: { tela: TelaOperacao }) {
@@ -241,8 +280,8 @@ export default function OperacaoDemo({ tela }: { tela: TelaOperacao }) {
   const [lista, setLista] = useState<Palheta[]>([]);
   const [erro, setErro] = useState("");
   const [versao, setVersao] = useState(0);
-  const [bairroFicha, setBairroFicha] = useState("");
-  const [tipoFicha, setTipoFicha] = useState<"ovt" | "recuperacao">("ovt");
+  const [dialogoFicha, setDialogoFicha] = useState(false);
+  const [impressao, setImpressao] = useState<{ bairros: string[]; tipo: "ovt" | "recuperacao" } | null>(null);
   const mudou = () => setVersao((v) => v + 1);
   useEffect(() => {
     let vivo = true;
@@ -258,8 +297,8 @@ export default function OperacaoDemo({ tela }: { tela: TelaOperacao }) {
     <header><p class="vig-sobre">Operação do ciclo</p><h1>{TITULOS[tela]}</h1></header>
     <p class="op-demo-aviso" role="note"><b>Uso local, sem login.</b> Mostra endereços reais. Os registros ficam à parte e não alteram o cadastro, os indicadores oficiais nem os painéis.</p>
     {erro && <p class="alerta" role="alert">{erro}</p>}
-    {!estado ? <p class="vazio" role="status">Carregando…</p> : tela === "manutencao" ? <VisitasEdl setErro={setErro} /> : tela === "ciclos" ? <Ciclos ciclos={estado.ciclos} onMudou={mudou} setErro={setErro} /> : !aberto ? <section class="cartao"><p class="vazio">Nenhum ciclo aberto. <a href="#ciclos">Abrir um ciclo</a></p></section> : tela === "laboratorio" ? <Laboratorio lista={lista} atipico={estado.atipico} onMudou={mudou} setErro={setErro} /> : tela === "conferencia" ? <Conferencia lista={lista} atipico={estado.atipico} onMudou={mudou} setErro={setErro} /> : <Pendencias lista={lista} onMudou={mudou} setErro={setErro} />}
-    {tela === "ciclos" && cicloAberto && lista.length > 0 && <section class="cartao op-ficha-escolha"><label>Bairro da ficha <select value={bairroFicha} onChange={(e) => setBairroFicha((e.target as HTMLSelectElement).value)}><option value="">Escolher</option>{[...new Set(lista.map((p) => p.bairro))].sort((a, b) => a.localeCompare(b, "pt-BR")).map((b) => <option key={b}>{b}</option>)}</select></label><label>Ficha <select value={tipoFicha} onChange={(e) => setTipoFicha((e.target as HTMLSelectElement).value as "ovt" | "recuperacao")}><option value="ovt">Ficha OVT</option><option value="recuperacao">Ficha de Recuperação</option></select></label><button type="button" class="botao" disabled={!bairroFicha} onClick={() => print()}>Imprimir</button></section>}
-    {tela === "ciclos" && cicloAberto && <Fichas ciclo={cicloAberto} lista={lista} bairro={bairroFicha} tipo={tipoFicha} />}
+    {!estado ? <p class="vazio" role="status">Carregando…</p> : tela === "manutencao" ? <VisitasEdl setErro={setErro} /> : tela === "painel" ? (cicloAberto ? <PainelCiclo lista={lista} titulo={`Ciclo ${cicloAberto.numero} de ${cicloAberto.ano}`} /> : <section class="cartao"><p class="vazio">Nenhum ciclo aberto. <a href="#ciclos">Abrir um ciclo</a></p></section>) : tela === "recebimento" ? (aberto ? <Recebimento lista={lista} onMudou={mudou} setErro={setErro} /> : <section class="cartao"><p class="vazio">Nenhum ciclo aberto. <a href="#ciclos">Abrir um ciclo</a></p></section>) : tela === "ciclos" ? <Ciclos ciclos={estado.ciclos} onMudou={mudou} setErro={setErro} onImprimir={() => setDialogoFicha(true)} /> : !aberto ? <section class="cartao"><p class="vazio">Nenhum ciclo aberto. <a href="#ciclos">Abrir um ciclo</a></p></section> : tela === "laboratorio" ? <Laboratorio lista={lista} atipico={estado.atipico} onMudou={mudou} setErro={setErro} /> : tela === "conferencia" ? <Conferencia lista={lista} atipico={estado.atipico} onMudou={mudou} setErro={setErro} /> : <Pendencias lista={lista} onMudou={mudou} setErro={setErro} />}
+    {tela === "ciclos" && cicloAberto && dialogoFicha && <DialogoFichas lista={lista} onFechar={() => setDialogoFicha(false)} onImprimir={(b, x) => { setImpressao({ bairros: b, tipo: x }); setTimeout(() => print(), 60); }} />}
+    {tela === "ciclos" && cicloAberto && impressao?.bairros.map((b) => <Fichas key={b} ciclo={cicloAberto} lista={lista} bairro={b} tipo={impressao.tipo} />)}
   </div>;
 }

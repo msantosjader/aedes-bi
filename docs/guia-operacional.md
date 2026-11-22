@@ -193,6 +193,12 @@ Ciclos importados mostram examinadas, IPO, IDO e IDV publicados no gold. As plan
 
 **Visitas às EDLs:** não há prazo obrigatório. A visita é registrada quando ocorrer, no app de campo, e cada local mostra a última visita. Locais há mais tempo sem visita aparecem primeiro.
 
+**Painel do ciclo e auditoria:** cada palheta passa por visita, ponto de apoio, laboratório e leitura. O painel mostra o funil, as perdas, o mapa e o andamento por DS e bairro. Clicar em uma palheta abre todo o histórico, com o momento em que ocorreu e em que foi registrado. Nada é sobrescrito.
+
+**Recuperação:** a aba Rota lista todas as armadilhas. A aba Recuperar lista as marcadas como fechado, recusado ou recuperada, e registra a Ficha de Recuperação com a data do recolhimento. A recuperação continua a visita anterior e não gera conflito. A palheta pode seguir para apoio, laboratório e contagem, mas fica fora de IPO, IDO e IDV (D20).
+
+**Contagens:** cada palheta aceita até 3 contagens, com técnico, data e hora. A última é a que vale, e as anteriores ficam no histórico. O material da GEVACZ cita conferências das palhetas, mas não descreve recontagem nem qual valor prevalece. Essa regra precisa ser confirmada.
+
 **Roteiro:**
 
 1. Em **Ciclos**, abra um ciclo. As palhetas são geradas e as fichas podem ser impressas.

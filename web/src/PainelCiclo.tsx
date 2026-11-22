@@ -1,0 +1,81 @@
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { num } from "./api";
+import { chamar, dataHoraBR } from "./operacaoApi";
+
+export type PalhetaFase = { id: number; codigo: string; ds: string; bairro: string; logradouro: string | null; numero: string | null; lat: number | null; lon: number | null; situacao: string | null; ovos: number | null; contagens: number; tecnico: string | null; visita_em: string | null; apoio_em: string | null; laboratorio_em: string | null; leitura_em: string | null; devolucao: string | null; conflito: boolean; fase: string };
+type Evento = { id: string; tipo: string; ocorrido_em: string; recebido_em: string; dados: Record<string, any> };
+
+export const FASES: [string, string, string][] = [["a_visitar", "A visitar", "#c4ccd6"], ["visitada", "Visitada", "#8fc1ee"], ["apoio", "No ponto de apoio", "#3f8fd6"], ["laboratorio", "No laboratório", "#125a9e"], ["lida", "Lida", "#0d8a65"], ["fechado", "Fechado", "#f0a468"], ["recusado", "Recusado", "#d9701f"], ["ovt_seca", "OVT seca", "#b9a13a"], ["ovt_extraviada", "OVT extraviada", "#b13f0c"], ["palheta_extraviada", "Palheta extraviada", "#7a2b08"], ["recuperada", "Recuperada", "#6d4bb0"]];
+const NOME = Object.fromEntries(FASES.map((f) => [f[0], f[1]])), COR = Object.fromEntries(FASES.map((f) => [f[0], f[2]]));
+const PERDAS = ["fechado", "recusado", "ovt_seca", "ovt_extraviada", "palheta_extraviada", "recuperada"];
+const dsNum = (s: string) => ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"].indexOf(s.replace("DS ", ""));
+const textoEvento = (e: Evento, n: number) => e.tipo === "visita" ? `Visita: ${NOME[e.dados.situacao] ?? e.dados.situacao}${e.dados.resolucao ? " (decisão de conflito)" : ""}${e.dados.endereco_novo ? `. Novo endereço: ${e.dados.endereco_novo}` : ""}`
+  : e.tipo === "etapa" ? `Chegou ${e.dados.etapa === "apoio" ? "ao ponto de apoio" : "ao laboratório"}${e.dados.responsavel ? `. Responsável: ${e.dados.responsavel}` : ""}`
+  : e.tipo === "leitura" ? `${n}ª contagem: ${num(e.dados.ovos, 0)} ovos${e.dados.tecnico ? `. Técnico: ${e.dados.tecnico}` : ""}` : `Devolvida ao laboratório: ${e.dados.motivo}`;
+
+function Auditoria({ p, onFechar }: { p: PalhetaFase; onFechar: () => void }) {
+  const caixa = useRef<HTMLDialogElement>(null);
+  const [ev, setEv] = useState<Evento[] | null>(null);
+  useEffect(() => { caixa.current?.showModal(); chamar<Evento[]>(`/palhetas/${p.id}/eventos`).then(setEv).catch(() => setEv([])); }, []);
+  let n = 0;
+  return <dialog ref={caixa} class="op-dialogo op-auditoria" aria-label={`Histórico de ${p.codigo}`} onClose={onFechar}>
+    <header><div><h2>{p.codigo}</h2><small>{p.logradouro}{p.numero ? `, ${p.numero}` : ""} · {p.bairro} · {p.ds}</small></div><button type="button" aria-label="Fechar" onClick={() => caixa.current?.close()}>×</button></header>
+    <p><span class="op-fase" style={{ "--c": COR[p.fase] } as any}>{NOME[p.fase]}</span>{p.ovos !== null && <b> {num(p.ovos, 0)} ovos</b>}</p>
+    {!ev ? <p class="vazio">Carregando…</p> : !ev.length ? <p class="vazio">Nenhum registro neste ciclo.</p> : <ol class="op-linha-tempo">{ev.map((e) => { if (e.tipo === "leitura") n++; return <li key={e.id}><b>{textoEvento(e, n)}</b><small>Ocorreu em {dataHoraBR(e.ocorrido_em)} · registrado em {dataHoraBR(e.recebido_em)}</small></li>; })}</ol>}
+  </dialog>;
+}
+
+function MapaFases({ lista, onPonto }: { lista: PalhetaFase[]; onPonto: (id: number) => void }) {
+  const alvo = useRef<HTMLDivElement>(null), mapa = useRef<any>(null), pronto = useRef(false), atual = useRef(lista), clique = useRef(onPonto);
+  atual.current = lista; clique.current = onPonto;
+  const dados = () => ({ type: "FeatureCollection", features: atual.current.filter((p) => p.lat !== null).map((p) => ({ type: "Feature", properties: { id: p.id, fase: p.fase, codigo: p.codigo }, geometry: { type: "Point", coordinates: [Number(p.lon), Number(p.lat)] } })) });
+  const enquadrar = () => { const f = dados().features; if (!f.length || !mapa.current) return; const x = f.map((p) => p.geometry.coordinates[0]), y = f.map((p) => p.geometry.coordinates[1]); mapa.current.fitBounds([[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]], { padding: 34, maxZoom: 16, duration: 250 }); };
+  useEffect(() => {
+    let vivo = true;
+    Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")]).then(([g]) => {
+      if (!vivo || !alvo.current) return;
+      const ml = (g as any).default ?? g;
+      const m = new ml.Map({ container: alvo.current, style: "https://tiles.openfreemap.org/styles/positron", bounds: [[-35.0167, -8.1551], [-34.859, -7.9292]], fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true } });
+      mapa.current = m;
+      m.addControl(new ml.NavigationControl({ showCompass: false }), "top-right");
+      m.on("load", () => {
+        m.addSource("p", { type: "geojson", data: dados() });
+        m.addLayer({ id: "p", type: "circle", source: "p", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 2.6, 13, 4.5, 16, 8], "circle-color": ["match", ["get", "fase"], ...FASES.flatMap((f) => [f[0], f[2]]), "#999"], "circle-stroke-color": "#05234b", "circle-stroke-width": 0.7 } });
+        m.on("click", "p", (e: any) => clique.current(Number(e.features[0].properties.id)));
+        m.on("mouseenter", "p", () => { m.getCanvas().style.cursor = "pointer"; }); m.on("mouseleave", "p", () => { m.getCanvas().style.cursor = ""; });
+        pronto.current = true; enquadrar();
+      });
+    });
+    return () => { vivo = false; mapa.current?.remove(); mapa.current = null; pronto.current = false; };
+  }, []);
+  useEffect(() => { if (pronto.current) { mapa.current.getSource("p").setData(dados()); enquadrar(); } }, [lista]);
+  return <div ref={alvo} class="op-mapa-fases" role="img" aria-label="Mapa das palhetas por fase" />;
+}
+
+/** Visão do ciclo inteiro: onde cada palheta está e o que falta. */
+export default function PainelCiclo({ lista, titulo }: { lista: PalhetaFase[]; titulo: string }) {
+  const [ds, setDs] = useState(""), [bairro, setBairro] = useState(""), [fase, setFase] = useState(""), [sel, setSel] = useState<PalhetaFase | null>(null);
+  const noTerritorio = useMemo(() => lista.filter((p) => (!ds || p.ds === ds) && (!bairro || p.bairro === bairro)), [lista, ds, bairro]);
+  const filtrada = useMemo(() => noTerritorio.filter((p) => !fase || p.fase === fase), [noTerritorio, fase]);
+  const conta = (k: string, l = noTerritorio) => l.filter((p) => p.fase === k).length;
+  const total = noTerritorio.length;
+  const chegou = { visitadas: noTerritorio.filter((p) => p.situacao).length, apoio: noTerritorio.filter((p) => p.apoio_em).length, lab: noTerritorio.filter((p) => p.laboratorio_em).length, lidas: noTerritorio.filter((p) => p.ovos !== null && !p.devolucao).length };
+  const dsLista = [...new Set(lista.map((p) => p.ds))].sort((a, b) => dsNum(a) - dsNum(b));
+  const bairros = [...new Set(lista.filter((p) => !ds || p.ds === ds).map((p) => p.bairro))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const grupos = useMemo(() => { const m = new Map<string, PalhetaFase[]>(); for (const p of noTerritorio) { const k = ds ? p.bairro : p.ds; m.set(k, [...(m.get(k) ?? []), p]); } return [...m.entries()].sort((a, b) => (ds ? a[0].localeCompare(b[0], "pt-BR") : dsNum(a[0]) - dsNum(b[0]))); }, [noTerritorio, ds]);
+  const etapas: [string, number][] = [["Previstas", total], ["Visitadas", chegou.visitadas], ["No ponto de apoio", chegou.apoio], ["No laboratório", chegou.lab], ["Lidas", chegou.lidas]];
+  const perdas = PERDAS.reduce((t, k) => t + conta(k), 0);
+  return <>
+    <section class="cartao"><div class="op-cab"><div><h2>{titulo}: {num(chegou.lidas, 0)} de {num(total, 0)} palhetas lidas</h2><small>{num(conta("a_visitar"), 0)} ainda sem visita e {num(perdas, 0)} sem leitura possível</small></div>
+      <div class="op-cal-acoes"><label class="op-filtro">Distrito <select value={ds} onChange={(e) => { setDs((e.target as HTMLSelectElement).value); setBairro(""); }}><option value="">Todos</option>{dsLista.map((d) => <option key={d}>{d}</option>)}</select></label><label class="op-filtro">Bairro <select value={bairro} onChange={(e) => setBairro((e.target as HTMLSelectElement).value)}><option value="">Todos</option>{bairros.map((b) => <option key={b}>{b}</option>)}</select></label></div></div>
+      <ol class="op-funil">{etapas.map(([n, v]) => <li key={n}><span>{n}</span><b>{num(v, 0)}</b><small>{total ? num((v * 100) / total, 1) : "0"}%</small><i><u style={{ width: `${total ? (v * 100) / total : 0}%` }} /></i></li>)}</ol>
+      <div class="op-chips" role="group" aria-label="Filtrar por fase"><button type="button" aria-pressed={!fase} class={!fase ? "ativo" : ""} onClick={() => setFase("")}>Todas ({num(total, 0)})</button>{FASES.map(([k, n, c]) => { const v = conta(k); return v ? <button type="button" key={k} aria-pressed={fase === k} class={fase === k ? "ativo" : ""} onClick={() => setFase(fase === k ? "" : k)}><i style={{ background: c }} />{n} ({num(v, 0)})</button> : null; })}</div>
+    </section>
+    <div class="op-painel"><section class="cartao"><h2>Onde está cada palheta</h2><small>Clique em um ponto para ver o histórico</small><MapaFases lista={filtrada} onPonto={(id) => setSel(lista.find((p) => p.id === id) ?? null)} /></section>
+      <section class="cartao"><h2>Andamento por {ds ? "bairro" : "distrito"}</h2><small>Barra mostra a fase atual das palhetas</small><div class="rolavel op-andamento" tabIndex={0} role="region" aria-label="Andamento"><table><caption class="sr-only">Andamento por território</caption><thead><tr><th scope="col">{ds ? "Bairro" : "DS"}</th><th scope="col" class="n">Total</th><th scope="col">Fases</th><th scope="col" class="n">Lidas</th></tr></thead><tbody>{grupos.map(([k, l]) => <tr key={k}><th scope="row"><button type="button" class="op-link" onClick={() => (ds ? setBairro(k) : setDs(k))}>{k}</button></th><td class="n">{num(l.length, 0)}</td><td><span class="op-barra" title={FASES.filter((f) => conta(f[0], l)).map((f) => `${f[1]}: ${conta(f[0], l)}`).join(", ")}>{FASES.map((f) => { const v = conta(f[0], l); return v ? <i key={f[0]} style={{ flexGrow: v, background: f[2] }} /> : null; })}</span></td><td class="n">{num(conta("lida", l), 0)}</td></tr>)}</tbody></table></div></section></div>
+    <section class="cartao"><h2>{num(filtrada.length, 0)} palhetas{fase ? `: ${NOME[fase]}` : ""}</h2><small>Clique em uma linha para ver todo o histórico. Mostrando até 200</small>
+      <div class="rolavel op-edls" tabIndex={0} role="region" aria-label="Palhetas"><table><caption class="sr-only">Palhetas e etapas</caption><thead><tr><th scope="col">Armadilha</th><th scope="col">Bairro</th><th scope="col">DS</th><th scope="col">Fase</th><th scope="col">Visita</th><th scope="col">Apoio</th><th scope="col">Laboratório</th><th scope="col" class="n">Ovos</th><th scope="col" class="n">Contagens</th><th scope="col">Técnico</th></tr></thead>
+      <tbody>{filtrada.slice(0, 200).map((p) => <tr key={p.id}><td><button type="button" class="op-link" onClick={() => setSel(p)}>{p.codigo}</button></td><td>{p.bairro}</td><td>{p.ds}</td><td><span class="op-fase" style={{ "--c": COR[p.fase] } as any}>{NOME[p.fase]}</span>{p.conflito && <small class="op-atipico">conflito</small>}</td><td>{dataHoraBR(p.visita_em)}</td><td>{dataHoraBR(p.apoio_em)}</td><td>{dataHoraBR(p.laboratorio_em)}</td><td class="n">{p.ovos === null ? "—" : num(p.ovos, 0)}</td><td class="n">{p.contagens || "—"}</td><td>{p.tecnico ?? "—"}</td></tr>)}</tbody></table></div></section>
+    {sel && <Auditoria key={sel.id} p={sel} onFechar={() => setSel(null)} />}
+  </>;
+}
