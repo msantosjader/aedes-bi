@@ -28,7 +28,7 @@ const ANALISE = [["visao", "Visão geral"], ["ovitrampas", "Ovitrampas"], ["edls
 const PAINEIS = ANALISE.slice(1);
 const GRUPOS_MENU = [["Vigilância", PAINEIS.slice(0, 3)], ["Contexto", PAINEIS.slice(3)]] as const;
 const ADMIN = [["importar", "Importar", Importar], ["dados", "Dados", Dados], ["arquivos", "Arquivos", Arquivos], ["processamento", "Processamento", Processamento], ["qualidade", "Qualidade", Qualidade]] as const;
-const TRABALHO = [["ciclos", "Ciclos"], ["laboratorio", "Laboratório"], ["conferencia", "Conferência"], ["pendencias", "Pendências"], ["manutencao", "Visitas às EDLs"]] as const;
+const TRABALHO = [["painel", "Painel do ciclo"], ["ciclos", "Ciclos"], ["recebimento", "Recebimento"], ["laboratorio", "Laboratório"], ["conferencia", "Conferência"], ["pendencias", "Pendências"], ["manutencao", "Visitas às EDLs"]] as const;
 const CAMADAS = ["chuva", "temperatura", "abastecimento"];
 const VALIDAS: string[] = [...ANALISE.map((a) => a[0]), ...TRABALHO.map((a) => a[0]), "administracao", ...ADMIN.map((a) => a[0])];
 const lerAba = () => {
@@ -50,6 +50,8 @@ function BotaoTema() {
 
 const ICONES: Record<string, string> = {
   relacoes: "M5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM19 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6.5 15.5l4-2.5M13.5 11l4-3.5",
+  painel: "M4 20V10M10 20V4M16 20v-7M21 20H3",
+  recebimento: "M4 8l8-5 8 5v10l-8 4-8-4zM4 8l8 4 8-4M12 12v10",
   manutencao: "M12 3l9 9-9 9-9-9zM12 8v4l3 2",
   ciclos: "M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5",
   laboratorio: "M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8",

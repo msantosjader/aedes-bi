@@ -46,6 +46,26 @@ func TestValidarVisitaEdl(t *testing.T) {
 	}
 }
 
+func TestValidarEtapasELeitura(t *testing.T) {
+	agora := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
+	e := eventoDemo{ID: "6f1c2f8e-1111-4222-8333-444455556666", PalhetaID: 1, Tipo: "etapa", OcorridoEm: "2026-11-20T10:00:00-03:00", Dados: map[string]any{"etapa": "apoio"}}
+	if err := validarEvento(e, agora); err != nil {
+		t.Fatal(err)
+	}
+	e.Dados = map[string]any{"etapa": "outra"}
+	if validarEvento(e, agora) == nil {
+		t.Error("aceitou etapa inválida")
+	}
+	e.Tipo, e.Dados = "leitura", map[string]any{"ovos": 10.0}
+	if validarEvento(e, agora) == nil {
+		t.Error("aceitou leitura sem técnico")
+	}
+	e.Dados["tecnico"] = "Técnico"
+	if err := validarEvento(e, agora); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestMontarCalendario(t *testing.T) {
 	c, err := montarCalendario(13, []string{"13/07/2026", "27/07/2026", " 10/08/2026 "})
 	if err != nil || len(c) != 3 || c[0].Numero != 13 || c[0].Coleta.Format("02/01/2006") != "27/07/2026" || c[2].Coleta.Format("02/01/2006") != "24/08/2026" {

@@ -76,6 +76,13 @@ func validarEvento(e eventoDemo, agora time.Time) error {
 		if !ok || v < 0 || v > 100000 || v != float64(int(v)) {
 			return errors.New("contagem de ovos inválida")
 		}
+		if s, _ := e.Dados["tecnico"].(string); strings.TrimSpace(s) == "" {
+			return errors.New("informe o técnico da contagem")
+		}
+	case "etapa":
+		if s, _ := e.Dados["etapa"].(string); s != "apoio" && s != "laboratorio" {
+			return errors.New("etapa inválida")
+		}
 	case "devolucao":
 		m, _ := e.Dados["motivo"].(string)
 		if strings.TrimSpace(m) == "" {
@@ -111,6 +118,7 @@ func (a *App) rotasDemo(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/demo/ciclos/{id}/reabrir", comDemo(a.demoReabrir))
 	m.HandleFunc("POST /api/v1/demo/eventos", comDemo(a.demoEventos))
 	m.HandleFunc("GET /api/v1/demo/edls", comDemo(a.demoEdls))
+	m.HandleFunc("GET /api/v1/demo/palhetas/{id}/eventos", comDemo(a.demoHistorico))
 	m.HandleFunc("GET /api/v1/demo/ciclos/{id}/bairros", comDemo(a.demoBairros))
 	m.HandleFunc("GET /api/v1/demo/ciclos/{id}/rota/{bairro}", comDemo(a.demoRota))
 }
@@ -489,18 +497,22 @@ func (a *App) demoEventos(w http.ResponseWriter, r *http.Request) {
 		    SELECT p.id, c.status FROM demo.palheta p JOIN demo.ciclo c ON c.id = p.ciclo_id WHERE p.id = $2
 		  ), novo AS (
 		    INSERT INTO demo.evento (id, palheta_id, tipo, ocorrido_em, dados)
-		    SELECT $1::uuid, id, $3, $4::timestamptz, $5::jsonb FROM alvo WHERE status = 'aberto'
+		    SELECT $1::uuid, id, $3::text, $4::timestamptz, $5::jsonb FROM alvo WHERE status = 'aberto'
+		      AND NOT ($3::text = 'leitura' AND (SELECT count(*) FROM demo.evento x WHERE x.palheta_id = $2 AND x.tipo = 'leitura') >= 3)
 		    ON CONFLICT (id) DO NOTHING RETURNING id
 		  )
 		  SELECT CASE WHEN EXISTS (SELECT 1 FROM novo) THEN 'gravado'
 		              WHEN EXISTS (SELECT 1 FROM demo.evento WHERE id = $1::uuid) THEN 'duplicado'
 		              WHEN NOT EXISTS (SELECT 1 FROM alvo) THEN 'sem_palheta'
+		              WHEN $3::text = 'leitura' AND EXISTS (SELECT 1 FROM alvo WHERE status = 'aberto') THEN 'limite'
 		              ELSE 'ciclo_fechado' END`, e.ID, e.PalhetaID, e.Tipo, e.OcorridoEm, string(dados)).Scan(&status)
 		switch {
 		case err != nil:
 			saida = append(saida, resultadoEvento{e.ID, "erro", "falha ao gravar"})
 		case status == "sem_palheta":
 			saida = append(saida, resultadoEvento{e.ID, "rejeitado", "palheta não encontrada"})
+		case status == "limite":
+			saida = append(saida, resultadoEvento{e.ID, "rejeitado", "a palheta já tem 3 contagens"})
 		case status == "ciclo_fechado":
 			saida = append(saida, resultadoEvento{e.ID, "rejeitado", "ciclo fechado"})
 		default:
@@ -601,6 +613,17 @@ func (a *App) demoReabrir(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	responderJSON(w, map[string]string{"status": "aberto"})
+}
+
+// demoHistorico devolve a auditoria da palheta, na ordem em que as etapas ocorreram.
+func (a *App) demoHistorico(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		erro(w, 400, "palheta inválida")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	a.lista(w, r, `SELECT id, tipo, ocorrido_em, recebido_em, dados FROM demo.evento WHERE palheta_id = $1 ORDER BY ocorrido_em, recebido_em, id`, id)
 }
 
 // demoBairros lista os bairros do ciclo, para o celular baixar só a rota necessária.
