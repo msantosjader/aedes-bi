@@ -22,16 +22,16 @@ export function Login({ onEntrou }: { onEntrou: () => void }) {
   if (token && !usarEmail) return <main class="login"><section class="login-cartao"><Marca /><h1>Confirmar entrada</h1><p>Clique para entrar no Aedes BI neste aparelho.</p>{erro && <p class="alerta" role="alert">{erro}</p>}<button type="button" class="primario" disabled={ocupado} onClick={() => agir(async () => { await entrarComToken(token); entrou(); })}>{ocupado ? "Entrando…" : "Entrar"}</button>{erro && <button type="button" onClick={() => { history.replaceState(null, "", "/"); setUsarEmail(true); setErro(""); }}>Pedir novo acesso</button>}</section></main>;
   return <main class="login"><section class="login-cartao"><Marca />
     {!enviado ? <form onSubmit={(e) => { e.preventDefault(); agir(async () => { await pedirAcesso(email); setEnviado(true); }); }}>
-      <h1>Entrar</h1><p>Enviaremos um link e um código para o seu e-mail @cesar.school.</p>
-      <label>E-mail<input type="email" autoComplete="email" inputMode="email" required placeholder="nome@cesar.school" value={email} onInput={(e) => setEmail((e.target as HTMLInputElement).value)} /></label>
+      <span class="login-selo">Demonstração</span><h1>Entrar no Aedes BI</h1><p>Acesso válido para emails da Cesar School. Você receberá um link e um código para entrar.</p>
+      <label>Email da Cesar School<input type="email" autoComplete="email" inputMode="email" required placeholder="nome@cesar.school" value={email} onInput={(e) => setEmail((e.target as HTMLInputElement).value)} /></label>
       {erro && <p class="alerta" role="alert">{erro}</p>}
-      <button type="submit" class="primario" disabled={ocupado}>{ocupado ? "Enviando…" : "Receber acesso"}</button>
+      <button type="submit" class="primario" disabled={ocupado}>{ocupado ? "Enviando…" : "Receber link de acesso"}</button>
     </form> : <form onSubmit={(e) => { e.preventDefault(); agir(async () => { await entrarComCodigo(email, codigo); entrou(); }); }}>
-      <h1>Confira seu e-mail</h1><p>Enviamos o acesso para <b>{email}</b>. Abra o link ou digite o código. Ele vale por 15 minutos.</p>
+      <h1>Confira seu email</h1><p>Enviamos o acesso para <b>{email}</b>. Abra o link ou digite o código. Ele vale por 15 minutos.</p>
       <label>Código de 6 dígitos<input class="login-codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" required value={codigo} onInput={(e) => setCodigo((e.target as HTMLInputElement).value.replace(/\D/g, ""))} /></label>
       {erro && <p class="alerta" role="alert">{erro}</p>}
       <button type="submit" class="primario" disabled={ocupado || codigo.length !== 6}>{ocupado ? "Entrando…" : "Entrar"}</button>
-      <button type="button" onClick={() => { setEnviado(false); setCodigo(""); setErro(""); }}>Usar outro e-mail</button>
+      <button type="button" onClick={() => { setEnviado(false); setCodigo(""); setErro(""); }}>Usar outro email</button>
     </form>}
   </section></main>;
 }
