@@ -263,7 +263,7 @@ Mantêm a base atual e ganham o seletor de visual, título com conclusão e comp
 
 ### InfoDengue
 
-Continua municipal. A base aberta de casos com bairro existe no archive, mas tem campos pessoais, como nascimento e logradouro. Seu uso exige avaliação própria e **somente em forma agregada** (O51).
+Continua municipal. A base aberta de casos com bairro existe no archive, mas tem campos pessoais, como nascimento e logradouro. Seu uso exige avaliação própria e **somente em forma agregada** (O51, adiada em 22/11/2026 porque a base demora a ser atualizada).
 
 ### Relações
 
