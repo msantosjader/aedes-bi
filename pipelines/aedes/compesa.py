@@ -157,6 +157,8 @@ def atualizar_areas(progresso: Progresso | None = None, municipios: tuple[str, .
                    VALUES (%s,%s,%s, ST_Multi(ST_CollectionExtract(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 3)))
                    ON CONFLICT (area_id, municipio_ibge) DO UPDATE SET frac=EXCLUDED.frac, geom=EXCLUDED.geom""", partes)
             cur.execute("SELECT ref.atualizar_celulas()")
+            if MUNICIPIO_PADRAO in municipios:
+                cur.execute("SELECT ref.atualizar_relacoes_bairro(%s)", (MUNICIPIO_PADRAO,))
         ing.gravadas = len(linhas)
         return {"linhas": ing.lidas, "gravadas": ing.gravadas}
 
