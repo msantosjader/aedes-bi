@@ -67,7 +67,7 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Novas cargas históricas de Pernambuco ou de leituras de ovos exigem pedido explícito.
 
-**Próximo passo:** O45, O46 e O21, a base visual e o seletor territorial. As cargas O15 e O16 e toda a fase de processamento (O17 a O20 e O42) foram concluídas. A carga histórica de chuva, clima e Compesa está na fila. Migrações novas começam na `055`.
+**Próximo passo:** O46 e O21, o sistema visual e o seletor territorial. As cargas O15 e O16 e toda a fase de processamento (O17 a O20 e O42) foram concluídas. A carga histórica de chuva, clima e Compesa está na fila. Migrações novas começam na `055`.
 
 ## 4. Regras de dados
 
@@ -633,6 +633,17 @@ A O44 criou `ref.hexagono_bairro` e `ref.area_bairro`. O distrito é obtido do b
 - O bairro **PAU FERRO** (DS VII, 0.79 km²) não tem área da Compesa e deve aparecer como “sem dado”, nunca como zero.
 - As relações são refeitas ao recarregar o território e ao atualizar as áreas da Compesa.
 
+### Dados por distrito e bairro
+
+A O45 criou `GET /api/v1/unidades/{chuva|temperatura|abastecimento}/{data}`, com `nivel=distrito|bairro`, `dias=7|15|30` e `distrito=<id>` para abrir os bairros de um distrito. As geometrias estão em `/geo/distritos.json` e `/geo/bairros.json`.
+
+- Chuva e temperatura são ponderadas pela área do hexágono dentro da unidade. Abastecimento é ponderado pelas economias.
+- Cada nível soma valores e pesos antes de dividir, sem média de médias.
+- A unidade só recebe valor com pelo menos 70% do peso coberto. Abaixo disso, aparece como sem dado, com a cobertura informada.
+- A resposta traz todas as unidades, inclusive as sem dado, além do valor do município, da fonte e do status.
+- **Conferência:** recalculei 94 bairros e 8 distritos a partir dos hexágonos e das áreas, em 3 janelas de chuva e temperatura e 2 de abastecimento. A maior diferença foi 0,094, compatível com o arredondamento para uma casa.
+- Pau Ferro não tem área da Compesa e fica sem dado de abastecimento.
+
 ## 8. Tarefas
 
 ### Fase 0. Regras
@@ -687,7 +698,7 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
 | O44 | Relacionar hexágonos e áreas da Compesa a bairros e distritos | `feat/relacao-bairros` | Concluída: 401 hexágonos e 286 áreas ligados, frações somam 1 e 634.007 economias fecham entre os níveis |
-| O45 | Servir chuva, temperatura e abastecimento por distrito e bairro | `feat/api-unidade-territorial` | API aceita a unidade e confere com os hexágonos e áreas |
+| O45 | Servir chuva, temperatura e abastecimento por distrito e bairro | `feat/api-unidade-territorial` | Concluída: API por distrito e bairro, conferida com hexágonos e áreas, com diferença máxima de 0,094 |
 | O46 | Definir tokens, paletas, escalas e componentes de KPI | `feat/sistema-visual` | Paletas medidas em contraste, daltonismo e cinza |
 | O21 | Criar o seletor de visual: Hexágonos ou Distritos e bairros | `feat/filtro-territorial` | Vale em todos os mapas, com detalhe do distrito para bairro, e mantém a escolha ao recarregar |
 | O47 | Criar as camadas opcionais de ovitrampas e EDLs | `feat/camadas-pontos` | Liga e desliga em qualquer visual, com forma distinta, agrupamento e sem dados pessoais |

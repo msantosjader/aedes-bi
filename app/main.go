@@ -48,6 +48,7 @@ func main() {
 	m := http.NewServeMux()
 	m.HandleFunc("GET /api/v1/meta", a.meta)
 	m.HandleFunc("GET /api/v1/mapa/{camada}/{data}", a.mapa)
+	m.HandleFunc("GET /api/v1/unidades/{camada}/{data}", a.unidades)
 	m.HandleFunc("GET /api/v1/cidade", a.cidade)
 	m.HandleFunc("GET /api/v1/epi", a.epi)
 	m.HandleFunc("GET /api/v1/arboviroses/mapa", a.arbovirosesMapa)
@@ -351,6 +352,10 @@ func (a *App) geo(w http.ResponseWriter, r *http.Request) {
 		  round((peso * 100)::numeric, 1) peso_pct, area g FROM ref.ponto_clima WHERE area IS NOT NULL AND municipio_ibge = ANY($1::text[])`,
 		"municipios.json": `SELECT ibge id, nome, ST_SimplifyPreserveTopology(geom, 0.002) g FROM ref.municipio
 		  WHERE uf='PE' AND geom IS NOT NULL AND cardinality($1::text[]) >= 0`,
+		"distritos.json": `SELECT d.id::text id, d.nome, ST_SimplifyPreserveTopology(d.geom, 0.0001) g
+		  FROM ref.distrito_sanitario d WHERE d.municipio_ibge = ANY($1::text[])`,
+		"bairros.json": `SELECT b.id::text id, b.nome, b.distrito_id, d.nome distrito, ST_SimplifyPreserveTopology(b.geom, 0.00005) g
+		  FROM ref.bairro b JOIN ref.distrito_sanitario d ON d.id = b.distrito_id WHERE b.municipio_ibge = ANY($1::text[])`,
 		"sem_area.json": `WITH m AS (SELECT l.id, ST_MakeValid(l.geom) g FROM ref.limite l WHERE l.id = ANY($1::text[])),
 		  u AS (SELECT p.municipio_ibge id, ST_UnaryUnion(ST_Collect(ST_MakeValid(p.geom))) g
 		        FROM ref.area_municipio p WHERE p.municipio_ibge = ANY($1::text[]) GROUP BY 1),
