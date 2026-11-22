@@ -19,6 +19,7 @@ Atualizado em 22/11/2026, ao fim da execução autônoma.
 | Manutenção EDL | **Concluída:** prazo opcional na própria tela, com 0 = sem prazo (padrão). Sem prazo, nenhum local é classificado como atrasado |
 | Painel do ciclo | **Concluído:** EDLs no mapa, filtro de reincidentes, detalhe das fases e atualização a cada 30 segundos |
 | Ocorrências | **Concluída em modo local:** Ovitrampas > Ocorrências, por malha, distrito e bairro, com os tipos da ficha, ordenação e CSV. Padrão: 3 ou mais em 12 ciclos. Contém endereços |
+| Digitar fichas | **Concluído em demonstração:** Ficha OVT e de Recuperação na ordem do papel, por teclado. Gestor, Analista e Supervisor digitam tudo, e o Agente digita sem contagem. Registra a origem `ficha_papel` |
 | App de campo | **Concluído em demonstração:** quantidade de EDLs, data em dd/mm/aaaa, contagens em gráfico com data da leitura e estados claros da rota |
 | Operação com dados reais | **Não iniciada.** Depende de login, perfis e LGPD |
 

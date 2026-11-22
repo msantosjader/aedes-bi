@@ -31,7 +31,7 @@ const ANALISE = [["visao", "Visão geral"], ["ovitrampas", "Ovitrampas"], ["edls
 const PAINEIS = ANALISE.slice(1);
 const GRUPOS_MENU = [["Vigilância", PAINEIS.slice(0, 3)], ["Contexto", PAINEIS.slice(3)]] as const;
 const ADMIN = [["importar", "Importar", Importar], ["dados", "Dados", Dados], ["arquivos", "Arquivos", Arquivos], ["processamento", "Processamento", Processamento], ["qualidade", "Qualidade", Qualidade]] as const;
-const TRABALHO = [["painel", "Painel do ciclo"], ["ciclos", "Ciclos"], ["recebimento", "Recebimento"], ["laboratorio", "Laboratório"], ["conferencia", "Conferência"], ["pendencias", "Pendências"], ["manutencao", "Manutenção EDL"]] as const;
+const TRABALHO = [["painel", "Painel do ciclo"], ["ciclos", "Ciclos"], ["digitar", "Digitar fichas"], ["recebimento", "Recebimento"], ["laboratorio", "Laboratório"], ["conferencia", "Conferência"], ["pendencias", "Pendências"], ["manutencao", "Manutenção EDL"]] as const;
 const CAMADAS = ["chuva", "temperatura", "abastecimento"];
 const VALIDAS: string[] = [...ANALISE.map((a) => a[0]), "chuva", "temperatura", ...TRABALHO.map((a) => a[0]), "administracao", ...ADMIN.map((a) => a[0])];
 const lerAba = () => {
@@ -39,7 +39,7 @@ const lerAba = () => {
   return VALIDAS.includes(h) ? h : "visao";
 };
 
-const CAP_TELA: Record<string, string[]> = { painel: ["operacao_ver"], ciclos: ["ciclos"], recebimento: ["laboratorio"], laboratorio: ["laboratorio"], conferencia: ["conferencia", "conferencia_ver"], pendencias: ["pendencias", "pendencias_ver"], manutencao: ["edl", "edl_ver"], administracao: ["sistema_ver"], importar: ["sistema_ver"], dados: ["sistema_real"], arquivos: ["sistema_real"], processamento: ["sistema_ver"], qualidade: ["sistema_ver"] };
+const CAP_TELA: Record<string, string[]> = { painel: ["operacao_ver"], ciclos: ["ciclos"], digitar: ["digitar"], recebimento: ["laboratorio"], laboratorio: ["laboratorio"], conferencia: ["conferencia", "conferencia_ver"], pendencias: ["pendencias", "pendencias_ver"], manutencao: ["edl", "edl_ver"], administracao: ["sistema_ver"], importar: ["sistema_ver"], dados: ["sistema_real"], arquivos: ["sistema_real"], processamento: ["sistema_ver"], qualidade: ["sistema_ver"] };
 const podeTela = (k: string) => pode(...(CAP_TELA[k] ?? ["paineis"]));
 const primeiraTela = () => VALIDAS.find(podeTela) ?? "visao";
 
@@ -60,6 +60,7 @@ const ICONES: Record<string, string> = {
   painel: "M4 20V10M10 20V4M16 20v-7M21 20H3",
   recebimento: "M4 8l8-5 8 5v10l-8 4-8-4zM4 8l8 4 8-4M12 12v10",
   manutencao: "M12 3l9 9-9 9-9-9zM12 8v4l3 2",
+  digitar: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4M13 20h7",
   ciclos: "M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5",
   laboratorio: "M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8",
   conferencia: "M9 11l2 2 4-4M6 3h12v18H6z",
@@ -199,7 +200,7 @@ function Raiz() {
       const q = new URLSearchParams(location.search);
       if (!atual) { setEstado("login"); return; }
       if (!atual.perfil || q.has("perfil")) { setEstado("perfil"); return; }
-      if (q.get("voltar") === "/campo" || (!VALIDAS.some(podeTela) && pode("campo"))) { location.replace("/campo"); return; }
+      if (q.get("voltar") === "/campo" || (!pode("paineis") && pode("campo") && matchMedia("(max-width: 860px)").matches)) { location.replace("/campo"); return; }
       if (location.pathname === "/entrar") history.replaceState(null, "", "/");
       setEstado("app");
     } catch { setEstado("erro"); }

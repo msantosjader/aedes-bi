@@ -47,6 +47,8 @@ func TestMatrizDeAcesso(t *testing.T) {
 		{"consulta", "GET", "/api/v1/demo/ciclos/1/palhetas", false, false},
 		{"agente", "GET", "/api/v1/vigilancia/resumo", false, false},
 		{"agente", "GET", "/api/v1/demo/ciclos/1/rota/2", false, true},
+		{"agente", "GET", "/api/v1/demo/ciclos/1/palhetas", false, true},
+		{"consulta", "GET", "/api/v1/demo/recuperacoes", false, false},
 		{"laboratorio", "GET", "/api/v1/demo/ciclos/1/palhetas", false, true},
 		{"laboratorio", "POST", "/api/v1/demo/ciclos/1/fechar", false, false},
 		{"analista", "GET", "/api/v1/demo/ocorrencias", false, true},
@@ -82,6 +84,12 @@ func TestPermiteEvento(t *testing.T) {
 	}
 	if permiteEvento(&sessaoAtual{Perfil: "laboratorio"}, "visita") || !permiteEvento(&sessaoAtual{Perfil: "laboratorio"}, "leitura") {
 		t.Error("laboratório")
+	}
+	if !permiteEvento(&sessaoAtual{Perfil: "supervisor"}, "leitura") || !permiteEvento(&sessaoAtual{Perfil: "gestor"}, "etapa") || permiteEvento(&sessaoAtual{Perfil: "agente"}, "etapa") {
+		t.Error("digitação de contagem")
+	}
+	if !permiteEvento(&sessaoAtual{Perfil: "analista"}, "visita") || !permiteEvento(&sessaoAtual{Perfil: "analista"}, "leitura") || permiteEvento(&sessaoAtual{Perfil: "analista"}, "edl_visita") {
+		t.Error("digitação do analista")
 	}
 	if permiteEvento(&sessaoAtual{Perfil: "analista"}, "devolucao") || permiteEvento(&sessaoAtual{Perfil: "consulta"}, "visita") {
 		t.Error("somente leitura")
