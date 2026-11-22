@@ -224,24 +224,24 @@ function MapaLocal({ x, onFechar }: { x: LocalEdl; onFechar: () => void }) {
   </dialog>;
 }
 
-/** Prazo opcional. Desligado, nenhum local é classificado como atrasado. */
+/** Prazo opcional: 0 significa sem prazo, e nenhum local é classificado como atrasado. */
 function PrazoEdl({ prazo, onSalvo, setErro }: { prazo: number | null; onSalvo: (p: number | null) => void; setErro: (s: string) => void }) {
-  const [ligado, setLigado] = useState(prazo !== null), [dias, setDias] = useState(String(prazo ?? 30)), [msg, setMsg] = useState(""), [salvando, setSalvando] = useState(false);
-  useEffect(() => { setLigado(prazo !== null); if (prazo !== null) setDias(String(prazo)); }, [prazo]);
-  const n = Number(dias), valido = !ligado || (Number.isInteger(n) && n >= 1 && n <= 365), mudou = ligado ? prazo !== n : prazo !== null;
+  const [dias, setDias] = useState(String(prazo ?? 0)), [msg, setMsg] = useState(""), [salvando, setSalvando] = useState(false);
+  useEffect(() => { setDias(String(prazo ?? 0)); }, [prazo]);
+  const n = Number(dias), valido = dias.trim() !== "" && Number.isInteger(n) && n >= 0 && n <= 365, mudou = n !== (prazo ?? 0);
   const salvar = async (e: Event) => {
-    e.preventDefault(); setMsg(""); setErro(""); setSalvando(true);
-    try { await enviarApi("/api/v1/configuracoes/edl-prazo", "PUT", { prazo_dias: ligado ? n : null }); onSalvo(ligado ? n : null); setMsg(ligado ? `Prazo de ${n} dias salvo.` : "Prazo desligado."); }
+    e.preventDefault(); if (!valido || !mudou || salvando) return;
+    setMsg(""); setErro(""); setSalvando(true);
+    try { await enviarApi("/api/v1/configuracoes/edl-prazo", "PUT", { prazo_dias: n || null }); onSalvo(n || null); setMsg("Salvo."); }
     catch (x) { setErro((x as Error).message); } finally { setSalvando(false); }
   };
-  return <form class="cartao prazo-edl" onSubmit={salvar}>
-    <div><h2>Prazo de manutenção</h2><small>{ligado ? "Locais com a última manutenção além do prazo aparecem como acima do prazo." : "Desligado: os painéis mostram quando cada local foi visitado, sem classificar atraso."}</small></div>
-    <div class="prazo-edl-campos">
-      <label class="prazo-edl-opcao"><input type="checkbox" checked={ligado} onChange={(e) => { setLigado((e.target as HTMLInputElement).checked); setMsg(""); }} /><span>Usar prazo</span></label>
-      {ligado && <label class="prazo-edl-dias"><input type="number" aria-label="Prazo entre manutenções, em dias" min={1} max={365} step={1} required value={dias} onInput={(e) => { setDias((e.target as HTMLInputElement).value); setMsg(""); }} /><span>dias</span></label>}
-      <button type="submit" class="primario" disabled={!mudou || !valido || salvando}>{salvando ? "Salvando…" : "Salvar"}</button>
-      <span class="prazo-edl-msg" role="status">{msg}</span>
-    </div>
+  return <form class="prazo-edl" onSubmit={salvar}>
+    <label for="prazo-edl-dias">Prazo de manutenção</label>
+    <input id="prazo-edl-dias" type="number" min={0} max={365} step={1} value={dias} onInput={(e) => { setDias((e.target as HTMLInputElement).value); setMsg(""); }} />
+    <span>dias · 0 = sem prazo</span>
+    {mudou && valido && <button type="submit" class="primario" disabled={salvando}>{salvando ? "Salvando…" : "Salvar"}</button>}
+    {!valido && <span role="alert">Use de 0 a 365.</span>}
+    <span role="status">{msg}</span>
   </form>;
 }
 
