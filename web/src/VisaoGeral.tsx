@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { api, num } from "./api";
 import BarraCiclo, { useCicloAbertoDemo } from "./BarraCiclo";
-import { useCiclo, useRaioProximidade, useVisual } from "./estado";
+import { pedirGuiaIndicadores, useCiclo, useRaioProximidade, useVisual } from "./estado";
 import GraficoLinhas from "./GraficoLinhas";
 import Preparo from "./Preparo";
-import GuiaIndicadores from "./GuiaIndicadores";
 import Kpi from "./Kpi";
 import { ressalvas, subtitulo, titulo, type Prioridade, type ResumoEdl, type ResumoVigilancia } from "./narrativa";
 import MapaOvt, { SITUACAO } from "./MapaOvt";
@@ -64,7 +63,7 @@ export default function VisaoGeral() {
         <Kpi rotulo="Bairros em elevação sustentada" valor={r.contagem.sustentada} casas={0} unidade={`de ${r.contagem.bairros - r.contagem.amostra_baixa} avaliados`} aviso={r.contagem.atencao ? `+ ${r.contagem.atencao} com alta neste ciclo` : undefined} />
         <Kpi rotulo="Cobertura do ciclo" valor={Number(m.cobertura)} unidade="%" anterior={r.cobertura_anterior === null ? null : Number(r.cobertura_anterior)} comparacao="contra o ciclo anterior" subirE="melhor" emPontos={3} n={m.palhetas} nome_n="palhetas previstas" />
       </div>
-      <GuiaIndicadores m={m} ciclo={r.ciclo} />
+      <a class="vig-guia-link" href="#ovitrampas" onClick={pedirGuiaIndicadores}>O que significam IDO e Cobertura →</a>
       <Preparo />
       <section class="cartao preparo-operacao"><h2>Pontos de atenção para a equipe</h2><div class="preparo-operacao-grade"><div><h3>Leituras do ciclo {r.ciclo.numero} de {r.ciclo.ano}</h3>{r.dificuldades?.length ? <><p>Mais registros de sem acesso ou extravio:</p><ul>{r.dificuldades.map((d) => <li key={d.nome}><b>{d.nome}</b> · {d.distrito}: {num(d.sem_acesso, 0)} sem acesso, {num(d.extraviadas, 0)} extraviadas <small>de {num(d.palhetas, 0)} palhetas</small></li>)}</ul><small>Ordenado pela quantidade; não inclui recuperadas ou registros sem informação.</small></> : <p>Não há registros de sem acesso ou extravio neste ciclo.</p>}<a href="#operacao">Ver fluxo do ciclo →</a></div><div><h3>Manutenção EDL</h3>{manutencao ? <><p>{manutencao.prazo_dias !== null && <><b>{num(manutencao.atrasada ?? 0, 0)}</b> acima do prazo de {manutencao.prazo_dias} dias · </>}<b>{num(manutencao.com_registro, 0)}</b> com visita registrada · <b>{num(manutencao.sem_registro, 0)}</b> sem registro.</p><small>Dados oficiais disponíveis; sem registro não significa que a visita não ocorreu.</small></> : <p>Dados de manutenção indisponíveis.</p>}<a href="#edls">Ver painel de EDLs →</a>{cicloAbertoDemo && <> · <a href="#manutencao">Manutenção EDL (demonstração) →</a></>}</div></div></section>
       <div class="vig-corpo">

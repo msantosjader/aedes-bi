@@ -133,6 +133,11 @@ export function useCiclo(): [number | null, (id: number | null) => void] {
   return [v, definirCiclo];
 }
 
+let guiaPedido = false;
+/** Pede que a explicação dos indicadores abra na próxima visita a Ovitrampas. */
+export const pedirGuiaIndicadores = () => { guiaPedido = true; };
+export const consumirGuiaIndicadores = () => { const v = guiaPedido; guiaPedido = false; return v; };
+
 const CHAVE_RAIO_EDL = "aedes.raio-edl";
 const raioValido = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 50 && v <= 1000 && v % 50 === 0;
 let raioProximidade = (() => { try { const v = Number(localStorage.getItem(CHAVE_RAIO_EDL)); return raioValido(v) ? v : 200; } catch { return 200; } })();
