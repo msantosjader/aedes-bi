@@ -1,12 +1,15 @@
 // App de campo sem framework: carrega rápido em 3G e funciona sem internet.
 type Hist = { ano: number; ciclo: number; ovos: number | null; situacao: string; recuperada: boolean; examinada: boolean };
 type Palheta = { id: number; codigo: string; ds: string; bairro: string; bairro_id: number; ordem: number; quarteirao: string | null; logradouro: string | null; numero: string | null; tipo_imovel: string | null; lat: number; lon: number; confianca: string | null; situacao: string | null; historico: Hist[] };
-type Rota = { v: 2; ciclo: { id: number; ano: number; numero: number; coleta: string }; bairro: number; contorno: any; palhetas: Palheta[]; baixada: string };
-type Evento = { id: string; palheta_id: number; tipo: "visita"; ocorrido_em: string; dados: Record<string, unknown>; estado?: "fila" | "erro"; motivo?: string; codigo?: string };
+type Edl = { id: number; categoria: string; tipo_local: string | null; quantidade: number | null; endereco: string | null; numero: string | null; lat: number | null; lon: number | null; ultima_visita: string | null; agua: string | null; tela_trocada: boolean | null; ultimo_resultado: string | null };
+type Rota = { v: 2; ciclo: { id: number; ano: number; numero: number; coleta: string }; bairro: number; contorno: any; palhetas: Palheta[]; edls?: Edl[]; baixada: string };
+type Evento = { id: string; palheta_id?: number; edl_ponto_id?: number; tipo: "visita" | "edl_visita"; ocorrido_em: string; dados: Record<string, unknown>; estado?: "fila" | "erro"; motivo?: string; codigo?: string };
 type Bairro = { id: number; nome: string; ds: string; armadilhas: number };
 
 const SIT: [string, string][] = [["visitado", "Visitado"], ["fechado", "Fechado"], ["recusado", "Recusado"], ["ovt_seca", "OVT seca"], ["ovt_extraviada", "OVT extraviada"], ["palheta_extraviada", "Palheta extraviada"]];
 const NOME: Record<string, string> = { ...Object.fromEntries(SIT), recuperada: "Recuperada", sem_acesso: "Sem acesso", lida: "Lida" };
+const RES_EDL: [string, string][] = [["realizada", "Realizada"], ["fechado", "Fechado"], ["recusado", "Recusado"], ["nao_localizada", "Não localizada"]];
+const CAT: Record<string, string> = { ponto_estrategico: "Ponto Estratégico", outros_equipamentos: "Outros Equipamentos", unidade_saude_apoio: "Unidade de Saúde (PA)", demais_unidades_saude: "Demais Unidades de Saúde" };
 const LOTE = 20, ESPERA = 15000, VALIDADE_DIAS = 45;
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -46,7 +49,7 @@ const lerFila = () => banco<Evento[]>("fila", "readonly", (s) => s.getAll());
 const gravarEvento = (e: Evento) => banco("fila", "readwrite", (s) => s.put(e));
 const tirarEvento = (id: string) => banco("fila", "readwrite", (s) => s.delete(id));
 
-let rota: Rota | undefined, fila: Evento[] = [], tela: "rota" | "mapa" | "recuperar" | "envio" = "rota", enviando = false, avisoEnvio = "", bairros: Bairro[] = [], cicloAberto: Rota["ciclo"] | null = null, minhaPos: [number, number] | null = null, avisoGps = "", vista: { x: number; y: number; z: number } = { x: 0, y: 0, z: 1 }, baixando = false;
+let rota: Rota | undefined, fila: Evento[] = [], tela: "rota" | "mapa" | "edls" | "recuperar" | "envio" = "rota", enviando = false, avisoEnvio = "", bairros: Bairro[] = [], cicloAberto: Rota["ciclo"] | null = null, minhaPos: [number, number] | null = null, avisoGps = "", vista: { x: number; y: number; z: number } = { x: 0, y: 0, z: 1 }, baixando = false;
 
 async function pedir<T>(url: string, init?: RequestInit): Promise<T> {
   const c = new AbortController(), t = setTimeout(() => c.abort(), ESPERA);
@@ -75,11 +78,48 @@ function pintarRede() {
   $("#rede").textContent = enviando ? "Enviando…" : !navigator.onLine ? `Sem internet${n ? ` · ${n} no aparelho` : ""}` : n ? `${n} a enviar` : "Tudo enviado";
 }
 function pintarNav() {
-  $("nav").innerHTML = ([["rota", "Rota"], ["mapa", "Mapa"], ["recuperar", "Recuperar"], ["envio", `Envio${fila.length ? ` (${fila.length})` : ""}`]] as const).map(([k, n]) => `<button data-t="${k}" ${tela === k ? 'aria-current="page"' : ""}>${esc(n)}</button>`).join("");
+  $("nav").innerHTML = ([["rota", "Rota"], ["mapa", "Mapa"], ["edls", "EDLs"], ["recuperar", "Recuperar"], ["envio", `Envio${fila.length ? ` (${fila.length})` : ""}`]] as const).map(([k, n]) => `<button data-t="${k}" ${tela === k ? 'aria-current="page"' : ""}>${esc(n)}</button>`).join("");
 }
 function item(p: Palheta) {
   const e = estado(p), u = p.historico[0], d = minhaPos ? ` · ${metros(minhaPos, [p.lat, p.lon])} m` : "";
   return `<button class="item ${e.classe}" data-p="${p.id}"><b>${p.ordem}. ${esc(p.codigo)}</b><span class="est">${esc(e.sit ? NOME[e.sit] ?? e.sit : e.texto)}</span><small>${esc(endereco(p))}${p.quarteirao ? ` · QT ${esc(p.quarteirao)}` : ""}${d}<br>Último: ${u ? `${u.ovos === null ? esc(NOME[u.situacao] ?? u.situacao) : `${u.ovos} ovos`} (ciclo ${u.ciclo})` : "sem histórico"}</small></button>`;
+}
+const diasDesde = (s: string) => Math.max(0, Math.floor((Date.now() - Date.parse(s)) / 86400000));
+const pendenteEdl = (id: number) => fila.filter((e) => e.edl_ponto_id === id).sort((a, b) => a.ocorrido_em.localeCompare(b.ocorrido_em)).pop();
+function ultimaEdl(x: Edl) {
+  const f = fila.filter((e) => e.edl_ponto_id === x.id && e.dados.resultado === "realizada").map((e) => e.ocorrido_em).sort().pop();
+  return f && (!x.ultima_visita || f > x.ultima_visita) ? f : x.ultima_visita;
+}
+const textoVisita = (s: string | null) => { if (!s) return "Sem visita registrada"; const d = diasDesde(s); return `Última visita: ${br(iso(new Date(s)))}, ${d === 0 ? "hoje" : d === 1 ? "há 1 dia" : `há ${d} dias`}`; };
+function itemEdl(x: Edl) {
+  const u = ultimaEdl(x), p = pendenteEdl(x.id), dist = minhaPos && x.lat !== null ? ` · ${metros(minhaPos, [x.lat, x.lon!])} m` : "";
+  return `<button class="item ${p ? "salvo" : u ? "env" : ""}" data-e="${x.id}"><b>${esc(x.endereco ?? "Sem endereço")}${x.numero ? `, ${esc(x.numero)}` : ""}</b><span class="est">${p ? "Falta enviar" : `${x.quantidade ?? 0} EDLs`}</span><small>${esc(CAT[x.categoria] ?? x.categoria)}${dist}<br><span class="${u ? "" : "sem-visita"}">${esc(textoVisita(u))}</span></small></button>`;
+}
+function formEdl(x: Edl) {
+  let res = "realizada", agua = "", tela_ = "";
+  const grupo = (id: string, ops: [string, string][], v: string) => `<div role="group" aria-label="${id}" class="ops" data-g="${id}">${ops.map(([k, n]) => `<button type="button" data-v="${k}" aria-pressed="${k === v}">${esc(n)}</button>`).join("")}</div>`;
+  const pos = x.lat !== null ? `<br>Local exato: ${x.lat.toFixed(6)}, ${x.lon!.toFixed(6)}` : "<br>Sem posição no cadastro";
+  $("#tela").innerHTML = `<h1>${esc(CAT[x.categoria] ?? x.categoria)}</h1><p class="sub">${esc(x.endereco ?? "Sem endereço")}${x.numero ? `, ${esc(x.numero)}` : ""}<br>${x.quantidade ?? 0} EDLs no local${pos}<br><b>${esc(textoVisita(ultimaEdl(x)))}</b></p>${x.lat !== null ? `<a class="sec lnk" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lon}">Abrir no mapa do celular</a>` : ""}<form id="f" novalidate><label>Data da visita (dd/mm/aaaa)<input id="data" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" value="${br(iso())}"></label><label>Resultado</label>${grupo("Resultado", RES_EDL, res)}<div id="det"><label>Nível da água</label>${grupo("Água", [["ok", "Ok"], ["baixa", "Baixa"], ["seca", "Seca"]], agua)}<label>Tela com larvicida</label>${grupo("Tela", [["sim", "Trocada"], ["nao", "Mantida"]], tela_)}</div><label>Observação<input id="obs" maxlength="200" autocomplete="off"></label><p class="err" id="msg" role="alert"></p><button class="pri">Salvar no aparelho</button><button type="button" class="sec" id="voltar">Voltar</button></form>`;
+  scrollTo(0, 0);
+  const campo = $("#data") as HTMLInputElement;
+  campo.oninput = () => { campo.value = mascara(campo.value); };
+  $("#tela").querySelectorAll<HTMLElement>("[data-g]").forEach((g) => g.querySelectorAll<HTMLButtonElement>("[data-v]").forEach((b) => { b.onclick = () => {
+    const nome = g.dataset.g, novo = nome !== "Resultado" && b.getAttribute("aria-pressed") === "true" ? "" : b.dataset.v!;
+    if (nome === "Resultado") { res = novo; $("#det").hidden = res !== "realizada"; } else if (nome === "Água") agua = novo; else tela_ = novo;
+    g.querySelectorAll("[data-v]").forEach((y) => y.setAttribute("aria-pressed", String((y as HTMLElement).dataset.v === novo)));
+  }; }));
+  $("#voltar").onclick = pintar;
+  ($("#f") as HTMLFormElement).onsubmit = async (ev) => {
+    ev.preventDefault();
+    const d = lerData(campo.value), obs = ($("#obs") as HTMLInputElement).value.trim();
+    if (!d) { $("#msg").textContent = "Informe uma data válida em dd/mm/aaaa."; return; }
+    if (d > iso()) { $("#msg").textContent = "A data não pode ser futura."; return; }
+    const dados: Record<string, unknown> = { resultado: res, ...(obs ? { observacao: obs } : {}) };
+    if (res === "realizada") { if (agua) dados.agua = agua; if (tela_) dados.tela_trocada = tela_ === "sim"; }
+    const e: Evento = { id: uuid(), edl_ponto_id: x.id, tipo: "edl_visita", ocorrido_em: d === iso() ? new Date().toISOString() : `${d}T12:00:00-03:00`, codigo: `EDL · ${x.endereco ?? x.id}`, dados, estado: "fila" };
+    await gravarEvento(e);
+    fila = await lerFila(); pintar(); sincronizar();
+  };
 }
 function seletorBairro() {
   const atual = rota?.bairro ?? "";
@@ -87,7 +127,8 @@ function seletorBairro() {
   return `<label>Bairro da rota<select id="bairro"><option value="">Escolher</option>${bairros.map((b) => `<option value="${b.id}" ${b.id === atual ? "selected" : ""}>${esc(b.ds)} · ${esc(b.nome)} (${b.armadilhas})</option>`).join("")}</select></label>`;
 }
 function mapaSvg(lista: Palheta[]) {
-  const pts: [number, number][] = lista.map((p) => [p.lon, p.lat]);
+  const edls = (rota?.edls ?? []).filter((x) => x.lat !== null);
+  const pts: [number, number][] = [...lista.map((p) => [p.lon, p.lat] as [number, number]), ...edls.map((x) => [x.lon!, x.lat!] as [number, number])];
   const anel = (g: any): number[][][] => !g ? [] : g.type === "Polygon" ? g.coordinates : g.type === "MultiPolygon" ? g.coordinates.flat() : [];
   const aneis = anel(rota?.contorno);
   const todos = [...pts, ...aneis.flat() as [number, number][]];
@@ -97,19 +138,25 @@ function mapaSvg(lista: Palheta[]) {
   const px = (lon: number) => (L - (x1 - x0) * cos * f) / 2 + (lon - x0) * cos * f, py = (lat: number) => (A - (y1 - y0) * f) / 2 + (y1 - lat) * f;
   const w = L / vista.z, h = A / vista.z, r = 1 / Math.sqrt(vista.z);
   const eu = minhaPos ? `<circle cx="${px(minhaPos[1]).toFixed(1)}" cy="${py(minhaPos[0]).toFixed(1)}" r="${9 * r}" class="eu"/>` : "";
-  return `<div class="mapa-box"><svg id="mapa" viewBox="${vista.x} ${vista.y} ${w} ${h}" role="img" aria-label="Mapa das armadilhas do bairro">${aneis.map((a) => `<path class="limite" vector-effect="non-scaling-stroke" d="M${a.map((c) => `${px(c[0]).toFixed(1)} ${py(c[1]).toFixed(1)}`).join("L")}Z"/>`).join("")}${lista.map((p) => { const e = estado(p); return `<g data-p="${p.id}" class="pt ${e.classe}"><circle cx="${px(p.lon).toFixed(1)}" cy="${py(p.lat).toFixed(1)}" r="${15 * r}" fill="transparent"/><circle class="m" cx="${px(p.lon).toFixed(1)}" cy="${py(p.lat).toFixed(1)}" r="${6 * r}"/></g>`; }).join("")}${eu}</svg><div class="zoom"><button data-z="1.6" aria-label="Aproximar">+</button><button data-z="0.625" aria-label="Afastar">−</button><button data-z="0" aria-label="Ver bairro inteiro">⛶</button></div></div><p class="leg"><span><i class="a"></i>A visitar</span><span><i class="s"></i>Falta enviar</span><span><i class="e"></i>Enviado</span><span><i class="v"></i>Você</span></p>`;
+  return `<div class="mapa-box"><svg id="mapa" viewBox="${vista.x} ${vista.y} ${w} ${h}" role="img" aria-label="Mapa das armadilhas do bairro">${aneis.map((a) => `<path class="limite" vector-effect="non-scaling-stroke" d="M${a.map((c) => `${px(c[0]).toFixed(1)} ${py(c[1]).toFixed(1)}`).join("L")}Z"/>`).join("")}${lista.map((p) => { const e = estado(p); return `<g data-p="${p.id}" class="pt ${e.classe}"><circle cx="${px(p.lon).toFixed(1)}" cy="${py(p.lat).toFixed(1)}" r="${15 * r}" fill="transparent"/><circle class="m" cx="${px(p.lon).toFixed(1)}" cy="${py(p.lat).toFixed(1)}" r="${6 * r}"/></g>`; }).join("")}${edls.map((x) => { const c = px(x.lon!), l = py(x.lat!), s = 7 * r; return `<g data-e="${x.id}" class="pe ${ultimaEdl(x) ? "vis" : ""}"><circle cx="${c.toFixed(1)}" cy="${l.toFixed(1)}" r="${15 * r}" fill="transparent"/><path vector-effect="non-scaling-stroke" d="M${c} ${l - s}L${c + s} ${l}L${c} ${l + s}L${c - s} ${l}Z"/></g>`; }).join("")}${eu}</svg><div class="zoom"><button data-z="1.6" aria-label="Aproximar">+</button><button data-z="0.625" aria-label="Afastar">−</button><button data-z="0" aria-label="Ver bairro inteiro">⛶</button></div></div><p class="leg"><span><i class="a"></i>A visitar</span><span><i class="s"></i>Falta enviar</span><span><i class="e"></i>Enviado</span><span><i class="d"></i>EDL</span><span><i class="v"></i>Você</span></p>`;
 }
 function pintar() {
   pintarRede(); pintarNav();
   const m = $("#tela");
   if (tela === "envio") {
-    m.innerHTML = `<h1>Envio</h1><p class="sub">${fila.length ? `${fila.length} registros guardados neste aparelho. Eles são enviados sozinhos quando houver sinal.` : "Nenhum registro aguardando envio."}</p>${avisoEnvio ? `<p class="err" role="alert">${esc(avisoEnvio)}</p>` : ""}${fila.map((e) => `<div class="item salvo"><b>${esc(e.codigo ?? e.palheta_id)}</b><span class="est">${e.estado === "erro" ? "Erro" : "Salvo"}</span><small>${esc(NOME[String(e.dados.situacao)])} · ${br(iso(new Date(e.ocorrido_em)))}${e.motivo ? ` · ${esc(e.motivo)}` : ""}</small></div>`).join("")}<button class="pri" id="enviar" ${!fila.length || enviando ? "disabled" : ""}>Enviar agora</button><button class="sec" id="atualizar">Atualizar rota</button>`;
+    m.innerHTML = `<h1>Envio</h1><p class="sub">${fila.length ? `${fila.length} registros guardados neste aparelho. Eles são enviados sozinhos quando houver sinal.` : "Nenhum registro aguardando envio."}</p>${avisoEnvio ? `<p class="err" role="alert">${esc(avisoEnvio)}</p>` : ""}${fila.map((e) => `<div class="item salvo"><b>${esc(e.codigo ?? e.palheta_id)}</b><span class="est">${e.estado === "erro" ? "Erro" : "Salvo"}</span><small>${esc(e.tipo === "edl_visita" ? `Visita ${RES_EDL.find((r) => r[0] === e.dados.resultado)?.[1] ?? ""}` : NOME[String(e.dados.situacao)])} · ${br(iso(new Date(e.ocorrido_em)))}${e.motivo ? ` · ${esc(e.motivo)}` : ""}</small></div>`).join("")}<button class="pri" id="enviar" ${!fila.length || enviando ? "disabled" : ""}>Enviar agora</button><button class="sec" id="atualizar">Atualizar rota</button>`;
     return;
   }
   if (!rota) { m.innerHTML = `<p class="demo">Uso restrito. Contém endereços.</p><h1>Sem rota no aparelho</h1><p class="sub">${cicloAberto ? `Ciclo ${cicloAberto.numero} de ${cicloAberto.ano}. Escolha o bairro enquanto há sinal. Depois a rota funciona sem internet.` : "Conecte-se com um ciclo aberto para baixar a rota."}</p>${seletorBairro()}${baixando ? '<p class="sub" role="status">Baixando…</p>' : ""}<button class="sec" id="atualizar">Tentar de novo</button>`; return; }
   const feitas = rota.palhetas.filter((p) => estado(p).sit).length;
   const ordenar = (l: Palheta[]) => minhaPos ? [...l].sort((a, b) => metros(minhaPos!, [a.lat, a.lon]) - metros(minhaPos!, [b.lat, b.lon])) : l;
   const gps = `<button class="sec" id="gps">${minhaPos ? "Atualizar minha localização" : "Usar minha localização"}</button>${avisoGps ? `<p class="err" role="alert">${esc(avisoGps)}</p>` : ""}`;
+  if (tela === "edls") {
+    const l = [...(rota.edls ?? [])].sort((a, b) => (ultimaEdl(a) ?? "").localeCompare(ultimaEdl(b) ?? ""));
+    const sem = l.filter((x) => !ultimaEdl(x)).length;
+    m.innerHTML = `<h1>EDLs: ${l.length} locais</h1><p class="sub">${sem ? `${sem} sem visita registrada. ` : ""}Há mais tempo sem visita primeiro.</p>${seletorBairro()}${l.map(itemEdl).join("") || '<p class="sub">Nenhuma EDL neste bairro.</p>'}`;
+    return;
+  }
   if (tela === "mapa") { m.innerHTML = `<h1>Ciclo ${rota.ciclo.numero}: ${feitas} de ${rota.palhetas.length}</h1>${seletorBairro()}${mapaSvg(rota.palhetas)}${gps}`; ligarMapa(); return; }
   const lista = tela === "recuperar" ? rota.palhetas.filter((p) => ["fechado", "recusado", "recuperada"].includes(estado(p).sit)) : ordenar(rota.palhetas);
   m.innerHTML = `<h1>${tela === "rota" ? `Ciclo ${rota.ciclo.numero}: ${feitas} de ${rota.palhetas.length}` : "Recuperação"}</h1><p class="sub">${tela === "rota" ? (minhaPos ? "Mais próximas primeiro." : "Toque na armadilha para registrar.") : "Palhetas que não foram recolhidas com as demais."}</p>${seletorBairro()}${tela === "rota" ? gps : ""}${lista.map(item).join("") || '<p class="sub">Nada a recuperar neste bairro.</p>'}`;
@@ -130,8 +177,10 @@ function ligarMapa() {
   s.onpointerup = (e) => {
     ini = null;
     if (moveu) return;
-    const g = (document.elementFromPoint(e.clientX, e.clientY) as Element | null)?.closest("[data-p]") as HTMLElement | null;
-    const p = g && rota?.palhetas.find((x) => x.id === Number(g.getAttribute("data-p")));
+    const g = (document.elementFromPoint(e.clientX, e.clientY) as Element | null)?.closest("[data-p],[data-e]") as Element | null;
+    const x = g?.hasAttribute("data-e") ? rota?.edls?.find((y) => y.id === Number(g.getAttribute("data-e"))) : null;
+    if (x) { formEdl(x); return; }
+    const p = g && rota?.palhetas.find((y) => y.id === Number(g.getAttribute("data-p")));
     if (p) formulario(p);
   };
 }
@@ -172,8 +221,8 @@ function formulario(p: Palheta) {
 async function baixarBairro(c: Rota["ciclo"], bairro: number) {
   baixando = true; if (!$("#f")) pintar();
   try {
-    const r = await pedir<{ contorno: any; palhetas: Palheta[] }>(`/api/v1/demo/ciclos/${c.id}/rota/${bairro}`);
-    rota = { v: 2, ciclo: c, bairro, contorno: r.contorno, palhetas: r.palhetas, baixada: new Date().toISOString() };
+    const r = await pedir<{ contorno: any; palhetas: Palheta[]; edls: Edl[] }>(`/api/v1/demo/ciclos/${c.id}/rota/${bairro}`);
+    rota = { v: 2, ciclo: c, bairro, contorno: r.contorno, palhetas: r.palhetas, edls: r.edls, baixada: new Date().toISOString() };
     await gravarRota(rota);
     vista = { x: 0, y: 0, z: 1 };
   } catch { avisoEnvio = "Não foi possível baixar a rota. Tente quando houver sinal."; } finally { baixando = false; }
@@ -221,6 +270,7 @@ document.addEventListener("click", (e) => {
   if (!a) return;
   if (a.dataset.t) { tela = a.dataset.t as typeof tela; pintar(); }
   else if (a.dataset.z) zoom(Number(a.dataset.z));
+  else if (a.dataset.e) { const x = rota?.edls?.find((y) => y.id === Number(a.dataset.e)); if (x) formEdl(x); }
   else if (a.dataset.p) { const p = rota?.palhetas.find((x) => x.id === Number(a.dataset.p)); if (p) formulario(p); }
   else if (a.id === "tema") { const t = document.documentElement.dataset.tema === "escuro" ? "claro" : "escuro"; document.documentElement.dataset.tema = t; try { localStorage.setItem("aedes.tema", t); } catch { /* preferência opcional */ } pintarTema(); }
   else if (a.id === "enviar") sincronizar();

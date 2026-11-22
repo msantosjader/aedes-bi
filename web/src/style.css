@@ -602,3 +602,5 @@ table.calor { table-layout: fixed; width: 100%; min-width: calc(310px + var(--ci
 
 .cartao.rel-filtros { flex-direction: row; align-items: end; } .rel-filtro .janelas { width: max-content; max-width: 100%; }
 @media (max-width: 640px) { .rel-filtro, .rel-filtro .janelas { width: 100%; } .rel-filtro .janelas { flex-wrap: wrap; } }
+
+.op-filtro { display: grid; gap: 3px; font-size: 12px; font-weight: 600; } .op-filtro select { min-height: 36px; min-width: 130px; } .op-edls { max-height: 68vh; } .op-edls small { color: var(--texto2); }

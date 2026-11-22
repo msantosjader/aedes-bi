@@ -31,6 +31,21 @@ func TestValidarEvento(t *testing.T) {
 	}
 }
 
+func TestValidarVisitaEdl(t *testing.T) {
+	agora := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
+	base := eventoDemo{ID: "6f1c2f8e-1111-4222-8333-444455556666", EdlPontoID: 3, Tipo: "edl_visita", OcorridoEm: "2026-11-20T10:00:00-03:00", Dados: map[string]any{"resultado": "realizada", "agua": "baixa", "tela_trocada": true}}
+	if err := validarEvento(base, agora); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []map[string]any{{"resultado": "x"}, {"resultado": "realizada", "agua": "muita"}, {"resultado": "realizada", "tela_trocada": "sim"}} {
+		e := base
+		e.Dados = d
+		if validarEvento(e, agora) == nil {
+			t.Errorf("aceitou %v", d)
+		}
+	}
+}
+
 func TestDemoDesligadaPorPadrao(t *testing.T) {
 	t.Setenv("OPERACAO_DEMO", "")
 	chamou := false
