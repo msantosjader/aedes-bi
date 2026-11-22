@@ -43,8 +43,8 @@ docker compose build app && docker compose up -d --no-deps app
 | C10 | Títulos de Visão geral e Ovitrampas | C09 | Concluído |
 | C11 | Títulos de Operação e EDLs | C09 | Concluído |
 | C12 | Títulos de Contexto | C09 | Concluído |
-| C13 | Escala do InfoDengue | C00 | A fazer |
-| C14 | Escala do Abastecimento | C00 | A fazer |
+| C13 | Escala do InfoDengue | C00 | Concluído |
+| C14 | Escala do Abastecimento | C00 | Concluído |
 | C15 | Aviso de cobertura parcial do distrito | C05 | Concluído |
 | C16 | Remover seletor de ciclo do mapa de EDLs | C06 | A fazer |
 | C17 | Filtro de categoria das EDLs | C16 | A fazer |

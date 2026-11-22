@@ -1,3 +1,4 @@
+import { PALETAS } from "./paletas";
 import maplibregl, { type Map as MLMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -8,7 +9,8 @@ import { useDia, useExpandida } from "./estado";
 import { enquadrarTerritorio, sincronizarVista, vistaInicial } from "./mapaBase";
 import { consultaTerritorio, idsTerritorio, limitesTerritorio, RECIFE, rotuloTerritorio, useMunicipios, useTerritorio } from "./territorio";
 
-const CLASSES: [number, string, string][] = [[0, "#eef6ff", "0"], [0.001, "#c9e4ff", "até 10"], [10, "#8ccbff", "10 a 50"], [50, "#3c9df2", "50 a 100"], [100, "#0a63bd", "100 a 300"], [300, "#05234b", "300 ou mais"]];
+const C = PALETAS.infodengue.cores;
+const CLASSES: [number, string, string][] = [[0, C[0], "0"], [0.001, C[1], "até 10"], [10, C[2], "10 a 50"], [50, C[3], "50 a 100"], [100, C[4], "100 a 300"], [300, C[5], "300 ou mais"]];
 const COR: any = ["case", ["==", ["feature-state", "v"], null], "#9aa6b5", ["step", ["to-number", ["feature-state", "v"]], CLASSES[0][1], ...CLASSES.slice(1).flatMap((c) => [c[0], c[1]])]];
 
 function Multiplos({ dia, municipio }: { dia: string; municipio: string }) {

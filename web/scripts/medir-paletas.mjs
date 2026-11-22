@@ -34,6 +34,9 @@ function adjacentes(nome, cores, minimo) {
   }
 }
 
+adjacentes("InfoDengue", P.infodengue.cores, 8);
+adjacentes("Abastecimento", P.abastecimento.cores, 8);
+
 for (const nome of ["ido", "idv", "ipo", "cobertura", "edl"]) {
   const seq = P[nome].cores, R = nome.toUpperCase();
   regra(`${R}, quebras crescentes e 5 classes`, seq.length === 5 && P[nome].quebras.every((q, i, a) => !i || q > a[i - 1]), P[nome].quebras.join(" "));
