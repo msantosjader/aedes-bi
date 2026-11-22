@@ -1,0 +1,107 @@
+"""Consolidação e verificações da simulação, com dados fictícios."""
+import unittest
+import unittest.mock
+from datetime import date
+
+from shapely.geometry import box
+
+from aedes import gevacz_leitores as lei
+from aedes import gevacz_normaliza as n
+from aedes import gevacz_simulacao as s
+
+
+def celula(ciclo=1, data=date(2026, 1, 29), ovos=10.0, obs=""):
+    return lei.CelulaCiclo(ciclo, data, None, ovos, None, obs)
+
+
+def larga(codigo="ABC2001", ano=2026, celulas=None, linha=3, agente="ANA SOUZA/12.345-6"):
+    return lei.LinhaLarga("a.xls", "CENTRO", linha, ano, "II", "CENTRO", agente, "7", codigo, tuple(celulas or [celula()]))
+
+
+def longa(codigo="ABC2001", ciclo=2, ovos=20.0, obs="", agente="ANA SOUZA/12.345-6", ds="II", bairro="CENTRO", coleta=date(2026, 2, 12)):
+    return lei.LinhaLonga("b.xlsx", "CICLO 1", ciclo + 1, 2026, ciclo, ds, bairro, "CENTRO 1", agente, "7", codigo, coleta, None, None,
+                          None, "TEC", None, None, ovos, obs)
+
+
+def geo(codigo="ABC2001"):
+    return lei.LinhaGeorreferenciamento("g.xlsx", "DS II", 1, "II", "CENTRO", codigo, "-8.05", "-34.90", "Rua", "7", "A")
+
+
+def ponto(codigo="ABC2001"):
+    return lei.PontoShapefile("s.shp", 0, "2", "CENTRO", n.normalizar_codigo(codigo), -8.05, -34.90)
+
+
+REFERENCIAS = {(2026, 1): date(2026, 1, 29), (2026, 2): date(2026, 2, 12)}
+BAIRROS = {"CENTRO": box(-34.95, -8.15, -34.85, -8.0)}
+DISTRITOS = {"CENTRO": "II"}
+
+
+class TestConsolidacao(unittest.TestCase):
+    def test_copia_identica_conta_uma_vez(self):
+        r = s.registros_largos([larga(linha=3), larga(linha=9)], REFERENCIAS)
+        unicos, identicas, divergentes = s.consolidar_registros(r)
+        self.assertEqual((len(unicos), identicas, divergentes), (1, 1, []))
+
+    def test_copia_divergente_vai_para_revisao(self):
+        r = s.registros_largos([larga(linha=3), larga(linha=9, celulas=[celula(ovos=99.0)])], REFERENCIAS)
+        unicos, identicas, divergentes = s.consolidar_registros(r)
+        self.assertEqual((len(unicos), identicas, len(divergentes)), (1, 0, 1))
+        self.assertEqual(unicos[0].status.n_ovos, 10)
+
+    def test_codigo_antigo_e_novo_viram_a_mesma_armadilha(self):
+        r = s.registros_largos([larga("ND7001", celulas=[celula(1)])], REFERENCIAS) + s.registros_longos([longa("NDT7001", 2)], REFERENCIAS)
+        unicos, _, _ = s.consolidar_registros(r)
+        self.assertEqual({x.codigo for x in unicos}, {"NDT7001"})
+        self.assertEqual(len(unicos), 2)
+
+    def test_periodos_do_responsavel(self):
+        r = s.registros_longos([longa(ciclo=1, agente="ANA/12.345-6"), longa(ciclo=2, agente="ANA S/12.345-6"),
+                                longa(ciclo=3, agente="PEDRO/65.432-1"), longa(ciclo=4, agente="")], REFERENCIAS)
+        self.assertEqual(s.periodos_responsavel(r), 2)
+
+
+class TestPlanejamento(unittest.TestCase):
+    def planejar(self, largas=None, longas=None):
+        with unittest.mock.patch.dict(s.ESPERADO, {"armadilhas": 1, "codigos_originais": 1, "leituras": 2, "registros": 2}):
+            return s.planejar([larga()] if largas is None else largas, [longa()] if longas is None else longas, [geo()], [ponto()], BAIRROS, DISTRITOS, REFERENCIAS)
+
+    def test_caso_coerente_fica_apto(self):
+        relatorio, pendencias = self.planejar()
+        self.assertTrue(relatorio["apto_para_carga"], relatorio["verificacoes"])
+        self.assertEqual(pendencias, [])
+        self.assertEqual((relatorio["tabelas"]["vig.palheta"], relatorio["tabelas"]["vig.leitura"], relatorio["tabelas"]["org.pessoa"]), (2, 2, 2))
+
+    def test_distrito_divergente_bloqueia(self):
+        relatorio, _ = self.planejar(longas=[longa(ds="III")])
+        self.assertFalse(relatorio["apto_para_carga"])
+        self.assertFalse(relatorio["verificacoes"]["distrito_diverge_do_bairro"]["ok"])
+
+    def test_bairro_desconhecido_bloqueia(self):
+        relatorio, _ = self.planejar(longas=[longa(bairro="OUTRO")])
+        self.assertFalse(relatorio["verificacoes"]["armadilhas_sem_bairro_oficial"]["ok"])
+
+    def test_ciclo_sem_calendario_bloqueia(self):
+        relatorio, _ = self.planejar(longas=[longa(ciclo=9)])
+        self.assertFalse(relatorio["verificacoes"]["registros_sem_ciclo"]["ok"])
+
+    def test_registro_divergente_bloqueia_e_lista(self):
+        relatorio, pendencias = self.planejar(largas=[larga(), larga(linha=9, celulas=[celula(ovos=50.0)])])
+        self.assertFalse(relatorio["verificacoes"]["registros_divergentes"]["ok"])
+        self.assertEqual(pendencias[0]["tipo"], "registro_divergente")
+
+    def test_pendencias_nao_bloqueiam_por_si(self):
+        relatorio, pendencias = self.planejar(longas=[longa(ovos=None, obs="E"), longa(ciclo=1, ovos=None, obs="F", coleta=None)], largas=[])
+        self.assertEqual(pendencias, [])
+        self.assertEqual(relatorio["situacoes"], {"ovt_extraviada": 1, "sem_acesso": 1})
+
+    def test_contradicao_vira_pendencia_sem_leitura(self):
+        _, pendencias = self.planejar(longas=[longa(ovos=91.0, obs="F")])
+        self.assertEqual(pendencias[0]["tipo"], "status_sem_palheta_com_ovos")
+
+    def test_relatorio_nao_tem_nome_de_pessoa(self):
+        relatorio, pendencias = self.planejar()
+        self.assertNotIn("ANA", str(relatorio) + str(pendencias))
+
+
+if __name__ == "__main__":
+    unittest.main()
