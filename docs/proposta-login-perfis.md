@@ -5,9 +5,32 @@ Criada em 22/11/2026. **Proposta para decisão: nada aqui foi implementado.**
 ## 1. Resumo
 
 - Começar com **magic link próprio**, sem Google e sem Descope: a pessoa informa o e-mail e recebe um link de acesso, junto com um código de 6 dígitos.
-- Permitir só contas do domínio definido pelo responsável. O domínio informado foi `@cesar.schoopl`, **a confirmar**, porque pode ser `@cesar.school`.
-- Entrar com conta do domínio não libera endereços. Quem entra pela primeira vez recebe o perfil **Consulta**, e um Gestor ou Administrador atribui os demais.
+- Permitir só contas `@cesar.school`.
+- **Primeira fase online: demonstração.** A pessoa entra e escolhe um perfil, com troca no menu lateral. Telas e ações mudam conforme o perfil.
+- **Staging:** perfis passam a ser fixos e atribuídos por Gestor ou Administrador.
 - **Exigir login em todo o sistema antes de publicar.** A seção 3 explica por quê.
+
+## 1.1 Fases de acesso
+
+### Demonstração online
+
+- Login por magic link, só para `@cesar.school`. O primeiro acesso cria o usuário automaticamente.
+- Depois do login, a pessoa escolhe um perfil. O menu lateral permite trocar a qualquer momento e mostra “Demonstração · atuando como …”.
+- A troca muda menu, telas e ações, e **o backend também aplica o perfil ativo**, guardado na sessão.
+- **Cada registro guarda o usuário real e o perfil usado**, por exemplo “fulano@cesar.school, atuando como Agente”.
+- A operação continua no schema `demo` e não grava em `vig` nem `gold`.
+
+**Limites, porque qualquer conta do domínio pode escolher qualquer perfil:**
+
+- O perfil **Administrador** escolhido na demonstração só visualiza. Editar dados, importar, processar e gerenciar usuários de verdade fica restrito à conta definida em `AUTH_ADMIN_INICIAL`.
+- Endereços e posições exatas de moradores não devem ficar disponíveis para todo o domínio. Proposta: ocultar número e complemento, deslocar os pontos no mapa e desligar o CSV com endereço, exceto para a conta administradora.
+
+### Staging
+
+- O primeiro login cria o usuário com perfil **Consulta**.
+- Gestor ou Administrador atribui o perfil real e os distritos.
+- O seletor de perfil sai. Se for útil, o Administrador pode ter um “ver como” somente leitura.
+- Os registros continuam com autor e perfil, agora reais.
 
 ## 2. Forma de login
 
@@ -118,11 +141,11 @@ Validar com a Prefeitura antes de usar dados reais fora do ambiente local:
 
 ## 7. Decisões pendentes
 
-1. Confirmar o domínio permitido.
-2. Confirmar magic link próprio.
-3. Escolher quem envia o e-mail.
-4. Confirmar os perfis, a matriz de acesso e se o Analista pode exportar endereços.
-5. Indicar o e-mail do primeiro administrador. Ele precisa pertencer ao domínio permitido.
+1. Escolher quem envia o e-mail.
+2. Confirmar o tratamento de endereços e posições na demonstração.
+3. Confirmar os perfis e a matriz de acesso.
+
+**Já definido:** domínio `@cesar.school`, magic link próprio, seletor de perfil na demonstração e administrador inicial configurado por variável de ambiente, fora do Git.
 
 ## Fontes
 
