@@ -94,7 +94,7 @@ func (a *App) listarPessoas(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	s := sessaoDe(r)
 	a.jsonSQL(w, r, `SELECT json_build_object(
-	  'pessoas', COALESCE((SELECT json_agg(x ORDER BY array_position(ARRAY['administrador','gestor','analista','supervisor','laboratorio','agente','consulta'], x.perfil), x.nome NULLS LAST, x.email) FROM (
+	  'pessoas', COALESCE((SELECT json_agg(x ORDER BY array_position(ARRAY['administrador','gestor','analista','supervisor','apoio','laboratorio','agente','consulta'], x.perfil), x.nome NULLS LAST, x.email) FROM (
 	    SELECT id, nome, matricula, email, perfil, distritos, ativo, ficticio, ultimo_acesso FROM acesso.usuario) x), '[]'),
 	  'distritos', (SELECT json_agg(json_build_object('id', id, 'nome', nome) ORDER BY array_position(ARRAY['DS I','DS II','DS III','DS IV','DS V','DS VI','DS VII','DS VIII'], nome)) FROM ref.distrito_sanitario WHERE municipio_ibge = '2611606'),
 	  'eu', $1::bigint, 'admin_real', $2::boolean)::text`, s.UsuarioID, s.AdminReal)
@@ -104,7 +104,7 @@ func (a *App) listarPessoas(w http.ResponseWriter, r *http.Request) {
 func (a *App) pessoasOperacao(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	a.lista(w, r, `SELECT id, nome, matricula, perfil, distritos FROM acesso.usuario
-	  WHERE ativo AND nome IS NOT NULL AND perfil IN ('agente', 'laboratorio', 'supervisor') ORDER BY perfil, nome`)
+	  WHERE ativo AND nome IS NOT NULL AND perfil IN ('gestor', 'analista', 'supervisor', 'apoio', 'laboratorio', 'agente') ORDER BY perfil, nome`)
 }
 
 func nulo(s string) any {

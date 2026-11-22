@@ -60,6 +60,9 @@ func validarEvento(e eventoDemo, agora time.Time) error {
 				return errors.New("troca da tela inválida")
 			}
 		}
+		if err := validarFichaPapel(e.Dados); err != nil {
+			return err
+		}
 		if v, ok := e.Dados["quantidade"]; ok {
 			q, numero := v.(float64)
 			if !numero || r != "realizada" || q != float64(int(q)) || q < 0 || q > 999 {
@@ -82,20 +85,8 @@ func validarEvento(e eventoDemo, agora time.Time) error {
 				return errors.New("destino da recuperada inválido")
 			}
 		}
-		if v, ok := e.Dados["origem"]; ok && v != "ficha_papel" {
-			return errors.New("origem inválida")
-		}
-		if v, ok := e.Dados["agente_id"]; ok {
-			if n, numero := v.(float64); !numero || n <= 0 || n != float64(int64(n)) {
-				return errors.New("agente inválido")
-			}
-		}
-		for _, k := range []string{"agente", "matricula", "endereco_novo"} {
-			if v, ok := e.Dados[k]; ok {
-				if t, texto := v.(string); !texto || len(t) > 240 {
-					return errors.New("campo da ficha inválido")
-				}
-			}
+		if err := validarFichaPapel(e.Dados); err != nil {
+			return err
 		}
 	case "leitura":
 		v, ok := e.Dados["ovos"].(float64)
@@ -520,7 +511,8 @@ func (a *App) demoEventos(w http.ResponseWriter, r *http.Request) {
 			saida = append(saida, resultadoEvento{e.ID, "rejeitado", err.Error()})
 			continue
 		}
-		if !permiteEvento(sessao, e.Tipo) {
+		etapa, _ := e.Dados["etapa"].(string)
+		if !permiteEvento(sessao, e.Tipo, etapa) {
 			saida = append(saida, resultadoEvento{e.ID, "rejeitado", "seu perfil não pode fazer este registro"})
 			continue
 		}
@@ -741,6 +733,26 @@ func (a *App) demoRota(w http.ResponseWriter, r *http.Request) {
 	    FROM demo.v_palheta p WHERE p.ciclo_id = $1 AND p.bairro_id = $2) t), '[]'))::text`, id, bairro)
 }
 
+// validarFichaPapel confere os campos extras de um registro digitado da ficha.
+func validarFichaPapel(d map[string]any) error {
+	if v, ok := d["origem"]; ok && v != "ficha_papel" {
+		return errors.New("origem inválida")
+	}
+	if v, ok := d["agente_id"]; ok {
+		if n, numero := v.(float64); !numero || n <= 0 || n != float64(int64(n)) {
+			return errors.New("agente inválido")
+		}
+	}
+	for _, k := range []string{"agente", "matricula", "endereco_novo", "observacao"} {
+		if v, ok := d[k]; ok {
+			if t, texto := v.(string); !texto || len(t) > 240 {
+				return errors.New("campo da ficha inválido")
+			}
+		}
+	}
+	return nil
+}
+
 // gravarVisitaEdl aceita a visita quando ela acontecer. Não existe prazo nem vínculo com ciclo.
 func (a *App) gravarVisitaEdl(r *http.Request, e eventoDemo) resultadoEvento {
 	ctx, c := ctxCurto(r)
@@ -756,18 +768,22 @@ func (a *App) gravarVisitaEdl(r *http.Request, e eventoDemo) resultadoEvento {
 		tela = v
 	}
 	autor, perfilAutor := autorDoEvento(sessaoDe(r))
+	var agenteID any
+	if v, ok := e.Dados["agente_id"].(float64); ok {
+		agenteID = int64(v)
+	}
 	var quantidade any
 	if v, ok := e.Dados["quantidade"].(float64); ok {
 		quantidade = int(v)
 	}
 	var status string
 	err := a.db.QueryRow(ctx, `WITH alvo AS (SELECT id FROM vig.edl_ponto WHERE id = $2 AND ativa), novo AS (
-	    INSERT INTO demo.edl_visita (id, edl_ponto_id, ocorrido_em, resultado, agua, tela_trocada, observacao, quantidade_encontrada, usuario_id, perfil)
-	    SELECT $1::uuid, id, $3::timestamptz, $4, $5, $6::boolean, $7, $8::int, $9::bigint, $10::text FROM alvo
+	    INSERT INTO demo.edl_visita (id, edl_ponto_id, ocorrido_em, resultado, agua, tela_trocada, observacao, quantidade_encontrada, usuario_id, perfil, origem, agente_id, agente)
+	    SELECT $1::uuid, id, $3::timestamptz, $4, $5, $6::boolean, $7, $8::int, $9::bigint, $10::text, $11::text, (SELECT p.id FROM acesso.usuario p WHERE p.id = $12::bigint), $13::text FROM alvo
 	    ON CONFLICT (id) DO NOTHING RETURNING id)
 	  SELECT CASE WHEN EXISTS (SELECT 1 FROM novo) THEN 'gravado'
 	              WHEN EXISTS (SELECT 1 FROM demo.edl_visita WHERE id = $1::uuid) THEN 'duplicado'
-	              ELSE 'sem_edl' END`, e.ID, e.EdlPontoID, e.OcorridoEm, e.Dados["resultado"], texto("agua"), tela, texto("observacao"), quantidade, autor, perfilAutor).Scan(&status)
+	              ELSE 'sem_edl' END`, e.ID, e.EdlPontoID, e.OcorridoEm, e.Dados["resultado"], texto("agua"), tela, texto("observacao"), quantidade, autor, perfilAutor, texto("origem"), agenteID, texto("agente")).Scan(&status)
 	switch {
 	case err != nil:
 		return resultadoEvento{e.ID, "erro", "falha ao gravar"}

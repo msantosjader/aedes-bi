@@ -5,7 +5,7 @@ type Pessoa = { id: number; nome: string | null; matricula: string | null; email
 type Dados = { pessoas: Pessoa[]; distritos: { id: number; nome: string }[]; eu: number; admin_real: boolean };
 type Form = { id: number | null; nome: string; matricula: string; email: string; perfil: string; distritos: number[]; ativo: boolean };
 
-const PERFIS: [string, string][] = [["administrador", "Administrador"], ["gestor", "Gestor"], ["analista", "Analista"], ["supervisor", "Supervisor"], ["laboratorio", "Laboratório"], ["agente", "Agente"], ["consulta", "Consulta"]];
+const PERFIS: [string, string][] = [["administrador", "Administrador"], ["gestor", "Gestor"], ["analista", "Analista"], ["supervisor", "Supervisor"], ["apoio", "Apoio"], ["laboratorio", "Laboratório"], ["agente", "Agente"], ["consulta", "Consulta"]];
 const NOME = Object.fromEntries(PERFIS);
 const comDistrito = (p: string) => p === "supervisor" || p === "agente";
 
