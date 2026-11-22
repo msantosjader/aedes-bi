@@ -182,6 +182,18 @@ As cores e classes estão em `web/src/paletas.ts`. Qualquer mudança deve passar
 - **Mapa:** no visual escolhido pelo usuário.
 - **Lista:** unidades prioritárias, ordenadas pela variação.
 
+### Seletor de visual (O21)
+
+Chuva, Temperatura e Abastecimento têm o seletor **Hexágonos | Distritos e bairros**, só para Recife. A escolha e o distrito aberto ficam guardados ao recarregar e valem nas três abas. O InfoDengue continua municipal.
+
+- **Caminho:** Recife por distrito, depois os bairros do distrito, com volta visível. Selecionar um bairro o destaca no mapa.
+- **Título com a conclusão:** diz qual unidade se destaca, com número e diferença para Recife. Não afirma causa.
+- **Previsão não é fato:** se a janela inclui dias previstos, o título começa por “Com previsão”.
+- **Empate não tem vencedor:** valores iguais na precisão exibida aparecem juntos no título, e nenhuma barra recebe destaque se todas forem iguais.
+- **Gráfico anotado:** barras ordenadas a partir de zero, a líder em cor, as demais em cinza e uma marca com o valor de Recife.
+- **Abastecimento:** começa por quem tem menos água. A unidade tem média de horas, então usa classes de horas, e não os níveis de regularidade das áreas.
+- **Acessível:** cada linha é um botão com nome e valor, e o ranking é a alternativa em texto ao mapa.
+
 ### Ovitrampas
 
 Mapa, seletor de ciclo e indicador, camadas de pontos, ranking, série da unidade selecionada e mapa de calor bairro × ciclo.
@@ -263,3 +275,4 @@ Um painel só é concluído quando:
 | V17 | Classes do IDO por quebras naturais e fixas entre ciclos | Comparabilidade, AVD 6.3.1 |
 | V18 | Alta isolada não declara piora em bairro ou hexágono | Oscilação mediana de 29% a 32% entre ciclos |
 | V19 | Título com a conclusão, anotação e resto em cinza, sem afirmar causa | Protocolo do gráfico anotado, apostila 5.3.2 |
+| V20 | Título distingue previsão de fato e não elege vencedor em empate | Integridade da leitura |

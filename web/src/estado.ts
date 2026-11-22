@@ -65,3 +65,42 @@ export function usePeriodo(): [Periodo, (p: Periodo) => void] {
   }, []);
   return [v, definirPeriodo];
 }
+
+export type Visual = "hexagonos" | "unidades";
+export type DistritoAberto = { id: number; nome: string } | null;
+const CHAVE_VISUAL = "aedes.visual";
+const CHAVE_DISTRITO = "aedes.visual.distrito";
+let visual: Visual = (() => { try { return localStorage.getItem(CHAVE_VISUAL) === "unidades" ? "unidades" : "hexagonos"; } catch { return "hexagonos"; } })();
+let distritoAberto: DistritoAberto = (() => {
+  try {
+    const d = JSON.parse(localStorage.getItem(CHAVE_DISTRITO) ?? "null");
+    return Number.isInteger(d?.id) && d.id > 0 && typeof d.nome === "string" ? { id: d.id, nome: d.nome } : null;
+  } catch { return null; }
+})();
+const ouvintesVisual = new Set<() => void>();
+
+function avisarVisual() { ouvintesVisual.forEach((f) => f()); }
+
+function definirVisual(v: Visual) {
+  visual = v;
+  try { localStorage.setItem(CHAVE_VISUAL, v); } catch { /* preferência opcional */ }
+  avisarVisual();
+}
+
+function definirDistrito(d: DistritoAberto) {
+  distritoAberto = d;
+  try { d ? localStorage.setItem(CHAVE_DISTRITO, JSON.stringify(d)) : localStorage.removeItem(CHAVE_DISTRITO); } catch { /* preferência opcional */ }
+  avisarVisual();
+}
+
+/** Visual territorial e distrito aberto, compartilhados entre as abas e guardados ao recarregar. */
+export function useVisual(): { visual: Visual; distrito: DistritoAberto; setVisual: (v: Visual) => void; setDistrito: (d: DistritoAberto) => void } {
+  const [, atualizar] = useState(0);
+  useEffect(() => {
+    const f = () => atualizar((n) => n + 1);
+    ouvintesVisual.add(f);
+    f();
+    return () => { ouvintesVisual.delete(f); };
+  }, []);
+  return { visual, distrito: distritoAberto, setVisual: definirVisual, setDistrito: definirDistrito };
+}
