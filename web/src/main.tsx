@@ -21,13 +21,15 @@ const Dados = lazy(() => import("./Dados"));
 const Arquivos = lazy(() => import("./Arquivos"));
 const Processamento = lazy(() => import("./Processamento"));
 const Qualidade = lazy(() => import("./Qualidade"));
+const OperacaoDemo = lazy(() => import("./OperacaoDemo"));
 
-const ANALISE = [["visao", "Visão geral"], ["ovitrampas", "Ovitrampas"], ["edls", "EDLs"], ["operacao", "Operação"], ["chuva", "Chuva"], ["temperatura", "Temperatura"], ["abastecimento", "Abastecimento"], ["infodengue", "InfoDengue"]] as const;
+const ANALISE = [["visao", "Visão geral"], ["ovitrampas", "Ovitrampas"], ["edls", "EDLs"], ["operacao", "Fluxo do ciclo"], ["chuva", "Chuva"], ["temperatura", "Temperatura"], ["abastecimento", "Abastecimento"], ["infodengue", "InfoDengue"]] as const;
 const PAINEIS = ANALISE.slice(1);
 const GRUPOS_MENU = [["Vigilância", PAINEIS.slice(0, 3)], ["Contexto", PAINEIS.slice(3)]] as const;
 const ADMIN = [["importar", "Importar", Importar], ["dados", "Dados", Dados], ["arquivos", "Arquivos", Arquivos], ["processamento", "Processamento", Processamento], ["qualidade", "Qualidade", Qualidade]] as const;
+const TRABALHO = [["ciclos", "Ciclos"], ["laboratorio", "Laboratório"], ["conferencia", "Conferência"], ["pendencias", "Pendências"]] as const;
 const CAMADAS = ["chuva", "temperatura", "abastecimento"];
-const VALIDAS: string[] = [...ANALISE.map((a) => a[0]), "administracao", ...ADMIN.map((a) => a[0])];
+const VALIDAS: string[] = [...ANALISE.map((a) => a[0]), ...TRABALHO.map((a) => a[0]), "administracao", ...ADMIN.map((a) => a[0])];
 const lerAba = () => {
   const h = location.hash.slice(1) === "arboviroses" ? "infodengue" : location.hash.slice(1);
   return VALIDAS.includes(h) ? h : "visao";
@@ -46,6 +48,10 @@ function BotaoTema() {
 }
 
 const ICONES: Record<string, string> = {
+  ciclos: "M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5",
+  laboratorio: "M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8",
+  conferencia: "M9 11l2 2 4-4M6 3h12v18H6z",
+  pendencias: "M12 8v5M12 16.5v.5M10.3 4L3 17a2 2 0 0 0 1.7 3h14.6a2 2 0 0 0 1.7-3L13.7 4a2 2 0 0 0-3.4 0z",
   administracao: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
   visao: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   ovitrampas: "M7 9h10l-1 11H8zM5 9h14M10 9V6a2 2 0 0 1 4 0v3M10 14h4",
@@ -70,6 +76,8 @@ function App() {
   const [erroMeta, setErroMeta] = useState("");
   const [recolhido, setRecolhido] = useState(() => { try { return localStorage.getItem(CHAVE_MENU) === "recolhido"; } catch { return false; } });
   const [gaveta, setGaveta] = useState(false);
+  const [temDemo, setTemDemo] = useState(false);
+  useEffect(() => { fetch("/api/v1/demo/estado").then((r) => setTemDemo(r.ok)).catch(() => setTemDemo(false)); }, []);
   const abrir = useRef<HTMLButtonElement>(null);
   const fechar = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -111,7 +119,7 @@ function App() {
   const semanaAtiva = meta && (meta.infodengue_ultima_semana ?? inicioSemana(meta.hoje));
   const max = infodengue ? semanaAtiva : meta?.max;
   const min = infodengue ? meta?.infodengue_inicio ?? semanaAtiva : meta?.min;
-  const atual = aba === "administracao" ? "Administração" : [...ANALISE, ...ADMIN].find((a) => a[0] === aba)?.[1] ?? "Visão geral";
+  const atual = aba === "administracao" ? "Administração" : [...ANALISE, ...TRABALHO, ...ADMIN].find((a) => a[0] === aba)?.[1] ?? "Visão geral";
   const item = (k: string, n: string, classe = "", ativo = k === aba) => (
     <a key={k} href={`#${k}`} class={`${classe}${ativo ? " ativa" : ""}`} title={recolhido ? n : undefined} aria-current={k === aba ? "page" : undefined}>
       <Icone d={ICONES[k]} /><span class="rotulo">{n}</span>
@@ -128,6 +136,7 @@ function App() {
         <nav class="lateral-itens" aria-label="Análises">
           {item("visao", "Visão geral")}
           {GRUPOS_MENU.map(([nome, itens]) => <div class="menu-secao" role="group" aria-label={nome} key={nome}><p class="lateral-secao rotulo">{nome}</p>{itens.map(([k, n]) => item(k, n))}</div>)}
+          {temDemo && <div class="menu-secao" role="group" aria-label="Operação"><p class="lateral-secao rotulo">Operação</p>{TRABALHO.map(([k, n]) => item(k, n))}</div>}
         </nav>
         <nav class="lateral-admin" aria-label="Administração">{item("administracao", "Administração", "", aba === "administracao" || !!secaoAdmin)}</nav>
         <div class="lateral-base">
@@ -156,7 +165,7 @@ function App() {
             antes={<SeletorTerritorio valor={territorio} onChange={setTerritorio} municipios={municipios} cobertura={cobertura[aba]} />} />}
           {comLinhaTempo && !meta && erroMeta && <p class="alerta" role="alert">{erroMeta}</p>}
           <Suspense fallback={<p class="vazio">Carregando…</p>}>
-            {CAMADAS.includes(aba) ? <Mapa camada={aba as any} meta={meta} /> : aba === "visao" ? <VisaoGeral /> : aba === "ovitrampas" ? <Ovitrampas /> : aba === "operacao" ? <Operacao /> : aba === "edls" ? <Edls /> : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses meta={meta} /> : <Tela />}
+            {CAMADAS.includes(aba) ? <Mapa camada={aba as any} meta={meta} /> : aba === "visao" ? <VisaoGeral /> : aba === "ovitrampas" ? <Ovitrampas /> : aba === "operacao" ? <Operacao /> : aba === "edls" ? <Edls /> : TRABALHO.some((t) => t[0] === aba) ? (temDemo ? <OperacaoDemo tela={aba as any} /> : <p class="vazio">A operação está desligada. Ela só funciona no modo de demonstração local.</p>) : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses meta={meta} /> : <Tela />}
           </Suspense>
         </main>
       </div>
