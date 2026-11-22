@@ -2,8 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api, dataBR, num } from "./api";
 import { useVisual } from "./estado";
 import GraficoLinhas from "./GraficoLinhas";
-import ContextoJanelas from "./ContextoJanelas";
-import SinaisContexto from "./SinaisContexto";
+import Preparo from "./Preparo";
 import Kpi from "./Kpi";
 import { ressalvas, subtitulo, titulo, type Prioridade, type ResumoVigilancia } from "./narrativa";
 import MapaOvt, { SITUACAO } from "./MapaOvt";
@@ -62,6 +61,7 @@ export default function VisaoGeral() {
         <Kpi rotulo="Bairros em elevação sustentada" valor={r.contagem.sustentada} casas={0} unidade={`de ${r.contagem.bairros - r.contagem.amostra_baixa} avaliados`} aviso={r.contagem.atencao ? `+ ${r.contagem.atencao} com alta neste ciclo` : undefined} />
         <Kpi rotulo="Cobertura do ciclo" valor={Number(m.cobertura)} unidade="%" anterior={r.cobertura_anterior === null ? null : Number(r.cobertura_anterior)} comparacao="contra o ciclo anterior" subirE="melhor" emPontos={3} n={m.palhetas} nome_n="palhetas previstas" />
       </div>
+      <Preparo />
       <div class="vig-corpo">
         <MapaOvt cicloId={r.ciclo.id} titulo="Onde o IDO está mais alto" foco={foco} onLimparFoco={() => setFoco(null)} />
         <section class="cartao vig-prioridades" aria-label="Bairros prioritários">
@@ -82,11 +82,9 @@ export default function VisaoGeral() {
             <tbody>{r.distritos.map((d) => <tr key={d.id}><th scope="row">{d.nome}</th><td class="n">{fx(d.ido)}</td><td class="n">{formatarVariacao(d.variacao_pct === null ? null : Number(d.variacao_pct))}</td><td class="n">{fx(d.cobertura)}%</td></tr>)}</tbody></table></div>
         </section>
       </div>
-      <SinaisContexto cicloId={r.ciclo.id} />
-      <ContextoJanelas instalacao={r.ciclo.instalacao} coleta={r.ciclo.coleta} unidade={{ nivel: "municipio", id: 2611606, nome: "Recife" }} />
       <div class="vig-duas iguais">
         <section class="cartao" aria-label="O que considerar"><h2>Antes de concluir</h2><ul class="vig-lista">{avisos.map((a) => <li key={a}>{a}</li>)}<li>Palhetas recuperadas ficam fora do cálculo, por isso o IDO pode diferir dos resumos da GEVACZ.</li></ul></section>
-        <section class="cartao" aria-label="O que fazer"><h2>O que fazer com isso</h2><ul class="vig-lista"><li><b>Agir:</b> inspecionar os bairros prioritários e intensificar as ações em raio de 200 m (Nota Técnica nº 3/2025, item 4.29).</li><li><b>Acompanhar:</b> o bairro sai da prioridade quando o IDO volta a menos de 25% acima da própria média recente.</li><li><b>Contexto:</b> compare o antes e o durante no quadro acima. Ele não explica a variação sozinho.</li></ul></section>
+        <section class="cartao" aria-label="O que fazer"><h2>O que fazer com isso</h2><ul class="vig-lista"><li><b>Agir:</b> inspecionar os bairros prioritários e intensificar as ações em raio de 200 m (Nota Técnica nº 3/2025, item 4.29).</li><li><b>Acompanhar:</b> o bairro sai da prioridade quando o IDO volta a menos de 25% acima da própria média recente.</li></ul></section>
       </div>
       <p class="fonte">Fonte: planilhas da GEVACZ · ciclo na versão {r.ciclo.versao} · IPO {fx(m.ipo)}% · IDV {fx(m.idv)}.</p>
     </div>
