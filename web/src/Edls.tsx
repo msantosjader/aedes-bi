@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { api, num } from "./api";
 import { CATEGORIA } from "./camadasPontos";
 import { useVisual } from "./estado";
+import GraficoLinhas from "./GraficoLinhas";
 import Kpi from "./Kpi";
 import MapaOvt, { type MapaExterno, type NivelOvt } from "./MapaOvt";
-import { avisosEdl, subtituloEdl, tituloEdl, type ResumoEdl } from "./narrativa";
+import { avisosEdl, subtituloEdl, tituloEdl, tituloProximidade, type ResumoEdl } from "./narrativa";
 import { ESCALA_EDL } from "./visual";
 
 // Quantidade anual informada na apresentação da GEVACZ de 2026.
@@ -52,6 +53,27 @@ function Expansao() {
     <h2>A rede cresceu {num(razao, 1)} vezes entre 2024 e 2026</h2>
     <small>Apresentação da GEVACZ. Em 2026 ela informa 1.416, e a planilha detalhada soma {num(1430, 0)}</small>
     <ol class="edl-barras">{ANOS.map((a, i) => <li key={a.ano} class={i === ANOS.length - 1 ? "lider" : ""}><span>{a.ano}</span><strong>{num(a.edls, 0)}</strong><span class="trilho" aria-hidden="true"><u style={{ width: `${(a.edls * 100) / max}%` }} /></span></li>)}</ol>
+  </section>;
+}
+
+type LinhaProx = { ano: number; ciclo: number; perto: boolean; n: number; p25: number; mediana: number; p75: number };
+
+/** Perto e longe no mesmo raio do mapa, sempre como associação. */
+function Proximidade({ raio }: { raio: number }) {
+  // O rótulo usa o raio da resposta, para nunca mostrar dados antigos com o raio novo.
+  const [dados, setDados] = useState<{ raio: number; serie: LinhaProx[] } | null>(null);
+  useEffect(() => { let vivo = true; api<{ raio: number; serie: LinhaProx[] }>(`/api/v1/edl/proximidade?raio=${raio}`).then((x) => { if (vivo) setDados(x); }).catch(() => { if (vivo) setDados(null); }); return () => { vivo = false; }; }, [raio]);
+  const s = dados?.serie ?? [];
+  const ciclos = [...new Map(s.map((x) => [`${x.ano}-${x.ciclo}`, { ano: x.ano, ciclo: x.ciclo }])).values()];
+  if (!ciclos.length) return null;
+  const de = (c: { ano: number; ciclo: number }, perto: boolean) => s.find((x) => x.ano === c.ano && x.ciclo === c.ciclo && x.perto === perto);
+  const u = ciclos[ciclos.length - 1], titulo = tituloProximidade(u.ciclo, u.ano, dados!.raio, de(u, true)?.mediana ?? null, de(u, false)?.mediana ?? null);
+  return <section class="cartao" aria-label="Ovos perto e longe das EDLs">
+    <h2>{titulo}</h2><small>Mediana de ovos por palheta examinada. Usa o cadastro atual de EDLs, então <b>não mede eficácia</b>: elas podem ter sido instaladas onde já havia mais ovos</small>
+    <GraficoLinhas descricao={titulo} altura={210} formato={(v) => num(v, 0)} pontos={ciclos.map((c, i) => ({ id: c.ano * 100 + c.ciclo, rotulo: `Ciclo ${c.ciclo} de ${c.ano}`, marca: c.ciclo === 1 || i === 0 ? String(c.ano) : undefined }))}
+      series={[{ nome: "Perto", classe: "principal", valores: ciclos.map((c) => de(c, true)?.mediana ?? null) }, { nome: "Longe", classe: "referencia", valores: ciclos.map((c) => de(c, false)?.mediana ?? null) }]}
+      detalhe={(i) => `n = ${num(de(ciclos[i], true)?.n ?? 0, 0)} perto, ${num(de(ciclos[i], false)?.n ?? 0, 0)} longe`} />
+    <details class="tabela-alt"><summary>Ver dados em tabela</summary><div class="rolavel" tabIndex={0} role="region" aria-label="Perto e longe por ciclo"><table><caption class="sr-only">Mediana e quartis de ovos perto e longe das EDLs</caption><thead><tr><th scope="col">Ciclo</th><th scope="col" class="n">Perto: mediana (P25 a P75)</th><th scope="col" class="n">n</th><th scope="col" class="n">Longe: mediana (P25 a P75)</th><th scope="col" class="n">n</th></tr></thead><tbody>{[...ciclos].reverse().map((c) => { const a = de(c, true), b = de(c, false); const f = (x?: LinhaProx) => (x ? `${num(x.mediana, 0)} (${num(x.p25, 0)} a ${num(x.p75, 0)})` : "—"); return <tr key={`${c.ano}-${c.ciclo}`}><td>{c.ciclo}/{c.ano}</td><td class="n">{f(a)}</td><td class="n">{num(a?.n ?? 0, 0)}</td><td class="n">{f(b)}</td><td class="n">{num(b?.n ?? 0, 0)}</td></tr>; })}</tbody></table></div></details>
   </section>;
 }
 
@@ -107,6 +129,7 @@ export default function Edls() {
         </div>
         <Prioridades r={r} />
       </div>
+      <Proximidade raio={raioPedido} />
       <div class="edl-tres"><Distritos r={r} /><div class="edl-lateral"><Expansao /><Categorias r={r} /></div></div>
       <section class="cartao" aria-label="O que fazer"><h2>O que fazer com isso</h2><ul class="vig-lista">
         {pior && <li><b>Avaliar:</b> o alcance das EDLs em {pior.nome}, onde {num(pior.ovt_perto, 0)} de {num(pior.ovt, 0)} ovitrampas estão no raio de {num(r.raio, 0)} m.</li>}

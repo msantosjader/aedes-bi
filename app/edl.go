@@ -120,3 +120,31 @@ func (a *App) hexagonosNomes(w http.ResponseWriter, r *http.Request) {
 	  LEFT JOIN o s ON s.celula_id = g.id AND s.n = 2
 	  WHERE g.municipio_ibge = '2611606'`)
 }
+
+// edlProximidade compara ovos perto e longe das EDLs atuais. É associação descritiva: faltam datas de instalação.
+func (a *App) edlProximidade(w http.ResponseWriter, r *http.Request) {
+	raio, err := lerRaioEdl(r.URL.Query().Get("raio"))
+	if err != nil {
+		erro(w, 400, err.Error())
+		return
+	}
+	w.Header().Set("Cache-Control", "private, max-age=300")
+	a.jsonSQL(w, r, `WITH p AS MATERIALIZED (
+	    SELECT DISTINCT v.geom FROM vig.edl_ponto e
+	    JOIN vig.edl_instalacao i ON i.edl_ponto_id = e.id AND i.fim IS NULL
+	    JOIN vig.local_versao v ON v.local_id = i.local_id AND v.vigente
+	    WHERE e.ativa AND e.municipio_ibge = '2611606' AND v.geom IS NOT NULL),
+	  l AS MATERIALIZED (SELECT DISTINCT ON (i.armadilha_id) i.armadilha_id, lv.geom
+	        FROM vig.armadilha_instalacao i JOIN vig.local_versao lv ON lv.local_id = i.local_id AND lv.vigente
+	        WHERE lv.geom IS NOT NULL ORDER BY i.armadilha_id, i.id DESC),
+	  x AS (SELECT l.armadilha_id, EXISTS (SELECT 1 FROM p WHERE p.geom && ST_Expand(l.geom, $1::float8 / 105000)
+	          AND ST_DWithin(p.geom::geography, l.geom::geography, $1::float8)) perto FROM l),
+	  c AS (SELECT DISTINCT ano, ciclo FROM gold.ovt_palheta_ciclo ORDER BY ano DESC, ciclo DESC LIMIT 24),
+	  s AS (SELECT g.ano, g.ciclo, x.perto, count(*) n,
+	               percentile_cont(0.25) WITHIN GROUP (ORDER BY g.ovos_indicador) p25,
+	               percentile_cont(0.5) WITHIN GROUP (ORDER BY g.ovos_indicador) mediana,
+	               percentile_cont(0.75) WITHIN GROUP (ORDER BY g.ovos_indicador) p75
+	        FROM gold.ovt_palheta_ciclo g JOIN c ON c.ano = g.ano AND c.ciclo = g.ciclo JOIN x USING (armadilha_id)
+	        WHERE g.examinada GROUP BY 1, 2, 3)
+	  SELECT json_build_object('raio', $1::int, 'serie', COALESCE(json_agg(s ORDER BY ano, ciclo, perto), '[]'))::text FROM s`, raio)
+}
