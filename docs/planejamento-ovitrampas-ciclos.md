@@ -52,7 +52,7 @@ Plano de 21/11/2026. Ele organiza o histórico da GEVACZ e a passagem do trabalh
 
 ### Estado no banco
 
-O schema `vig` é versionado pelas migrações `036` a `048`, e os indicadores publicados pela `049`. Após a O15 e a O16, contém 72 ciclos, 2.871 armadilhas com seus locais, 379 pontos de EDL com seus locais, 1.430 EDLs agregadas, 152.515 palhetas e visitas, 143.375 leituras e 723 pessoas. Há 5.710 palhetas recuperadas: 4.700 têm leitura e ficam fora dos indicadores; 1.010 não têm leitura. A visão `vig.palheta_indicador` contém 138.675 palhetas examinadas, e `stg.pendencia` ficou vazia.
+O schema `vig` é versionado pelas migrações `036` a `048`, e os indicadores publicados pelas `049` e `050`. Após a O15 e a O16, contém 72 ciclos, 2.871 armadilhas com seus locais, 379 pontos de EDL com seus locais, 1.430 EDLs agregadas, 152.515 palhetas e visitas, 143.375 leituras e 723 pessoas. Há 5.710 palhetas recuperadas: 4.700 têm leitura e ficam fora dos indicadores; 1.010 não têm leitura. A visão `vig.palheta_indicador` contém 138.675 palhetas examinadas, e `stg.pendencia` ficou vazia.
 
 A execução `vig.processamento.id = 207` terminou com sucesso na versão `11d84f5`. O backup lógico `base/ovitrampas/backup_o15_11d84f5_20261122.dump` foi restaurado em uma base temporária e conferido antes da carga; o arquivo permanece fora do Git.
 
@@ -62,12 +62,12 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 
 ### Relação com o plano de Pernambuco
 
-- As tarefas T30 a T32 estão concluídas, e as migrações deste plano ocupam a faixa `035` a `049`.
+- As tarefas T30 a T32 estão concluídas, e as migrações deste plano ocupam a faixa `035` a `050`.
 - As frentes são independentes. Este plano não depende da T13 nem da carga histórica de Pernambuco (T18 e T19).
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Novas cargas históricas de Pernambuco ou de leituras de ovos exigem pedido explícito.
 
-**Próximo passo:** O18, agregar por hexágono, bairro, DS e município. As cargas O15 e O16 e a publicação da O17 foram concluídas. Migrações novas começam na `050`.
+**Próximo passo:** O19, cruzar clima, abastecimento e EDLs no período de exposição. As cargas O15 e O16 e as publicações da O17 e O18 foram concluídas. Migrações novas começam na `051`.
 
 ## 4. Regras de dados
 
@@ -493,7 +493,7 @@ RustFS (originais) → leitura → normalização → regras e validação
 
 ### Indicadores publicados
 
-A O17 publica uma linha por palheta e ciclo em `gold.ovt_palheta_ciclo`. A visão `gold.v_ovt_bairro_ciclo` calcula IPO, IDO e IDV por bairro e ciclo. As fórmulas ficam em `gold.ovt_ipo`, `gold.ovt_ido` e `gold.ovt_idv`, e denominador zero devolve vazio, nunca zero.
+A O17 publica uma linha por palheta e ciclo em `gold.ovt_palheta_ciclo`, e a O18 agrega em `gold.ovt_territorio_ciclo`. As fórmulas ficam em `gold.ovt_ipo`, `gold.ovt_ido` e `gold.ovt_idv`, e denominador zero devolve vazio, nunca zero.
 
 | Situação da palheta | Palhetas | Nos indicadores |
 |---|---:|---|
@@ -513,11 +513,27 @@ A O17 publica uma linha por palheta e ciclo em `gold.ovt_palheta_ciclo`. A visã
 
 - A publicação é atômica. Ela é recusada se os totais por ano diferirem das leituras ou se a tabela encolher mais de 10%.
 - **Conferência com as planilhas:** as 152.515 palhetas têm a mesma contagem e as mesmas marcas de examinada, positiva e recuperada calculadas a partir dos originais.
-- A visão por bairro tem 4.407 combinações de bairro e ciclo, em 86 dos 94 bairros e 60 ciclos, e fecha com o total das palhetas.
 - O bairro vem da versão vigente do local. Uma correção de endereço move o histórico, e uma mudança real mantém cada leitura no local onde foi feita.
-- Bairro ou ciclo sem palheta não aparece na visão, para não virar zero.
+- Território ou ciclo sem palheta não tem linha, para não virar zero.
 - A tabela por palheta contém o código da armadilha e não deve ir para painel aberto sem agregação.
-- Publicação de 22/11/2026: `vig.processamento.id = 230`, versão `185be70`.
+- Primeira publicação por palheta: `vig.processamento.id = 230`, versão `185be70`.
+
+### Agregação por território
+
+A O18 soma as palhetas em cada nível e recalcula IPO, IDO e IDV. **Não há média de médias.** Publicação de 22/11/2026: `vig.processamento.id = 238`, versão `20bdfe7`.
+
+| Nível | Territórios | Linhas por ciclo | Palhetas | Examinadas |
+|---|---:|---:|---:|---:|
+| Município | 1 | 60 | 152.515 | 138.675 |
+| Distrito | 8 | 480 | 152.515 | 138.675 |
+| Bairro | 86 de 94 | 4.407 | 152.515 | 138.675 |
+| Hexágono | 246 de 401 | 13.093 | 152.395 | 138.573 |
+
+- Bairro e distrito fecham com o município em todos os 60 ciclos. Hexágono fecha ao somar as 120 palhetas sem hexágono. A publicação é recusada se algum nível não fechar.
+- **Regra do hexágono:** vale o hexágono que contém o ponto. Ponto até 250 m fora da grade usa o mais próximo, como ocorre com 17 armadilhas (756 palhetas), a no máximo 147 m. Além disso, fica sem hexágono.
+- **Ponto com erro na origem:** `VAR4219` e `VAR4220` têm a longitude na coluna da latitude no shapefile, e o Excel traz a posição correta na Várzea. Suas 120 palhetas contam em bairro, distrito e município, mas ainda não em hexágono. A correção usa `vig.corrigir_local`, que grava nova versão, e aguarda autorização.
+- **Amostra pequena:** 1.492 das 13.093 linhas de hexágono (11,4%) têm menos de 3 palhetas examinadas, e 98 têm nenhuma, com indicadores vazios. O painel deve avisar quando o denominador for baixo.
+- Os 155 hexágonos sem linha aparecem como “sem armadilha”, nunca como zero.
 
 ## 6. Fluxo do ciclo
 
@@ -607,7 +623,7 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
 | O17 | Calcular os indicadores por palheta e território | `feat/ovt-gold` | Concluída: processamento 230, 152.515 palhetas publicadas, 138.675 no denominador e todas iguais às planilhas |
-| O18 | Agregar por hexágono, bairro, DS e município | `feat/ovt-territorio` | Totais fecham entre os níveis |
+| O18 | Agregar por hexágono, bairro, DS e município | `feat/ovt-territorio` | Concluída: processamento 238, totais fechados nos 60 ciclos e 120 palhetas identificadas sem hexágono |
 | O19 | Cruzar clima, abastecimento e EDLs no período de exposição | `feat/ovt-contexto` | Janelas usam instalação e coleta reais |
 | O20 | Integrar a etapa aos motores | `feat/ovt-motor` | Validação e publicação atômica no contrato atual |
 | O42 | Reprocessar os ciclos afetados por correção de local | `feat/ovt-reprocessamento` | Correção recalcula o histórico, e mudança de local preserva o passado |
@@ -731,6 +747,8 @@ Os pontos em aberto não bloqueiam a carga. As regras atuais valem até uma nova
 | 163 datas estimadas | Usadas com confiança baixa e original guardado | Conferência por amostra |
 | 21 recuperadas muito tardias | Mantêm a data digitada | GEVACZ |
 | 1.010 recuperadas sem contagem | Fora do denominador, em perdas | GEVACZ |
+| `VAR4219` e `VAR4220` com coordenada invertida no shapefile | Sem hexágono até a correção autorizada | Projeto |
+| Hexágonos com menos de 3 palhetas examinadas (11,4% das linhas) | Publicados. Definir aviso ou mínimo nos painéis | Projeto e GEVACZ |
 | 109 grafias sem matrícula válida | Cadastradas pelo nome, sem bloquear leituras. Prioridade: matrículas dos 11 técnicos | GEVACZ |
 | 72 grafias com nome diferente na mesma matrícula | Registradas pela matrícula e primeira ocorrência | Ajuste posterior |
 | EDLs: 1 unidade a menos no DS VII, categorias do resumo sem fechar nos DS IV e VIII | A aba prevalece, e o resumo fica como referência | GEVACZ |
