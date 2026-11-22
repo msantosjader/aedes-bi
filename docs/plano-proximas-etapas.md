@@ -31,7 +31,7 @@ Atualizado em 22/11/2026, ao fim da execução autônoma.
 | O61, critério de elevação | Muda a priorização e depende da GEVACZ |
 | O49, Relações | **Estudo interno** em `metodologia-relacoes.md`. Fila concluída e análise repetida em 22/11/2026. O app mostra só “em estudo”; falta validar prazos com a GEVACZ |
 | O50, acessibilidade | Decisão sobre `axe-core` e teste com pessoas |
-| O51, casos por bairro | Decisão sobre o uso dos dados |
+| O51, casos por bairro | **Adiada por decisão do responsável (22/11/2026):** a base demora a ser atualizada. Ver a nota na Etapa 3 |
 | O26 e versão real de O28 a O34, O43, O63 e O64 | Perfis, login e LGPD. Também falta o nº de ordem da ficha no modelo |
 | O35 a O37, implantação | Depende da operação real, de HTTPS e de teste em celular físico |
 
@@ -91,9 +91,18 @@ Atualizado em 22/11/2026, ao fim da execução autônoma.
 | O57 | Dar ao painel de EDLs uma leitura própria | Sem seletor de ciclo. Mostra pontos, alcance, categoria e áreas de IDO alto fora do raio |
 | O58 | Trazer os gráficos úteis do `cesar-aedes-bi` | Distribuição perto × longe e perto × longe por ciclo em EDLs. Leituras válidas e ausentes em Operação. Depois, matriz distrito × ciclo e série de uma OVT, esta com login |
 | O49 | Criar o painel de Relações | Filtros de indicador, contexto, janela e território. Dispersão, comparação das defasagens sem sazonalidade e distritos |
-| O51 | Avaliar casos por bairro | Uso agregado, sem dados pessoais, decidido e documentado |
+| O51 | **Adiada:** avaliar casos por bairro | Uso agregado, sem dados pessoais, decidido e documentado |
 
 **Limites:** proximidade não prova eficácia da EDL, porque elas podem ter sido instaladas onde já havia mais ovos. Só 16 dos 379 pontos têm data confirmada. O abastecimento terá cerca de 12 ciclos, insuficientes para concluir sobre defasagem.
+
+**O51, para retomar depois:**
+
+- **Fonte:** Dados Abertos da Prefeitura do Recife (`dados.recife.pe.gov.br`), conjunto “Casos de Dengue, Zika e Chikungunya”.
+- **Por que ficou para depois:** atualização trimestral, um arquivo por ano e só download. Em novembro de 2026, o último ano disponível era 2025. O acompanhamento semanal continua com o InfoDengue.
+- **Valor:** registros com bairro (99,9% preenchido) e distrito sanitário, úteis para análise histórica e cruzamento com ovitrampas.
+- **Antes de usar:** conferir `CLASSI_FIN` no dicionário de dados. No arquivo de zika de 2025, 716 de 821 registros têm valor 2, que no SINAN costuma indicar caso descartado.
+- **Privacidade:** os arquivos trazem logradouro e data de nascimento. Agregar por bairro e semana na entrada e não guardar o original em local compartilhado.
+- **Primeiro passo ao retomar:** avaliar 2024 e 2025 sem gravar no banco e comparar os totais com o InfoDengue.
 
 ### Etapa 4. Operação real do ciclo
 
