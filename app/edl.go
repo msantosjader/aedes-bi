@@ -122,6 +122,7 @@ func (a *App) hexagonosNomes(w http.ResponseWriter, r *http.Request) {
 }
 
 // edlProximidade compara ovos perto e longe das EDLs atuais. É associação descritiva: faltam datas de instalação.
+// A distância é calculada em UTM 25S contra um único multiponto, o que evita comparar cada par em geografia.
 func (a *App) edlProximidade(w http.ResponseWriter, r *http.Request) {
 	raio, err := lerRaioEdl(r.URL.Query().Get("raio"))
 	if err != nil {
@@ -130,15 +131,14 @@ func (a *App) edlProximidade(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "private, max-age=300")
 	a.jsonSQL(w, r, `WITH p AS MATERIALIZED (
-	    SELECT DISTINCT v.geom FROM vig.edl_ponto e
+	    SELECT ST_Collect(DISTINCT ST_Transform(v.geom, 31985)) g FROM vig.edl_ponto e
 	    JOIN vig.edl_instalacao i ON i.edl_ponto_id = e.id AND i.fim IS NULL
 	    JOIN vig.local_versao v ON v.local_id = i.local_id AND v.vigente
 	    WHERE e.ativa AND e.municipio_ibge = '2611606' AND v.geom IS NOT NULL),
-	  l AS MATERIALIZED (SELECT DISTINCT ON (i.armadilha_id) i.armadilha_id, lv.geom
+	  l AS MATERIALIZED (SELECT DISTINCT ON (i.armadilha_id) i.armadilha_id, ST_Transform(lv.geom, 31985) geom
 	        FROM vig.armadilha_instalacao i JOIN vig.local_versao lv ON lv.local_id = i.local_id AND lv.vigente
 	        WHERE lv.geom IS NOT NULL ORDER BY i.armadilha_id, i.id DESC),
-	  x AS (SELECT l.armadilha_id, EXISTS (SELECT 1 FROM p WHERE p.geom && ST_Expand(l.geom, $1::float8 / 105000)
-	          AND ST_DWithin(p.geom::geography, l.geom::geography, $1::float8)) perto FROM l),
+	  x AS (SELECT l.armadilha_id, ST_DWithin(l.geom, p.g, $1::float8) perto FROM l, p),
 	  c AS (SELECT DISTINCT ano, ciclo FROM gold.ovt_palheta_ciclo ORDER BY ano DESC, ciclo DESC LIMIT 24),
 	  s AS (SELECT g.ano, g.ciclo, x.perto, count(*) n,
 	               percentile_cont(0.25) WITHIN GROUP (ORDER BY g.ovos_indicador) p25,

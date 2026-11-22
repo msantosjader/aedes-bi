@@ -589,3 +589,6 @@ table.calor { table-layout: fixed; width: 100%; min-width: calc(310px + var(--ci
 }
 
 .ctx-janelas th small { display: block; color: var(--texto2); font-size: 11px; font-weight: 400; } .ctx-janelas table { width: 100%; margin-top: 8px; } .ctx-janelas tbody th { text-align: left; font-weight: 600; } .ctx-janelas td { font-variant-numeric: tabular-nums; }
+
+.op-ficha-escolha { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; } .op-ficha-escolha label { display: grid; gap: 3px; min-width: 240px; } .op-ficha-escolha select { min-height: 38px; }
+@media print { .op-ficha-escolha { display: none !important; } }

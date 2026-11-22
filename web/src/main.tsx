@@ -136,7 +136,7 @@ function App() {
         <nav class="lateral-itens" aria-label="Análises">
           {item("visao", "Visão geral")}
           {GRUPOS_MENU.map(([nome, itens]) => <div class="menu-secao" role="group" aria-label={nome} key={nome}><p class="lateral-secao rotulo">{nome}</p>{itens.map(([k, n]) => item(k, n))}</div>)}
-          {temDemo && <div class="menu-secao" role="group" aria-label="Operação"><p class="lateral-secao rotulo">Operação</p>{TRABALHO.map(([k, n]) => item(k, n))}</div>}
+          {temDemo && <div class="menu-secao" role="group" aria-label="Operação"><p class="lateral-secao rotulo">Operação</p>{TRABALHO.map(([k, n]) => item(k, n))}<a href="/campo" title={recolhido ? "App de campo" : undefined}><Icone d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2" /><span class="rotulo">App de campo</span></a></div>}
         </nav>
         <nav class="lateral-admin" aria-label="Administração">{item("administracao", "Administração", "", aba === "administracao" || !!secaoAdmin)}</nav>
         <div class="lateral-base">
