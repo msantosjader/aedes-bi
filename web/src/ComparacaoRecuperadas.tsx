@@ -33,6 +33,6 @@ export default function ComparacaoRecuperadas({ unidade, indicador, cicloId, onF
     {erro && <p class="alerta" role="alert">{erro}</p>}
     {linhas.length > 0 && <div class="rolavel" tabIndex={0} role="region" aria-label="Comparação por ciclo"><table><caption class="sr-only">{ind.nome} oficial e com recuperadas por ciclo</caption><thead><tr><th scope="col">Ciclo</th><th scope="col" class="n">Recuperadas contadas</th><th scope="col" class="n">Oficial</th><th scope="col" class="n">Com recuperadas</th><th scope="col" class="n">Diferença</th></tr></thead>
       <tbody>{linhas.map((l) => <tr key={l.id} class={l.id === cicloId ? "atual" : ""}><th scope="row">{l.rotulo}</th><td class="n">{num(l.contadas, 0)}</td><td class="n">{fmt(l.a)}</td><td class="n">{fmt(l.b)}</td><td class="n"><b>{dif(l.dif)}</b></td></tr>)}</tbody></table></div>}
-    <small>Quando nenhuma recuperada tem contagem, o valor continua igual ao oficial.</small>
+    <small>Quando nenhuma recuperada tem contagem, o valor continua igual ao oficial. A classificação de prioridade sempre usa o valor oficial.</small>
   </dialog>;
 }

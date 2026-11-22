@@ -185,10 +185,9 @@ export default function Ovitrampas() {
       </header>
       {temDemo && <nav class="ovt-visoes" aria-label="Visões de ovitrampas">{([["indicadores", "Indicadores"], ["ocorrencias", "Ocorrências"]] as const).map(([k, n]) => <button type="button" key={k} class={visao === k ? "ativa" : ""} aria-pressed={visao === k} onClick={() => setVisao(k)}>{n}</button>)}</nav>}
       {temDemo && visao === "ocorrencias" ? <Ocorrencias cicloId={r.ciclo.id} /> : <>
-      <GuiaIndicadores m={r.municipio} ciclo={r.ciclo} />
+      <GuiaIndicadores ciclo={r.ciclo} recuperadasContadas={noCenario ? Number(r.municipio.recuperadas_com_contagem) : null} m={noCenario ? { palhetas: Number(noCenario.palhetas), examinadas: Number(noCenario.n), positivas: Number(noCenario.positivas), ovos: Number(noCenario.ovos), ipo: noCenario.ipo, ido: noCenario.ido, idv: noCenario.idv, cobertura: Number(noCenario.cobertura) } : r.municipio} />
       {erroPreferencia && <p class="alerta" role="alert">{erroPreferencia}</p>}
       {comparando && <ComparacaoRecuperadas unidade={sel} indicador={indicador} cicloId={r.ciclo.id} onFechar={() => setComparando(false)} />}
-      {recuperadas && <p class="aviso-recuperadas" role="status">{Number(r.municipio.recuperadas_com_contagem) > 0 ? <><b>Cenário com recuperadas.</b> {num(r.municipio.recuperadas_com_contagem, 0)} palhetas contadas neste ciclo entram no cálculo{oficial !== null && recife !== null ? `: ${ind.nome} de ${fx(oficial)}${ind.sufixo} oficial para ${fx(recife)}${ind.sufixo}` : ""}. A classificação de prioridade continua a oficial.</> : <><b>Sem mudança neste ciclo.</b> {num(r.municipio.recuperadas, 0)} palhetas foram recuperadas, mas nenhuma tem contagem de ovos registrada. Os indicadores continuam iguais aos oficiais.</>}</p>}
       {indicador === "ipo" && <p class="aviso-cobertura">O IPO é oficial, mas está saturado em Recife: 84% das unidades têm 100%. Para priorizar territórios, use o IDO.</p>}
       <div class="vig-corpo">
         <MapaOvt recuperadas={recuperadas} raioAcao={raioAcao} comPontos cicloId={r.ciclo.id} indicador={indicador} titulo={`${ind.nome}: ${ind.explica}`} foco={sel.nivel === "bairro" || sel.nivel === "hexagono" ? { id: sel.id, nivel: sel.nivel } : null} onLimparFoco={() => setSel(RECIFE)} onSelecionar={escolher} />
