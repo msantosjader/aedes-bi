@@ -668,5 +668,5 @@ table.calor { table-layout: fixed; width: 100%; min-width: calc(310px + var(--ci
 
 .lateral-espaco { flex: 1; }
 
-/* Prazo opcional na tela de Manutenção EDL. */
-.prazo-edl { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; } .prazo-edl h2 { margin: 0 0 2px; } .prazo-edl small { color: var(--texto2); } .prazo-edl-campos { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; } .prazo-edl-opcao, .prazo-edl-dias { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 7px; min-height: 38px; font-size: 14px; font-weight: 600; } .prazo-edl-opcao input { flex: none; width: 18px !important; height: 18px; min-height: 0 !important; margin: 0; padding: 0; } .prazo-edl-dias input { width: 78px !important; min-height: 38px; } .prazo-edl-msg { color: var(--texto2); font-size: 13px; }
+/* Prazo opcional na tela de Manutenção EDL: uma linha, à esquerda. */
+.prazo-edl { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 6px 8px; font-size: 13px; } .prazo-edl label { display: inline; font-size: 13px; font-weight: 700; } .prazo-edl input { flex: none; width: 76px; min-height: 34px; padding: 4px 8px; } .prazo-edl span { color: var(--texto2); } .prazo-edl button { min-height: 34px; padding: 4px 12px; }
