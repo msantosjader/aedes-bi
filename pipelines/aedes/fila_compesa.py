@@ -12,6 +12,7 @@ TRAVA = 748212
 MAX_TENTATIVAS = 3
 TAMANHO_LOTE = 20
 DEPLOYMENT = 'fila-compesa/horaria'
+CHAVE_PAUSA = 'compesa_fila_pausa'
 log = logging.getLogger('aedes.fila_compesa')
 
 
@@ -30,6 +31,19 @@ def marcar_diaria():
     with conectar() as c:
         c.execute("""INSERT INTO ops.configuracao (chave, valor) VALUES ('compesa_diaria_ultima', %s)
                      ON CONFLICT (chave) DO UPDATE SET valor=EXCLUDED.valor, atualizado_em=now()""", (str(hoje()),))
+
+
+def pausa() -> str | None:
+    with conectar() as c:
+        linha = c.execute('SELECT valor FROM ops.configuracao WHERE chave=%s', (CHAVE_PAUSA,)).fetchone()
+    return linha[0] if linha else None
+
+
+def pausar(motivo: str):
+    """Uma recusa do servidor interrompe a fila até alguém retomar, para não insistir contra o WAF."""
+    with conectar() as c:
+        c.execute("""INSERT INTO ops.configuracao (chave, valor) VALUES (%s, %s)
+                     ON CONFLICT (chave) DO UPDATE SET valor=EXCLUDED.valor, atualizado_em=now()""", (CHAVE_PAUSA, motivo[:300]))
 
 
 def enfileirar(importacao_id, etapa_id, inicio, fim, municipios, tipo):
@@ -62,6 +76,9 @@ def _processar_com_trava():
         if not trava.execute('SELECT pg_try_advisory_lock(%s)', (TRAVA,)).fetchone()[0]:
             return {'status': 'em_andamento'}
         try:
+            motivo = pausa()
+            if motivo:
+                return {'status': 'pausada', 'motivo': motivo}
             return _processar()
         finally:
             trava.execute('SELECT pg_advisory_unlock(%s)', (TRAVA,))
@@ -98,6 +115,8 @@ def _processar():
         return {'status': 'concluido', 'blocos': 1, 'linhas': linhas, 'publicado': not restantes}
     except Exception as e:
         fila_carga.falhar(FONTE, bid, tentativas, str(e), MAX_TENTATIVAS)
+        if fase == 'coleta':
+            pausar(str(e))
         log.exception('Falha no bloco Compesa %s', bid)
         return {'status': 'erro', 'blocos': 0, 'erro': str(e)[:300]}
 

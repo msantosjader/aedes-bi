@@ -34,6 +34,19 @@ class TestFilaCompesa(unittest.TestCase):
             self.assertEqual(fila_compesa._processar(), {'status': 'aguardando_diaria', 'pendentes': 2})
         self.mocks[6].assert_not_called()
 
+    def test_falha_na_coleta_pausa_a_fila(self):
+        self.respostas('coleta', 1, ['a'])
+        self.mocks[6].side_effect = RuntimeError('Compesa recusou a consulta')
+        with patch.object(fila_compesa, 'pausar') as pausar:
+            self.assertEqual(fila_compesa._processar()['status'], 'erro')
+        pausar.assert_called_once_with('Compesa recusou a consulta')
+
+    def test_fila_pausada_nao_coleta(self):
+        self.c.execute.return_value.fetchone.return_value = (True,)
+        with patch.object(fila_compesa, 'pausa', return_value='recusa'), patch.object(fila_compesa, '_processar') as proc:
+            self.assertEqual(fila_compesa._processar_com_trava()['status'], 'pausada')
+        proc.assert_not_called()
+
     def test_lote_intermediario_nao_publica(self):
         self.respostas('coleta', 1, ['a'])
         r = fila_compesa._processar()

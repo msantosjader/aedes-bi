@@ -78,7 +78,7 @@ deployments:
     entrypoint: aedes/flows.py:fluxo_fila_compesa
     work_pool: *ingest
     concurrency_limit: 1
-    schedules: [{ cron: "55 * * * *", timezone: America/Recife }]
+    schedules: [{ cron: "10,25,40,55 * * * *", timezone: America/Recife }]
 
   - name: horaria
     entrypoint: aedes/flows.py:fluxo_fila_infodengue
