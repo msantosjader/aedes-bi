@@ -179,8 +179,8 @@ export default function Ovitrampas() {
         <div><p class="vig-sobre">Ovitrampas em Recife · ciclo {r.ciclo.numero} de {r.ciclo.ano} · {num(r.municipio.examinadas, 0)} de {num(r.municipio.palhetas, 0)} palhetas examinadas</p><h1>Ovitrampas por território</h1></div>
         {visao === "indicadores" && <div class="ovt-controles">
           <div class="janelas" role="group" aria-label="Indicador">{LISTA.map((k) => <button key={k} class={k === indicador ? "ativo" : ""} aria-pressed={k === indicador} title={INDICADORES[k].explica} onClick={() => setIndicador(k)}>{INDICADORES[k].nome}</button>)}</div>
-          <label class="check-recuperadas"><input type="checkbox" checked={recuperadas} onChange={(e) => mudarRecuperadas((e.target as HTMLInputElement).checked)} />Incluir recuperadas</label>
-          <button type="button" class="ovt-comparar" onClick={() => setComparando(true)}>Comparar ciclos</button>
+          <div class="ovt-rec-grupo" role="group" aria-label="Palhetas recuperadas"><label class="check-recuperadas"><input type="checkbox" checked={recuperadas} onChange={(e) => mudarRecuperadas((e.target as HTMLInputElement).checked)} />Incluir recuperadas</label>
+          <button type="button" class="ovt-comparar" title="Comparar os ciclos com e sem palhetas recuperadas" aria-label="Comparar ciclos com e sem recuperadas" onClick={() => setComparando(true)}>Comparar ciclos</button></div>
         </div>}
       </header>
       {temDemo && <nav class="ovt-visoes" aria-label="Visões de ovitrampas">{([["indicadores", "Indicadores"], ["ocorrencias", "Ocorrências"]] as const).map(([k, n]) => <button type="button" key={k} class={visao === k ? "ativa" : ""} aria-pressed={visao === k} onClick={() => setVisao(k)}>{n}</button>)}</nav>}
