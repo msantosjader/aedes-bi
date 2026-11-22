@@ -373,3 +373,16 @@ summary { cursor: pointer; font-weight: 500; }
 .ranking button > i { color: var(--texto2); font-style: normal; }
 .ranking .lider .nome { font-weight: 700; } .ranking .lider .trilho u { background: var(--destaque); }
 .ranking .selecionado button { border-color: var(--destaque); }
+
+/* Pontos opcionais: forma diferente para a identidade não depender só da cor. */
+.grupo-controle { display: flex; align-items: center; gap: 8px; } .grupo-controle > span { font-size: 12px; color: var(--texto2); }
+.seletor-pontos { flex-basis: 100%; padding-top: 3px; border-top: 1px solid var(--borda); font-size: 12px; }
+.seletor-pontos summary { min-height: 24px; display: flex; align-items: center; gap: 5px; color: var(--texto2); cursor: pointer; }
+.seletor-pontos summary::before { content: "▸"; } .seletor-pontos[open] summary::before { content: "▾"; }
+.seletor-pontos fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 11px; margin: 0; padding: 0; border: 0; }
+.seletor-pontos label { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; cursor: pointer; }
+.seletor-pontos input { width: 15px; height: 15px; min-height: 0; margin: 0; accent-color: var(--destaque); }
+.seletor-pontos input:disabled { cursor: default; } .seletor-pontos label:has(input:disabled) { color: var(--texto2); cursor: default; }
+.forma-ovt, .forma-edl { display: inline-block; flex: none; width: 10px; height: 10px; }
+.forma-ovt { background: #05234b; border: 1px solid #fff; border-radius: 50%; outline: 1px solid var(--texto2); }
+.forma-edl { background: #ffc20e; border: 1px solid #05234b; transform: rotate(45deg) scale(.85); }

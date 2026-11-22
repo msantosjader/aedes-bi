@@ -80,6 +80,8 @@ Os pontos são camadas independentes, que podem ser ligadas ou desligadas sobre 
 - **Detalhe ao selecionar:** código, bairro, último ciclo e situação.
 - **Raio de 200 m opcional**, por ser a referência de ação da Nota Técnica nº 3/2025. Ele é chamado de área de ação, nunca de área de eficácia.
 
+**Implementado na O47:** as camadas valem nos dois visuais, só para Recife. O detalhe da ovitrampa traz código, bairro, distrito, último ciclo e situação. O da EDL traz categoria, bairro, distrito e quantidade de referência. A área de ação aparece ao selecionar um ponto, para não cobrir o mapa. No celular, o controle de pontos abre recolhido. Pontos sem posição não aparecem no mapa.
+
 **Privacidade:** muitas ovitrampas ficam em residências. O painel não mostra endereço, morador, agente ou matrícula. Antes de qualquer publicação aberta, a posição exata dos pontos deve ficar restrita à área com login (O26).
 
 ## 5. Indicadores e hierarquia

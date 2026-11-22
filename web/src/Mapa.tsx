@@ -14,6 +14,8 @@ import { CURSOR, eixosTempo } from "./grafico";
 import SeletorPeriodo from "./SeletorPeriodo";
 import Serie, { type Selecao } from "./Serie";
 import SeletorVisual from "./SeletorVisual";
+import SeletorPontos, { type EstadoPontos } from "./SeletorPontos";
+import { abrirGrupo, adicionarPontos, CAMADAS_PONTOS, CATEGORIA, desenharAcao, mostrarPontos, pontoEm, SITUACAO, type TipoPonto } from "./camadasPontos";
 import PainelUnidades, { type RespUnidades, type Unidade } from "./PainelUnidades";
 
 type Camada = "chuva" | "temperatura" | "abastecimento";
@@ -98,12 +100,45 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
   const [destaque, setDestaque] = useState<number | null>(null);
   const geoUnidades = useRef<{ distritos: any[]; bairros: any[] }>({ distritos: [], bairros: [] });
   const [geoPronto, setGeoPronto] = useState(false);
+  const [pontos, setPontos] = useState<EstadoPontos>({ ovt: false, edl: false, acao: false });
+  const pontosAtual = useRef(pontos);
+  pontosAtual.current = pontos;
+  const [totalPontos, setTotalPontos] = useState<{ ovt: number | null; edl: number | null }>({ ovt: null, edl: null });
+  const carregados = useRef<Record<TipoPonto, boolean>>({ ovt: false, edl: false });
+  const centroPonto = useRef<[number, number] | null>(null);
 
 
   function fecharPopup() {
     const atual = popup.current;
     popup.current = null;
     atual?.remove();
+    centroPonto.current = null;
+    if (mapa.current?.getSource("acao")) desenharAcao(mapa.current, null);
+  }
+
+  function abrirPonto(m: MLMap, f: any) {
+    const p = f.properties;
+    const centro = f.geometry.coordinates as [number, number];
+    const el = document.createElement("div");
+    const linha = (tag: string, texto: string) => { const x = document.createElement(tag); x.textContent = texto; el.append(x); };
+    if (f.source === "ovt") {
+      linha("strong", `Ovitrampa ${p.id}`);
+      linha("div", p.situacao ? SITUACAO[p.situacao] ?? p.situacao : "Sem leitura");
+      linha("small", `${p.bairro} · ${p.distrito}`);
+      if (p.ciclo) linha("small", `Último ciclo: ${p.ciclo} de ${p.ano}`);
+    } else {
+      linha("strong", "Estação disseminadora");
+      linha("div", CATEGORIA[p.categoria] ?? p.categoria);
+      linha("small", `${p.bairro ?? "Bairro não identificado"} · ${p.distrito}`);
+      if (p.quantidade !== null && p.quantidade !== undefined) linha("small", `${num(p.quantidade, 0)} EDLs de referência`);
+    }
+    fecharPopup();
+    centroPonto.current = centro;
+    if (pontosAtual.current.acao) { desenharAcao(m, centro); linha("small", "Área de ação: raio de 200 m"); }
+    const novo = new maplibregl.Popup({ maxWidth: "240px", closeOnClick: false, offset: 10 });
+    novo.on("close", () => { if (popup.current === novo) { popup.current = null; centroPonto.current = null; desenharAcao(m, null); } });
+    popup.current = novo;
+    novo.setLngLat(centro).setDOMContent(el).addTo(m);
   }
 
   function voltarAoGeral() {
@@ -148,6 +183,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
         m.on("mouseenter", id, () => (m.getCanvas().style.cursor = "pointer"));
         m.on("mouseleave", id, () => (m.getCanvas().style.cursor = ""));
         m.on("click", id, (e) => {
+          if (pontoEm(m, e.point)) return;
           const f = e.features?.[0];
           if (!f) return;
           const u = respUniAtual.current?.unidades.find((x) => String(x.id) === String(f.id));
@@ -172,6 +208,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
         m.on("mouseenter", l, () => (m.getCanvas().style.cursor = "pointer"));
         m.on("mouseleave", l, () => (m.getCanvas().style.cursor = ""));
         m.on("click", l, (e) => {
+          if (pontoEm(m, e.point)) return;
           const f = e.features?.[0];
           if (!f) return;
           if (l === "grade" && m.queryRenderedFeatures(e.point, { layers: ["estacoes"] }).length) return;
@@ -203,7 +240,18 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
           novo.setLngLat(e.lngLat).setDOMContent(el).addTo(m);
         });
       }
+      adicionarPontos(m);
+      for (const l of CAMADAS_PONTOS) {
+        m.on("mouseenter", l, () => (m.getCanvas().style.cursor = "pointer"));
+        m.on("mouseleave", l, () => (m.getCanvas().style.cursor = ""));
+      }
       m.on("click", (e) => {
+        const alvoPonto = pontoEm(m, e.point);
+        if (alvoPonto) {
+          if ((alvoPonto.properties as any).cluster) abrirGrupo(m, alvoPonto).catch(() => {});
+          else abrirPonto(m, alvoPonto);
+          return;
+        }
         const visiveis = [...CAMADAS_MAPA, ...CAMADAS_UNIDADE].filter((l) => m.getLayoutProperty(l, "visibility") === "visible");
         if (!m.queryRenderedFeatures(e.point, { layers: visiveis }).length) voltarAoGeral();
       });
@@ -290,6 +338,24 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
     const limites = f ? limitesGeo([f]) : null;
     if (m && limites) m.fitBounds(limites, { padding: 90, duration: 400, maxZoom: 15 });
   }
+
+  useEffect(() => {
+    const m = mapa.current;
+    if (!pronto || !m) return;
+    const ligados = { ovt: pontos.ovt && soRecife, edl: pontos.edl && soRecife };
+    for (const tipo of ["ovt", "edl"] as TipoPonto[]) {
+      mostrarPontos(m, tipo, ligados[tipo]);
+      if (ligados[tipo] && !carregados.current[tipo]) {
+        carregados.current[tipo] = true;
+        api<any>(`/geo/${tipo === "ovt" ? "ovitrampas" : "edls"}.json`).then((g) => {
+          (m.getSource(tipo) as maplibregl.GeoJSONSource).setData(g);
+          setTotalPontos((t) => ({ ...t, [tipo]: g.features.length }));
+        }).catch((e) => { carregados.current[tipo] = false; setErro(e.message); });
+      }
+    }
+    if (popup.current && centroPonto.current && !ligados.ovt && !ligados.edl) fecharPopup();
+    desenharAcao(m, pontos.acao ? centroPonto.current : null);
+  }, [pronto, pontos, soRecife]);
 
   useEffect(() => { api<any[]>("/api/v1/qualidade").then(setQualidade).catch(() => {}); }, []);
   useEffect(() => { fecharPopup(); }, [camada, dia, periodo, consulta]);
@@ -444,7 +510,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
       <div class="mapa-area">
         <div ref={alvo} class="mapa" role="application" aria-label={`Mapa de ${nomeTerritorio}`} />
         <BotaoExpandir />
-        <div class="mapa-controles"><span>Período</span><SeletorPeriodo />{soRecife && <><span>Visual</span><SeletorVisual /></>}</div>
+        <div class="mapa-controles"><span>Período</span><SeletorPeriodo />{soRecife && <><div class="grupo-controle"><span>Visual</span><SeletorVisual /></div><SeletorPontos valor={pontos} total={totalPontos} onChange={(v) => setPontos(!v.ovt && !v.edl ? { ...v, acao: false } : v)} /></>}</div>
         <div class="legenda">
           <span>{camada === "abastecimento" ? (modoUnidades ? `Horas de água por dia, ${periodo} dias` : "Tendência a estocar água") : camada === "chuva" ? `mm em ${periodo} dias` : `°C, média de ${periodo} dias`}</span>
           {camada === "abastecimento" && modoUnidades ? <ul class="classes">{[...CLASSES_HORAS].reverse().map(([, cor, nome]) => <li key={nome}><i style={{ background: cor }} />{nome}</li>)}</ul> : camada === "abastecimento" ? <ul class="classes">{[...NIVEIS].reverse().map((n) => <li key={n.nome}><i style={{ background: n.cor }} />{n.nome}</li>)}</ul> : <>
@@ -453,6 +519,8 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
             <small class="linha-legenda">escala contínua</small></>}
           <small class="linha-legenda"><i class="sem" /> sem dados</small>
           {resp?.entidade === "municipio" && <small class="linha-legenda">média por município</small>}
+          {soRecife && pontos.ovt && <small class="linha-legenda"><i class="forma-ovt" /> ovitrampa, número = agrupadas</small>}
+          {soRecife && pontos.edl && <small class="linha-legenda"><i class="forma-edl" /> EDL, número = agrupadas</small>}
           {camada === "abastecimento" && !modoUnidades && <small class="linha-legenda"><i class="pendente" /> calendário não publicado</small>}
           {camada === "abastecimento" && !modoUnidades && <small class="linha-legenda"><i class="hachura" /> fora das áreas da Compesa</small>}
         </div>

@@ -67,7 +67,7 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Novas cargas históricas de Pernambuco ou de leituras de ovos exigem pedido explícito.
 
-**Próximo passo:** O47, as camadas opcionais de ovitrampas e EDLs, seguida da O22, a nova Visão Geral. As cargas O15 e O16 e toda a fase de processamento (O17 a O20 e O42) foram concluídas. A carga histórica de chuva, clima e Compesa está na fila. Migrações novas começam na `056`.
+**Próximo passo:** O22, a nova Visão Geral. As cargas O15 e O16 e toda a fase de processamento (O17 a O20 e O42) foram concluídas. A carga histórica de chuva, clima e Compesa está na fila. Migrações novas começam na `056`.
 
 ## 4. Regras de dados
 
@@ -702,7 +702,7 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 | O45 | Servir chuva, temperatura e abastecimento por distrito e bairro | `feat/api-unidade-territorial` | Concluída: API por distrito e bairro, conferida com hexágonos e áreas, com diferença máxima de 0,094 |
 | O46 | Definir tokens, paletas, escalas e componentes de KPI | `feat/sistema-visual` | Concluída: 36 regras medidas em contraste, daltonismo e cinza, classes fixas do IDO e componente de KPI |
 | O21 | Criar o seletor de visual: Hexágonos ou Distritos e bairros | `feat/filtro-territorial` | Concluída: vale em Chuva, Temperatura e Abastecimento, com detalhe do distrito para bairro, e mantém a escolha ao recarregar. Testada no navegador, em celular e nos dois temas |
-| O47 | Criar as camadas opcionais de ovitrampas e EDLs | `feat/camadas-pontos` | Liga e desliga em qualquer visual, com forma distinta, agrupamento e sem dados pessoais |
+| O47 | Criar as camadas opcionais de ovitrampas e EDLs | `feat/camadas-pontos` | Concluída: 2.871 ovitrampas e 367 EDLs, desligadas ao abrir, com forma distinta, agrupamento, área de ação e sem endereço, nome do local, morador ou agente. **A posição exata precisa ficar atrás de login antes de qualquer publicação (O26)** |
 | O22 | Transformar a Visão Geral em vigilância entomológica | `feat/visao-entomologica` | Situação do ciclo, cobertura, perdas e DS críticos |
 | O23 | Criar o mapa de ovitrampas | `feat/mapa-ovitrampas` | Ciclo, indicador e “sem armadilha” corretos |
 | O24 | Criar o painel de operação | `feat/painel-operacao` | Andamento, pendências e tempos por DS |
