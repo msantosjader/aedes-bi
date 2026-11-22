@@ -690,7 +690,8 @@ func (a *App) demoRota(w http.ResponseWriter, r *http.Request) {
 	    SELECT p.id, p.codigo, p.ds, p.bairro, p.bairro_id, p.ordem, p.quarteirao, p.logradouro, p.numero, p.tipo_imovel,
 	           round(p.lat::numeric, 6) lat, round(p.lon::numeric, 6) lon, p.confianca, p.situacao, c.numero ciclo_origem, c.ano ano_origem,
 	           COALESCE((SELECT json_agg(h ORDER BY h.ano DESC, h.ciclo DESC) FROM (
-	             SELECT g.ano, g.ciclo, g.n_ovos ovos, g.situacao, g.recuperada, g.examinada FROM gold.ovt_palheta_ciclo g
+	             SELECT g.ano, g.ciclo, g.n_ovos ovos, g.situacao, g.recuperada, g.examinada, l.lida_em FROM gold.ovt_palheta_ciclo g
+	             LEFT JOIN vig.leitura l ON l.palheta_id = g.palheta_id AND l.vigente
 	             WHERE g.armadilha_id = p.vig_armadilha_id ORDER BY g.ano DESC, g.ciclo DESC LIMIT 6) h), '[]') historico
 	    FROM demo.v_palheta p JOIN demo.ciclo c ON c.id = p.ciclo_id
 	    WHERE p.bairro_id = $2 AND (p.situacao IS NULL OR p.situacao IN ('fechado', 'recusado'))
@@ -699,7 +700,8 @@ func (a *App) demoRota(w http.ResponseWriter, r *http.Request) {
 	    SELECT p.id, p.codigo, p.ds, p.bairro, p.bairro_id, p.ordem, p.quarteirao, p.logradouro, p.numero, p.tipo_imovel,
 	           round(p.lat::numeric, 6) lat, round(p.lon::numeric, 6) lon, p.confianca, p.situacao,
 	           COALESCE((SELECT json_agg(h ORDER BY h.ano DESC, h.ciclo DESC) FROM (
-	             SELECT g.ano, g.ciclo, g.n_ovos ovos, g.situacao, g.recuperada, g.examinada FROM gold.ovt_palheta_ciclo g
+	             SELECT g.ano, g.ciclo, g.n_ovos ovos, g.situacao, g.recuperada, g.examinada, l.lida_em FROM gold.ovt_palheta_ciclo g
+	             LEFT JOIN vig.leitura l ON l.palheta_id = g.palheta_id AND l.vigente
 	             WHERE g.armadilha_id = p.vig_armadilha_id ORDER BY g.ano DESC, g.ciclo DESC LIMIT 6) h), '[]') historico
 	    FROM demo.v_palheta p WHERE p.ciclo_id = $1 AND p.bairro_id = $2) t), '[]'))::text`, id, bairro)
 }
