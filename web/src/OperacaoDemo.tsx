@@ -121,7 +121,7 @@ function Momento({ data, hora, setData, setHora }: { data: string; hora: string;
 function Recebimento({ lista, onMudou, setErro }: { lista: Palheta[]; onMudou: () => void; setErro: (s: string) => void }) {
   const a = agoraBR();
   const [etapa, setEtapa] = useState<"apoio" | "laboratorio">("apoio"), [bairro, setBairro] = useState(""), [resp, setResp] = useState(""), [data, setData] = useState(a.data), [hora, setHora] = useState(a.hora), [marcadas, setMarcadas] = useState<Set<number>>(new Set());
-  const visitadas = lista.filter((p) => p.situacao === "visitado" || p.situacao === "recuperada");
+  const visitadas = lista.filter((p) => p.situacao === "visitado" || p.fase === "recuperada");
   const falta = visitadas.filter((p) => (etapa === "apoio" ? !p.apoio_em : !p.laboratorio_em) && (!bairro || p.bairro === bairro));
   const bairros = [...new Set(visitadas.map((p) => p.bairro))].sort((x, y) => x.localeCompare(y, "pt-BR"));
   const alternar = (id: number) => setMarcadas((m) => { const n = new Set(m); n.has(id) ? n.delete(id) : n.add(id); return n; });
@@ -136,7 +136,7 @@ function Recebimento({ lista, onMudou, setErro }: { lista: Palheta[]; onMudou: (
 function Laboratorio({ lista, atipico, onMudou, setErro }: { lista: Palheta[]; atipico: number; onMudou: () => void; setErro: (s: string) => void }) {
   const a = agoraBR();
   const [valores, setValores] = useState<Record<number, string>>({}), [tecnico, setTecnico] = useState(""), [data, setData] = useState(a.data), [hora, setHora] = useState(a.hora), [bairro, setBairro] = useState(""), [modo, setModo] = useState<"aguardando" | "recontar">("aguardando");
-  const noLab = lista.filter((p) => (p.situacao === "visitado" || p.situacao === "recuperada") && (p.laboratorio_em || p.ovos !== null));
+  const noLab = lista.filter((p) => (p.situacao === "visitado" || p.fase === "recuperada") && (p.laboratorio_em || p.ovos !== null));
   const pendente = (p: Palheta) => p.ovos === null || !!p.devolucao;
   const bairros = [...new Set(noLab.map((p) => p.bairro))].sort((x, y) => x.localeCompare(y, "pt-BR"));
   const alvo = noLab.filter((p) => (!bairro || p.bairro === bairro) && (modo === "aguardando" ? pendente(p) : !pendente(p) && p.contagens < 3));

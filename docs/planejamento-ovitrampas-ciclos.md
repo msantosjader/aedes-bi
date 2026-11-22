@@ -835,6 +835,23 @@ Os pontos em aberto não bloqueiam a carga. As regras atuais valem até uma nova
 - Os painéis devem informar quantas ficaram fora em cada ciclo.
 - Por bairro e ciclo, 1.159 células diferem do consolidado só por essa decisão, com diferença mediana de 6,1 no IDO.
 
+### Recomendação: substituir a palheta recuperada, sem contagem
+
+**Decisão de 22/11/2026, a levar à GEVACZ.** O sistema recomenda substituir a palheta recuperada sem contar. A opção “Enviar para contagem” continua disponível, porque é a rotina atual, e essa contagem fica no ciclo de origem e fora dos índices.
+
+| Medida | Normal (138.675) | Recuperada (4.700) |
+|---|---:|---:|
+| Mediana de ovos | 142 | 145 |
+| Média de ovos | 211,7 | 234,9 |
+| Percentil 90 | 470 | 541 |
+
+- 2.615 recuperadas (56%) foram coletadas mais de 14 dias depois da data prevista.
+- Incluí-las muda o IDO do ciclo em 0,68% na média e em no máximo 2,98%.
+- São cerca de 78 palhetas por ciclo no laboratório.
+- Contar no ciclo atual foi descartado, porque mistura ovos de dois períodos.
+
+A tela de Ovitrampas tem a opção **Incluir recuperadas**, para comparar. Ela é um cenário: o padrão continua sem recuperadas (D20), e a classificação de prioridade não muda.
+
 ### Decisão: nomes diferentes na mesma matrícula
 
 **Decisão de Jader Santos, em 21/11/2026:** registrar pela **matrícula e pelo nome da primeira ocorrência**. Os ajustes necessários serão feitos depois. São 72 grafias, e todas continuam ligadas à pessoa e consultáveis.

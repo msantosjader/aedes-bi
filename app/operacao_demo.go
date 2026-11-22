@@ -71,6 +71,11 @@ func validarEvento(e eventoDemo, agora time.Time) error {
 		if !situacoesVisita[s] {
 			return errors.New("situação inválida")
 		}
+		if v, ok := e.Dados["contar"]; ok {
+			if _, booleano := v.(bool); !booleano {
+				return errors.New("destino da recuperada inválido")
+			}
+		}
 	case "leitura":
 		v, ok := e.Dados["ovos"].(float64)
 		if !ok || v < 0 || v > 100000 || v != float64(int(v)) {
@@ -496,10 +501,11 @@ func (a *App) demoEventos(w http.ResponseWriter, r *http.Request) {
 		var status string
 		err := a.db.QueryRow(ctx, `WITH alvo AS (
 		    SELECT p.id, c.status,
-		           c.status = 'aberto' OR (c.status = 'fechado' AND EXISTS (SELECT 1 FROM demo.ciclo a WHERE a.status = 'aberto') AND (
+		           (c.status = 'aberto' AND NOT ($3::text IN ('etapa', 'leitura') AND v.fase = 'substituida')) OR (c.status = 'fechado' AND EXISTS (SELECT 1 FROM demo.ciclo a WHERE a.status = 'aberto') AND (
 		             ($3::text = 'visita' AND $5::jsonb->>'situacao' = 'recuperada' AND (v.situacao IS NULL OR v.situacao IN ('fechado', 'recusado'))
 		               AND c.id = (SELECT u.id FROM demo.ciclo u WHERE u.status = 'fechado' ORDER BY u.ano DESC, u.numero DESC LIMIT 1))
-		             OR ($3::text IN ('etapa', 'leitura', 'devolucao') AND v.situacao = 'recuperada'))) pode
+		             OR ($3::text IN ('etapa', 'leitura', 'devolucao') AND v.recuperada_para_contagem))) pode,
+		           $3::text IN ('etapa', 'leitura') AND v.fase = 'substituida' substituida
 		    FROM demo.palheta p JOIN demo.ciclo c ON c.id = p.ciclo_id JOIN demo.v_palheta v ON v.id = p.id WHERE p.id = $2
 		  ), novo AS (
 		    INSERT INTO demo.evento (id, palheta_id, tipo, ocorrido_em, dados)
@@ -514,6 +520,7 @@ func (a *App) demoEventos(w http.ResponseWriter, r *http.Request) {
 		  SELECT CASE WHEN EXISTS (SELECT 1 FROM novo) THEN 'gravado'
 		              WHEN EXISTS (SELECT 1 FROM demo.evento WHERE id = $1::uuid) THEN 'duplicado'
 		              WHEN NOT EXISTS (SELECT 1 FROM alvo) THEN 'sem_palheta'
+		              WHEN EXISTS (SELECT 1 FROM alvo WHERE substituida) THEN 'substituida'
 		              WHEN $3::text = 'leitura' AND EXISTS (SELECT 1 FROM alvo WHERE pode) THEN 'limite'
 		              ELSE 'ciclo_fechado' END`, e.ID, e.PalhetaID, e.Tipo, e.OcorridoEm, string(dados)).Scan(&status)
 		switch {
@@ -521,6 +528,8 @@ func (a *App) demoEventos(w http.ResponseWriter, r *http.Request) {
 			saida = append(saida, resultadoEvento{e.ID, "erro", "falha ao gravar"})
 		case status == "sem_palheta":
 			saida = append(saida, resultadoEvento{e.ID, "rejeitado", "palheta não encontrada"})
+		case status == "substituida":
+			saida = append(saida, resultadoEvento{e.ID, "rejeitado", "palheta substituída, sem contagem"})
 		case status == "limite":
 			saida = append(saida, resultadoEvento{e.ID, "rejeitado", "a palheta já tem 3 contagens"})
 		case status == "ciclo_fechado":
@@ -643,7 +652,7 @@ func (a *App) demoRecuperacoes(w http.ResponseWriter, r *http.Request) {
 	  b AS (SELECT p.*, c.numero ciclo_origem, c.ano ano_origem, c.id origem FROM demo.v_palheta p JOIN demo.ciclo c ON c.id = p.ciclo_id WHERE c.status = 'fechado')
 	  SELECT json_build_object(
 	    'pendentes', COALESCE((SELECT json_agg(x ORDER BY x.ds, x.bairro, x.ordem) FROM b x WHERE x.origem = (SELECT id FROM u) AND (x.situacao IS NULL OR x.situacao IN ('fechado', 'recusado'))), '[]'),
-	    'recuperadas', COALESCE((SELECT json_agg(x ORDER BY x.ds, x.bairro, x.ordem) FROM b x WHERE x.situacao = 'recuperada' AND (x.ovos IS NULL OR x.devolucao IS NOT NULL OR x.contagens < 3)), '[]'))::text`)
+	    'recuperadas', COALESCE((SELECT json_agg(x ORDER BY x.ds, x.bairro, x.ordem) FROM b x WHERE x.recuperada_para_contagem AND (x.ovos IS NULL OR x.devolucao IS NOT NULL OR x.contagens < 3)), '[]'))::text`)
 }
 
 // demoBairros lista os bairros do ciclo, para o celular baixar só a rota necessária.
