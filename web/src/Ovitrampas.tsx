@@ -2,6 +2,7 @@ import { Fragment } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { api, num } from "./api";
 import { useVisual } from "./estado";
+import ContextoJanelas from "./ContextoJanelas";
 import GraficoLinhas from "./GraficoLinhas";
 import { carregarNomesHexagono, nomeHexagono } from "./hexagonos";
 import MapaOvt, { SITUACAO, useValoresOvt, type UnidadeSelecionada } from "./MapaOvt";
@@ -179,6 +180,7 @@ export default function Ovitrampas() {
         <SerieUnidade unidade={sel} indicador={indicador} cicloId={r.ciclo.id} />
         {sel.nivel !== "municipio" && <button type="button" class="vig-voltar" onClick={() => setSel(RECIFE)}>‹ Voltar para Recife na evolução</button>}
       </div>
+      <ContextoJanelas instalacao={r.ciclo.instalacao} coleta={r.ciclo.coleta} unidade={sel} />
       <MapaCalor indicador={indicador} cicloId={r.ciclo.id} distrito={distrito} naMalha={visual === "hexagonos"} />
       <p class="fonte">Fonte: planilhas da GEVACZ · ciclo na versão {r.ciclo.versao} · cada nível recalcula o indicador a partir das palhetas, sem média de médias. Palhetas recuperadas ficam fora do cálculo.</p>
     </div>

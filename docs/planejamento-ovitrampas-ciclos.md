@@ -706,7 +706,7 @@ A O45 criou `GET /api/v1/unidades/{chuva|temperatura|abastecimento}/{data}`, com
 | O18 | Agregar por hexágono, bairro, DS e município | `feat/ovt-territorio` | Concluída: processamento 251, totais fechados nos 60 ciclos em todos os níveis |
 | O19 | Cruzar clima, abastecimento e EDLs no período de exposição | `feat/ovt-contexto` | Concluída: processamento 266, lacunas identificadas e sem estimativa. Republicar após a carga histórica |
 | O20 | Integrar a etapa aos motores | `feat/ovt-motor` | Concluída: etapa `ovitrampas_gold`, publicação atômica e republicação automática quando os dados mudam |
-| O52 | Calcular as janelas de contexto antes da instalação | `feat/ovt-janelas-contexto` | Gold publica chuva, temperatura e abastecimento na exposição, nos 14 dias antes e de 15 a 28 dias antes, com validação e republicação automática |
+| O52 | Calcular as janelas de contexto antes da instalação | `feat/ovt-janelas-contexto` | Concluída sob demanda pela API de unidades, sem nova tabela no gold. Publicar no gold fica para quando o painel de Relações precisar da série completa. Prazos biológicos ainda a confirmar |
 | O42 | Reprocessar os ciclos afetados por correção de local | `feat/ovt-reprocessamento` | Concluída: correção move o histórico, mudança preserva o passado e só os ciclos alterados sobem de versão, com testes de ponta a ponta |
 
 ### Fase 4. Painéis
@@ -733,7 +733,7 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 | O59 | Localizar os 12 pontos de EDL sem posição | `fix/edl-locais` | Candidatos aprovados e gravados com backup |
 | O60 | Validar a cobertura da rede com a GEVACZ | `analise/cobertura-rede` | Lacunas explicadas e avisadas no painel |
 | O61 | Revisar o critério de elevação sustentada | `fix/criterio-elevacao` | Picos não elevam a própria base, com efeito aceito pela GEVACZ |
-| O53 | Mostrar as três janelas de contexto em Ovitrampas e Visão geral | `feat/contexto-janelas` | Bloco lado a lado segue ciclo e território, compara com o normal da época e não afirma causa |
+| O53 | Mostrar as três janelas de contexto em Ovitrampas e Visão geral | `feat/contexto-janelas` | Concluída: bloco lado a lado segue ciclo e território e não afirma causa. Comparação com o normal da época adiada, pois há só 3 anos de dados |
 | O49 | Criar o painel de relações | `feat/painel-relacoes` | Filtros de indicador, contexto, janela e território; dispersão, comparação das 3 defasagens descontando a sazonalidade e estratificação por distrito, identificadas como associação |
 | O50 | Fechar a auditoria de acessibilidade e o teste dos 5 segundos | `chore/auditoria-paineis` | Todos os painéis passam, com resultado registrado no racional |
 | O51 | Avaliar casos abertos por bairro | `analise/casos-bairro` | Uso agregado, sem dados pessoais, decidido e documentado |

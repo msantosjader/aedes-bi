@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api, dataBR, num } from "./api";
 import { useVisual } from "./estado";
 import GraficoLinhas from "./GraficoLinhas";
+import ContextoJanelas from "./ContextoJanelas";
 import Kpi from "./Kpi";
 import { ressalvas, subtitulo, titulo, type Prioridade, type ResumoVigilancia } from "./narrativa";
 import MapaOvt, { SITUACAO } from "./MapaOvt";
@@ -80,9 +81,10 @@ export default function VisaoGeral() {
             <tbody>{r.distritos.map((d) => <tr key={d.id}><th scope="row">{d.nome}</th><td class="n">{fx(d.ido)}</td><td class="n">{formatarVariacao(d.variacao_pct === null ? null : Number(d.variacao_pct))}</td><td class="n">{fx(d.cobertura)}%</td></tr>)}</tbody></table></div>
         </section>
       </div>
+      <ContextoJanelas instalacao={r.ciclo.instalacao} coleta={r.ciclo.coleta} unidade={{ nivel: "municipio", id: 2611606, nome: "Recife" }} />
       <div class="vig-duas iguais">
         <section class="cartao" aria-label="O que considerar"><h2>Antes de concluir</h2><ul class="vig-lista">{avisos.map((a) => <li key={a}>{a}</li>)}<li>Palhetas recuperadas ficam fora do cálculo, por isso o IDO pode diferir dos resumos da GEVACZ.</li></ul></section>
-        <section class="cartao" aria-label="O que fazer"><h2>O que fazer com isso</h2><ul class="vig-lista"><li><b>Agir:</b> inspecionar os bairros prioritários e intensificar as ações em raio de 200 m (Nota Técnica nº 3/2025, item 4.29).</li><li><b>Acompanhar:</b> o bairro sai da prioridade quando o IDO volta a menos de 25% acima da própria média recente.</li>{r.contexto && <li><b>Contexto:</b> entre a instalação e a coleta ({dataBR(r.ciclo.instalacao)} a {dataBR(r.ciclo.coleta)}), houve {num(r.contexto.chuva_mm, 0)} mm de chuva e {num(r.contexto.tmed_c)} °C de média. As semanas anteriores à instalação ainda não entram nesta leitura, e o contexto não explica a variação sozinho.</li>}</ul></section>
+        <section class="cartao" aria-label="O que fazer"><h2>O que fazer com isso</h2><ul class="vig-lista"><li><b>Agir:</b> inspecionar os bairros prioritários e intensificar as ações em raio de 200 m (Nota Técnica nº 3/2025, item 4.29).</li><li><b>Acompanhar:</b> o bairro sai da prioridade quando o IDO volta a menos de 25% acima da própria média recente.</li><li><b>Contexto:</b> compare o antes e o durante no quadro acima. Ele não explica a variação sozinho.</li></ul></section>
       </div>
       <p class="fonte">Fonte: planilhas da GEVACZ · ciclo na versão {r.ciclo.versao} · IPO {fx(m.ipo)}% · IDV {fx(m.idv)}.</p>
     </div>

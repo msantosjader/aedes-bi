@@ -165,6 +165,24 @@ export function pendenciasOperacao(r: ResumoOperacao) {
   return saida;
 }
 
+const somarDias = (s: string, n: number) => new Date(Date.parse(`${s.slice(0, 10)}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
+/** Três janelas fixas, contadas da instalação. Elas são definidas antes de olhar o resultado. */
+export function janelasDoCiclo(instalacao: string, coleta: string) {
+  const i = instalacao.slice(0, 10), c = coleta.slice(0, 10);
+  const dias = Math.round((Date.parse(`${c}T00:00:00Z`) - Date.parse(`${i}T00:00:00Z`)) / 86400000) + 1;
+  return [
+    { chave: "anterior", nome: "15 a 28 dias antes", de: somarDias(i, -28), ate: somarDias(i, -15), dias: 14 },
+    { chave: "recente", nome: "14 dias antes", de: somarDias(i, -14), ate: somarDias(i, -1), dias: 14 },
+    { chave: "exposicao", nome: "Exposição", de: i, ate: c, dias },
+  ];
+}
+
+export function tituloJanelas(nome: string, recente: number | null, exposicao: number | null) {
+  if (recente === null || exposicao === null) return `${nome} não tem chuva completa nas janelas deste ciclo.`;
+  return `${nome} teve ${inteiro(Math.round(recente))} mm de chuva nos 14 dias antes da instalação e ${inteiro(Math.round(exposicao))} mm durante a exposição.`;
+}
+
 export type LeituraCiclo = { ano: number; ciclo: number; ciclo_id: number; palhetas: number; examinadas: number; recuperadas: number; sem_acesso: number; extraviadas: number; sem_informacao: number };
 
 /** Palheta fora do cálculo é perda de amostra, e não queda de infestação. */
