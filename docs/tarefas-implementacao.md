@@ -37,8 +37,8 @@ docker compose build app && docker compose up -d --no-deps app
 | C04 | Três visões em `Mapa` | C02 | Concluído |
 | C05 | Ranking de Ovitrampas nas três visões | C03 | Concluído |
 | C06 | Conferir Visão geral e EDLs nas três visões | C03 | Concluído |
-| C07 | Linha de detalhe no mapa de calor | C00 | A fazer |
-| C08 | Clique do mapa de calor abre a linha | C07 | A fazer |
+| C07 | Linha de detalhe no mapa de calor | C00 | Concluído |
+| C08 | Clique do mapa de calor abre a linha | C07 | Concluído |
 | C09 | Inventário dos títulos | C00 | A fazer |
 | C10 | Títulos de Visão geral e Ovitrampas | C09 | A fazer |
 | C11 | Títulos de Operação e EDLs | C09 | A fazer |

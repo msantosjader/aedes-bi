@@ -1,3 +1,4 @@
+import { Fragment } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { api, num } from "./api";
 import { useVisual } from "./estado";
@@ -83,10 +84,12 @@ function SerieUnidade({ unidade, indicador, cicloId }: { unidade: UnidadeSelecio
   </section>;
 }
 
-function MapaCalor({ indicador, cicloId, distrito, sel, onEscolher, naMalha }: { naMalha: boolean; indicador: Indicador; cicloId: number; distrito: { id: number; nome: string } | null; sel: UnidadeSelecionada; onEscolher: (u: UnidadeSelecionada) => void }) {
+function MapaCalor({ indicador, cicloId, distrito, naMalha }: { naMalha: boolean; indicador: Indicador; cicloId: number; distrito: { id: number; nome: string } | null }) {
   const [c, setC] = useState<Calor | null>(null);
   const [janela, setJanela] = useState<12 | 24>(12);
   const [ordem, setOrdem] = useState<"nome" | "ciclos">("nome");
+  const [aberto, setAberto] = useState<number | null>(null);
+  useEffect(() => setAberto(null), [distrito?.id]);
   const [dica, setDica] = useState<{ x: number; y: number; texto: string } | null>(null);
   useEffect(() => {
     let vivo = true;
@@ -114,11 +117,15 @@ function MapaCalor({ indicador, cicloId, distrito, sel, onEscolher, naMalha }: {
     <div class="calor-rolagem" tabIndex={0} role="region" aria-label="Tabela por bairro e ciclo">
       <table class="calor" style={{ "--ciclos": ciclos.length } as any}><caption class="sr-only">{ind.nome} por bairro nas colunas de ciclo</caption>
         <thead><tr><th scope="col" rowSpan={2} class="canto" aria-sort={ordem === "nome" ? "ascending" : "none"}><button type="button" class="ordenar" onClick={() => setOrdem("nome")}>Bairro{ordem === "nome" ? " ↑" : ""}</button></th>{anos.map((a) => <th key={a.ano} scope="colgroup" colSpan={a.n}>{a.ano}</th>)}<th scope="col" rowSpan={2} class="total" aria-sort={ordem === "ciclos" ? "descending" : "none"}><button type="button" class="ordenar" onClick={() => setOrdem("ciclos")}>Ciclos{ordem === "ciclos" ? " ↓" : ""}<br />({ind.nome} {corte})</button></th></tr><tr>{ciclos.map((x) => <th key={x.id} scope="col" title={`Ciclo ${x.numero} de ${x.ano}`}>{x.numero}</th>)}</tr></thead>
-        <tbody onPointerMove={moverDica} onPointerLeave={() => setDica(null)}>{linhas.map(({ l, total }) => <tr key={l.id} class={sel.nivel === "bairro" && sel.id === l.id ? "selecionado" : ""}>
-          <th scope="row"><button type="button" onClick={() => onEscolher({ nivel: "bairro", id: l.id, nome: l.nome })}>{l.nome}</button></th>
+        <tbody onPointerMove={moverDica} onPointerLeave={() => setDica(null)}>{linhas.map(({ l, total }) => <Fragment key={l.id}><tr class={aberto === l.id ? "selecionado" : ""}>
+          <th scope="row"><button type="button" aria-expanded={aberto === l.id} aria-label={`${aberto === l.id ? "Fechar" : "Abrir"} evolução de ${l.nome}`} onClick={() => setAberto((a) => (a === l.id ? null : l.id))}><span aria-hidden="true">{aberto === l.id ? "▾" : "▸"}</span> {l.nome}</button></th>
           {l[indicador].slice(inicio).map((v, k) => { const i = inicio + k, n = l.n[i] ?? 0, texto = v === null ? "sem dado" : `${fx(v)}${ind.sufixo}, n ${n}`, fundo = v === null ? COR_SEM_DADO : corDe(Number(v), ind.escala); return <td key={i} class={v !== null && n < AMOSTRA_MINIMA ? "baixa" : ""} style={{ background: fundo }} data-dica={`${l.nome}, ciclo ${c.ciclos[i].numero} de ${c.ciclos[i].ano}: ${v === null ? "sem dado" : `${ind.nome} ${fx(v)}${ind.sufixo}, n ${n}`}`}><span class="sr-only">{texto}</span></td>; })}
           <td class="total">{total}</td>
-        </tr>)}</tbody>
+        </tr>
+        {aberto === l.id && <tr class="calor-detalhe"><td colSpan={ciclos.length + 2}><div>
+          <button type="button" class="fechar" aria-label={`Fechar evolução de ${l.nome}`} onClick={() => setAberto(null)}>×</button>
+          <SerieUnidade unidade={{ nivel: "bairro", id: l.id, nome: l.nome }} indicador={indicador} cicloId={cicloId} />
+        </div></td></tr>}</Fragment>)}</tbody>
       </table>
     </div>
     {dica && <div class="dica-calor" role="status" style={{ left: `${Math.min(dica.x + 12, innerWidth - 300)}px`, top: `${dica.y + 14}px` }}>{dica.texto}</div>}
@@ -169,7 +176,7 @@ export default function Ovitrampas() {
         <SerieUnidade unidade={sel} indicador={indicador} cicloId={r.ciclo.id} />
         {sel.nivel !== "municipio" && <button type="button" class="vig-voltar" onClick={() => setSel(RECIFE)}>‹ Voltar para Recife na evolução</button>}
       </div>
-      <MapaCalor indicador={indicador} cicloId={r.ciclo.id} distrito={distrito} sel={sel} onEscolher={escolher} naMalha={visual === "hexagonos"} />
+      <MapaCalor indicador={indicador} cicloId={r.ciclo.id} distrito={distrito} naMalha={visual === "hexagonos"} />
       <p class="fonte">Fonte: planilhas da GEVACZ · ciclo na versão {r.ciclo.versao} · cada nível recalcula o indicador a partir das palhetas, sem média de médias. Palhetas recuperadas ficam fora do cálculo.</p>
     </div>
   );
