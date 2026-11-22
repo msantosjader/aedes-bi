@@ -6,6 +6,7 @@ import { useCiclo, useRaioProximidade, useVisual } from "./estado";
 import ContextoJanelas from "./ContextoJanelas";
 import GraficoLinhas from "./GraficoLinhas";
 import { carregarNomesHexagono, nomeHexagono } from "./hexagonos";
+import Ocorrencias from "./Ocorrencias";
 import MapaOvt, { SITUACAO, useValoresOvt, type UnidadeSelecionada } from "./MapaOvt";
 import { avisoCoberturaDistrito, tituloCalor, tituloRanking, type ResumoVigilancia } from "./narrativa";
 import { AMOSTRA_MINIMA, COR_SEM_DADO, corDe, INDICADORES, rotulosEscala, type Indicador } from "./visual";
@@ -147,6 +148,8 @@ export default function Ovitrampas() {
   const [sel, setSel] = useState<UnidadeSelecionada>(RECIFE);
   const [recuperadas, setRecuperadas] = useState(false);
   const [cenario, setCenario] = useState<PontoSerie[]>([]);
+  const [visao, setVisao] = useState<"indicadores" | "ocorrencias">("indicadores"), [temDemo, setTemDemo] = useState(false);
+  useEffect(() => { let vivo = true; fetch("/api/v1/demo/estado").then((x) => { if (vivo) setTemDemo(x.ok); }).catch(() => { if (vivo) setTemDemo(false); }); return () => { vivo = false; }; }, []);
   useEffect(() => { if (!recuperadas) return; let vivo = true; api<PontoSerie[]>("/api/v1/ovitrampas/serie?recuperadas=1").then((x) => { if (vivo) setCenario(x); }).catch(() => { if (vivo) setCenario([]); }); return () => { vivo = false; }; }, [recuperadas]);
   const { visual, distrito: distritoAberto, setDistrito } = useVisual();
   const distrito = visual === "distritos" ? distritoAberto : null;
@@ -170,11 +173,13 @@ export default function Ovitrampas() {
     <div class="pagina vigilancia">
       <header class="vig-topo ovt-topo">
         <div><p class="vig-sobre">Ovitrampas em Recife · ciclo {r.ciclo.numero} de {r.ciclo.ano} · {num(r.municipio.examinadas, 0)} de {num(r.municipio.palhetas, 0)} palhetas examinadas</p><h1>Ovitrampas por território</h1></div>
-        <div class="ovt-controles">
+        {visao === "indicadores" && <div class="ovt-controles">
           <div class="janelas" role="group" aria-label="Indicador">{LISTA.map((k) => <button key={k} class={k === indicador ? "ativo" : ""} aria-pressed={k === indicador} title={INDICADORES[k].explica} onClick={() => setIndicador(k)}>{INDICADORES[k].nome}</button>)}</div>
           <label class="check-recuperadas"><input type="checkbox" checked={recuperadas} onChange={(e) => setRecuperadas((e.target as HTMLInputElement).checked)} />Incluir recuperadas</label>
-        </div>
+        </div>}
       </header>
+      {temDemo && <nav class="ovt-visoes" aria-label="Visões de ovitrampas">{([["indicadores", "Indicadores"], ["ocorrencias", "Ocorrências"]] as const).map(([k, n]) => <button type="button" key={k} class={visao === k ? "ativa" : ""} aria-pressed={visao === k} onClick={() => setVisao(k)}>{n}</button>)}</nav>}
+      {temDemo && visao === "ocorrencias" ? <Ocorrencias cicloId={r.ciclo.id} /> : <>
       {recuperadas && <p class="aviso-recuperadas" role="status"><b>Cenário com recuperadas.</b> {num(r.municipio.recuperadas_com_contagem, 0)} palhetas contadas neste ciclo entram no cálculo{oficial !== null && recife !== null ? `: ${ind.nome} de ${fx(oficial)}${ind.sufixo} oficial para ${fx(recife)}${ind.sufixo}` : ""}. A classificação de prioridade continua a oficial.</p>}
       {indicador === "ipo" && <p class="aviso-cobertura">O IPO é oficial, mas está saturado em Recife: 84% das unidades têm 100%. Para priorizar territórios, use o IDO.</p>}
       <div class="vig-corpo">
@@ -188,6 +193,7 @@ export default function Ovitrampas() {
       <ContextoJanelas instalacao={r.ciclo.instalacao} coleta={r.ciclo.coleta} unidade={sel} />
       <MapaCalor recuperadas={recuperadas} indicador={indicador} cicloId={r.ciclo.id} distrito={distrito} naMalha={visual === "hexagonos"} />
       <p class="fonte">Fonte: planilhas da GEVACZ · ciclo na versão {r.ciclo.versao} · cada nível recalcula o indicador a partir das palhetas, sem média de médias. Palhetas recuperadas ficam fora do cálculo.</p>
+      </>}
     </div>
     </>
   );
