@@ -810,6 +810,7 @@ A ordem vigente, com as tarefas O52 a O62, está em [`plano-proximas-etapas.md`]
 | Quem aprova leituras | Decidido em 22/11/2026: o gestor confere nesta primeira versão | O31 |
 | Quem abre, fecha e reabre ciclos | Decidido em 22/11/2026: perfil gestor | O26 a O33 |
 | Implantação | Decidido em 22/11/2026: todos os DS juntos, sem piloto em um DS | O35 |
+| Destino dos registros do app | Decidido em 22/11/2026: após o login, fechar o ciclo publica em `vig` e `gold`, com planilha em paralelo nos primeiros 2 ou 3 ciclos | O26, O32 e O35 |
 | Publicação do ciclo | Parcial por DS, consolidado com os 8 fechados | Antes da O32 |
 | Uso em campo | Decidido em 22/11/2026: web instalável, leve e com funcionamento offline obrigatório | O63 e O64 |
 | Autorização da carga histórica | Somente após a conciliação | Na O15 |
