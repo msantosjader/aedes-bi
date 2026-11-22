@@ -29,6 +29,7 @@ class CelulaCiclo:
     ovos_texto: str | None
     observacao: str
     alerta: str | None = None
+    coluna_data: int | None = None
 
 
 @dataclass(frozen=True)
@@ -67,6 +68,7 @@ class LinhaLonga:
     envio_ds: date | None
     ovos: float | None
     observacao: str
+    colunas: tuple[int, int, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -162,7 +164,7 @@ def linhas_largas(linhas: list[list], arquivo: str, aba: str, ano: int, distrito
             if valor is None and bruto_data in ("", None) and data_de(bruto_ovos) and numero(valores[inicio + 2]) is not None:
                 valor, ovos, observacao, alerta = data_de(bruto_ovos), numero(valores[inicio + 2]), "", "colunas_deslocadas"
             ciclos.append(CelulaCiclo(c + 1, valor, None if valor else texto(bruto_data) or None, ovos,
-                                      None if ovos is not None else texto(bruto_ovos) or None, observacao.upper(), alerta))
+                                      None if ovos is not None else texto(bruto_ovos) or None, observacao.upper(), alerta, inicio))
         saida.append(LinhaLarga(arquivo, aba.strip(), i + 1, ano, distrito, bairro_atual, texto(valores[coluna_agente]),
                                 texto(valores[coluna_qt]), identificador, tuple(ciclos)))
     return saida
@@ -201,7 +203,8 @@ def ler_longo(conteudo: bytes, arquivo: str) -> list[LinhaLonga]:
                                     texto(v("BAIRRO")), texto(v("BAIRRO_AREA")), texto(v("AGENTE / MATRICULA")),
                                     texto(v("QT")), identificador, data_de(v("DT_COLETA")), data_de(v("DT_ENTREGA_APOIO")),
                                     data_de(v("DT_ENTREGA_LAB")), data_de(v("DT_LEITURA")), texto(v("NM_TEC_LAB")),
-                                    data_de(v("DT_DIG")), data_de(v("DT_ENVIO_DS")), numero(v("N_OVOS")), texto(l[obs]).upper()))
+                                    data_de(v("DT_DIG")), data_de(v("DT_ENVIO_DS")), numero(v("N_OVOS")), texto(l[obs]).upper(),
+                                    (posicao["DT_COLETA"], posicao["N_OVOS"], obs)))
         return saida
     finally:
         livro.close()
