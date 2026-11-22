@@ -35,7 +35,7 @@ export default function Preparo() {
   const tmax = d.clima.length ? Math.max(...d.clima.map((x) => Number(x.tmax))) : null;
   return <section class="cartao preparo" aria-label="Preparar a equipe">
     <details class="preparo-detalhes" open>
-      <summary><span><b>Clima e abastecimento para preparar a equipe</b><small>Últimos 7 dias: {num(chuvaObservada, 1)} mm de chuva observada ({d.chuva_observada.length} de 7 dias com dados). Próximos 7 dias: {num(chuva, 1)} mm previstos{d.agua.pct_hoje === null ? "." : `; hoje, ${num(d.agua.pct_hoje, 0)}% das unidades atendidas têm interrupção programada.`}</small></span></summary>
+      <summary><span><b>Clima e abastecimento para o trabalho de campo</b><small>Últimos 7 dias: {num(chuvaObservada, 1)} mm de chuva observada ({d.chuva_observada.length} de 7 dias com dados). Próximos 7 dias: {num(chuva, 1)} mm previstos{d.agua.pct_hoje === null ? "." : `; hoje, ${num(d.agua.pct_hoje, 0)}% das unidades atendidas têm interrupção programada.`}</small></span></summary>
       <div class="preparo-corpo">
       <div class="preparo-clima-titulos"><h3 id="preparo-prev-title">Previsão para os próximos 7 dias</h3><h3 id="preparo-observado-title">Chuva observada</h3></div>
       <div class="preparo-clima">
