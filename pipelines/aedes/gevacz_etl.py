@@ -19,7 +19,7 @@ from .comum import conectar
 from .gevacz_cadastro import Posicao, _bairros_oficiais, resolver_posicoes
 from .gevacz_leitores import Fonte, LinhaGeorreferenciamento, LinhaLarga, LinhaLonga, PontoShapefile
 from .gevacz_normaliza import normalizar_bairro, normalizar_codigo, texto_chave
-from .gevacz_simulacao import (Registro, _distritos_oficiais, planejar, preparar_registros, registros_largos,
+from .gevacz_simulacao import (Registro, _distritos_oficiais, em_ordem, planejar, preparar_registros, registros_largos,
                                registros_longos)
 from .pessoas import Pessoa, consolidar, separar
 from .procedencia import VERSAO_REGRAS, processamento
@@ -78,7 +78,7 @@ def aplicar_decisoes(registros: list[Registro], posicoes: dict[str, Posicao], de
         if decisao:
             if "n_ovos" in decisao:
                 n = int(decisao["n_ovos"])
-                r = replace(r, status=replace(r.status, situacao="lida", resultado="realizada", n_ovos=n, examinada=True, positiva=n > 0,
+                r = replace(r, status=replace(r.status, situacao="lida", resultado="realizada", n_ovos=n, examinada=not r.status.recuperada, positiva=n > 0 and not r.status.recuperada,
                                               destino="aceito", motivo=None, regras=r.status.regras + ("decisao_manual",)))
             if "data_coleta" in decisao:
                 valor = date.fromisoformat(str(decisao["data_coleta"]))
@@ -163,8 +163,9 @@ def montar_plano(largas: list[LinhaLarga], longas: list[LinhaLonga], geo: list[L
         codigo = normalizar_codigo(linha.id_original)
         if codigo:
             cadastro[codigo.codigo] = linha
-    agentes = consolidar(r.agente for r in registros if r.agente)
-    tecnicos = consolidar(r.tecnico for r in registros if r.tecnico)
+    ordenados = em_ordem(registros)
+    agentes = consolidar(r.agente for r in ordenados if r.agente)
+    tecnicos = consolidar(r.tecnico for r in ordenados if r.tecnico)
     linhas_stg = ([(l.arquivo, l.aba, l.linha, asdict(l)) for l in largas] + [(l.arquivo, l.aba, l.linha, asdict(l)) for l in longas]
                   + [(l.arquivo, l.aba, l.linha, asdict(l)) for l in geo] + [(p.arquivo, "", p.indice, asdict(p)) for p in pontos])
     return Plano(registros, posicoes, mapa_geo, mapa_longas, cadastro, originais, id_por_linha, agentes, tecnicos, linhas_stg,

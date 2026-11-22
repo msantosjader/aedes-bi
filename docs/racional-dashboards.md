@@ -146,7 +146,7 @@ A tarefa do leitor define o gráfico (Munzner; AVD, aula 5).
 - **Taxa com amostra visível:** o número de armadilhas (n) aparece junto do valor.
 - **Amostra baixa:** unidades com menos de 3 armadilhas recebem hachura, sem serem escondidas.
 - **Sem armadilha não é zero.** Na medição atual, cerca de 158 dos 401 hexágonos não têm ovitrampa, e 8 bairros do DS IV estão sem cobertura em 2026. O DS IV deve ser lido com esse aviso.
-- **Recuperadas no cálculo:** seguem o critério da GEVACZ. O painel informa quantas entraram em cada ciclo, porque ficaram fora do período correto de coleta.
+- **Recuperadas fora do cálculo (D20):** o painel informa quantas ficaram de fora em cada ciclo, porque o IDO pode diferir dos resumos da GEVACZ.
 - **Correlação não é causa.** Relações com chuva, água ou EDLs são chamadas de associação, e proximidade de EDL não prova eficácia.
 - **Paradoxo de Simpson:** toda relação no painel analítico pode ser estratificada por distrito (apostila, 2.7.2).
 - **Procedência visível:** cada painel informa fonte, atualização e versão do ciclo.
@@ -239,4 +239,4 @@ Um painel só é concluído quando:
 | V13 | Relações são associação e podem ser estratificadas | Simpson e limitação dos dados |
 | V14 | Sem dados pessoais nos painéis | LGPD e residências |
 | V15 | Acessibilidade é critério de pronto | AVD, Unidade V |
-| V16 | Palhetas recuperadas com contagem entram em IPO, IDO e IDV, e o painel informa quantas são | Critério da GEVACZ, com o tema em discussão |
+| V16 | Palhetas recuperadas ficam fora de IPO, IDO e IDV, e o painel informa quantas são | Decisão D20: fora do período de coleta e sem manutenção |
