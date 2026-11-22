@@ -109,3 +109,11 @@ deployments:
     concurrency_limit: 1
     schedules: []
     parameters: { modo: simulacao }
+
+  - name: manual-edl
+    description: Importa as EDLs da GEVACZ. Por padrão ensaia e desfaz; a carga real exige autorização.
+    entrypoint: aedes/flows.py:fluxo_gevacz_edl
+    work_pool: { name: aedes, work_queue_name: transform }
+    concurrency_limit: 1
+    schedules: []
+    parameters: { modo: simulacao }

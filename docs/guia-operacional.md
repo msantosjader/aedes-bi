@@ -159,8 +159,9 @@ O plano, as regras e as tarefas estão em [planejamento de ovitrampas](planejame
 | Simulação completa | `python -m aedes.gevacz_simulacao --saida <pasta>` | Relatórios locais |
 | Conciliação | `python -m aedes.gevacz_conciliacao --saida <pasta>` | Relatórios locais |
 | Ensaio do ETL | `python -m aedes.gevacz_etl` | Grava e desfaz |
+| Ensaio das EDLs, após a migração 048 | `python -m aedes.gevacz_edl --saida <pasta>` | Grava, desfaz e gera a lista de conferência |
 
-- O deployment `gevacz-etl/manual` não tem agendamento e executa o ensaio por padrão.
+- Os deployments `gevacz-etl/manual` e `gevacz-edl/manual-edl` não têm agendamento e executam o ensaio por padrão.
 - A carga real exige autorização explícita, `AEDES_VERSAO` e todas as verificações aprovadas.
 - Faça backup completo do banco antes da primeira carga, porque leituras e histórico não podem ser apagados.
 - Relatórios com dados operacionais ficam em `base/ovitrampas/`, fora do Git.

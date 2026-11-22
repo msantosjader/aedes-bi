@@ -185,6 +185,16 @@ def fluxo_gevacz_etl(modo: str = "simulacao", autorizacao: str | None = None) ->
     return r
 
 
+@flow(name="gevacz-edl")
+def fluxo_gevacz_edl(modo: str = "simulacao", autorizacao: str | None = None) -> dict:
+    """Por padrão ensaia e desfaz. A carga real das EDLs exige autorização explícita."""
+    from . import gevacz_edl
+
+    r = gevacz_edl.executar(modo, autorizacao)
+    get_run_logger().info("EDLs GEVACZ: %s", {k: v for k, v in r.items() if k != "relatorio"})
+    return r
+
+
 @flow(name="importacao-historica")
 def fluxo_importacao(importacao_id: int) -> dict:
     r = importacao.executar(importacao_id, str(contexto.id) if contexto.id else None)

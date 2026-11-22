@@ -221,7 +221,8 @@ As regras completas estão no [plano de ovitrampas](planejamento-ovitrampas-cicl
 - Palheta recuperada **não entra nos indicadores** (D20).
 - Data incompatível com o ciclo recebe a data das vizinhas ou do calendário, com confiança baixa e original preservado. Recuperada mantém a data digitada.
 - Fechado ou extraviado com ovos mantém a contagem, com alerta. Registro sem contagem fica como sem leitura.
-- O total de EDLs é o da planilha, 1.431. Sem histórico de instalação e retirada, nenhuma data é estimada.
+- O resumo da planilha informa 1.431 EDLs distribuídas por 379 pontos; a quantidade é informação agregada do ponto, sem exigir um cadastro por armadilha.
+- Sem histórico confirmado, não se estima a data de ativação do ponto nem datas de instalação ou retirada.
 - Aprovação de leituras e fechamento de ciclo serão definidos junto com perfis e login.
 
 ## D19. Racional dos dashboards
@@ -244,3 +245,17 @@ As decisões de visualização, seus motivos e fontes ficam em [racional dos das
 ## D21. Nomes diferentes na mesma matrícula
 
 **Decisão de Jader Santos, em 21/11/2026.** A pessoa é registrada pela matrícula e pelo nome da primeira ocorrência cronológica. As demais grafias ficam em `org.pessoa_alias` e podem ser ajustadas depois.
+
+## D22. Operação das EDLs por ponto estratégico
+
+**Decisão de Jader Santos, em 22/11/2026.** O ponto estratégico é a unidade de cadastro e acompanhamento. A quantidade de EDLs é agregada e informativa; não é necessário cadastrar ou identificar cada armadilha individualmente.
+
+- Cada visita registra data, resultado, observações, quantidade total encontrada e quantidade ativa. Visitas não realizadas por imóvel fechado, falta de acesso ou recusa não recebem contagens.
+- A quantidade observada em cada visita preserva o retrato daquele dia. A visita realizada mais recente atualiza a quantidade atual do ponto; visitas antigas inseridas depois não substituem um retrato mais recente.
+- Reparos, trocas, aumentos, reduções, perdas e extravios são eventos vinculados à visita, com quantidade e detalhe. A quantidade ativa observada permite acompanhar se itens com problema voltaram à operação.
+- A variação entre visitas é calculada na consulta (`vig.edl_visita_variacao`), para continuar correta quando uma visita antiga é inserida depois.
+- Eventos com quantidade só podem ser ligados a visitas realizadas.
+- A data de ativação pertence ao ponto estratégico e só é preenchida com fonte confirmada.
+- O prazo de manutenção de 30 dias é calculado por ponto a partir da última visita de manutenção realizada. Visita sem acesso não conta como manutenção.
+- Na carga, a aba distrital define identidade, categoria e quantidade. A posição vem do shapefile quando há ligação, e da aba quando não há. Linhas abaixo de `RETIRADO` não são pontos ativos.
+- `vig.edl_unidade` e `vig.edl_manutencao` ficam como estrutura legada por unidade; o fluxo operacional por ponto usa `vig.edl_visita` e `vig.edl_evento`.
