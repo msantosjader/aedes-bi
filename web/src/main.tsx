@@ -10,6 +10,7 @@ import { alternarTema, useTema } from "./tema";
 import "./style.css";
 
 const Mapa = lazy(() => import("./Mapa"));
+const Clima = lazy(() => import("./Clima"));
 const VisaoGeral = lazy(() => import("./VisaoGeral"));
 const Ovitrampas = lazy(() => import("./Ovitrampas"));
 const Operacao = lazy(() => import("./Operacao"));
@@ -24,13 +25,13 @@ const Qualidade = lazy(() => import("./Qualidade"));
 const Relacoes = lazy(() => import("./Relacoes"));
 const OperacaoDemo = lazy(() => import("./OperacaoDemo"));
 
-const ANALISE = [["visao", "Visão geral"], ["ovitrampas", "Ovitrampas"], ["edls", "EDLs"], ["operacao", "Fluxo do ciclo"], ["chuva", "Chuva"], ["temperatura", "Temperatura"], ["abastecimento", "Abastecimento"], ["infodengue", "InfoDengue"], ["relacoes", "Relações"]] as const;
+const ANALISE = [["visao", "Visão geral"], ["ovitrampas", "Ovitrampas"], ["edls", "EDLs"], ["operacao", "Fluxo do ciclo"], ["clima", "Clima"], ["abastecimento", "Abastecimento"], ["infodengue", "InfoDengue"], ["relacoes", "Relações"]] as const;
 const PAINEIS = ANALISE.slice(1);
 const GRUPOS_MENU = [["Vigilância", PAINEIS.slice(0, 3)], ["Contexto", PAINEIS.slice(3)]] as const;
 const ADMIN = [["importar", "Importar", Importar], ["dados", "Dados", Dados], ["arquivos", "Arquivos", Arquivos], ["processamento", "Processamento", Processamento], ["qualidade", "Qualidade", Qualidade]] as const;
 const TRABALHO = [["painel", "Painel do ciclo"], ["ciclos", "Ciclos"], ["recebimento", "Recebimento"], ["laboratorio", "Laboratório"], ["conferencia", "Conferência"], ["pendencias", "Pendências"], ["manutencao", "Visitas às EDLs"]] as const;
 const CAMADAS = ["chuva", "temperatura", "abastecimento"];
-const VALIDAS: string[] = [...ANALISE.map((a) => a[0]), ...TRABALHO.map((a) => a[0]), "administracao", ...ADMIN.map((a) => a[0])];
+const VALIDAS: string[] = [...ANALISE.map((a) => a[0]), "chuva", "temperatura", ...TRABALHO.map((a) => a[0]), "administracao", ...ADMIN.map((a) => a[0])];
 const lerAba = () => {
   const h = location.hash.slice(1) === "arboviroses" ? "infodengue" : location.hash.slice(1);
   return VALIDAS.includes(h) ? h : "visao";
@@ -63,6 +64,7 @@ const ICONES: Record<string, string> = {
   operacao: "M4 6h10M18 6h2M4 12h3M11 12h9M4 18h12M20 18h0M14 4v4M7 10v4M16 16v4",
   edls: "M12 3l9 9-9 9-9-9zM12 8v8M8 12h8",
   chuva: "M7 16a4 4 0 0 1 .5-8 5.5 5.5 0 0 1 10.6 1.5A3.5 3.5 0 0 1 17 16M9 19l-1 2M13 18l-1 3M17 19l-1 2",
+  clima: "M7 16a4 4 0 0 1 .5-8 5.5 5.5 0 0 1 10.6 1.5A3.5 3.5 0 0 1 17 16M9 19l-1 2M13 18l-1 3M17 19l-1 2",
   temperatura: "M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z",
   abastecimento: "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z",
   infodengue: "M3 12h4l3-8 4 16 3-8h4",
@@ -102,14 +104,15 @@ function App() {
     return !r;
   });
   const secaoAdmin = ADMIN.find((a) => a[0] === aba);
-  const emPainel = PAINEIS.some((a) => a[0] === aba);
+  const emClima = aba === "clima" || aba === "chuva" || aba === "temperatura";
+  const emPainel = PAINEIS.some((a) => a[0] === aba) || emClima;
   const comLinhaTempo = emPainel && aba !== "ovitrampas" && aba !== "operacao" && aba !== "edls" && aba !== "relacoes";
   const infodengue = aba === "infodengue";
   const compesa = aba === "abastecimento";
   const [territorio, setTerritorio] = useTerritorio();
   const municipios = useMunicipios();
   const consulta = consultaTerritorio(territorio);
-  const cobertura: Record<string, FonteCobertura> = { chuva: "chuvas", temperatura: "clima", abastecimento: "compesa", infodengue: "infodengue" };
+  const cobertura: Record<string, FonteCobertura> = { clima: "clima", chuva: "chuvas", temperatura: "clima", abastecimento: "compesa", infodengue: "infodengue" };
   useEffect(() => {
     if (!comLinhaTempo) return;
     let vivo = true;
@@ -124,9 +127,9 @@ function App() {
   const semanaAtiva = meta && (meta.infodengue_ultima_semana ?? inicioSemana(meta.hoje));
   const max = infodengue ? semanaAtiva : meta?.max;
   const min = infodengue ? meta?.infodengue_inicio ?? semanaAtiva : meta?.min;
-  const atual = aba === "administracao" ? "Administração" : [...ANALISE, ...TRABALHO, ...ADMIN].find((a) => a[0] === aba)?.[1] ?? "Visão geral";
+  const atual = aba === "administracao" ? "Administração" : emClima ? "Clima" : [...ANALISE, ...TRABALHO, ...ADMIN].find((a) => a[0] === aba)?.[1] ?? "Visão geral";
   const item = (k: string, n: string, classe = "", ativo = k === aba) => (
-    <a key={k} href={`#${k}`} class={`${classe}${ativo ? " ativa" : ""}`} title={recolhido ? n : undefined} aria-current={k === aba ? "page" : undefined}>
+    <a key={k} href={`#${k}`} class={`${classe}${ativo ? " ativa" : ""}`} title={recolhido ? n : undefined} aria-current={ativo ? "page" : undefined}>
       <Icone d={ICONES[k]} /><span class="rotulo">{n}</span>
     </a>
   );
@@ -140,7 +143,7 @@ function App() {
         </div>
         <nav class="lateral-itens" aria-label="Análises">
           {item("visao", "Visão geral")}
-          {GRUPOS_MENU.map(([nome, itens]) => <div class="menu-secao" role="group" aria-label={nome} key={nome}><p class="lateral-secao rotulo">{nome}</p>{itens.map(([k, n]) => item(k, n))}</div>)}
+          {GRUPOS_MENU.map(([nome, itens]) => <div class="menu-secao" role="group" aria-label={nome} key={nome}><p class="lateral-secao rotulo">{nome}</p>{itens.map(([k, n]) => item(k, n, "", k === "clima" ? emClima : k === aba))}</div>)}
           {temDemo && <div class="menu-secao" role="group" aria-label="Operação"><p class="lateral-secao rotulo">Operação</p>{TRABALHO.map(([k, n]) => item(k, n))}<a href="/campo" title={recolhido ? "App de campo" : undefined}><Icone d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2" /><span class="rotulo">App de campo</span></a></div>}
         </nav>
         <nav class="lateral-admin" aria-label="Administração">{item("administracao", "Administração", "", aba === "administracao" || !!secaoAdmin)}</nav>
@@ -170,7 +173,7 @@ function App() {
             antes={<SeletorTerritorio valor={territorio} onChange={setTerritorio} municipios={municipios} cobertura={cobertura[aba]} />} />}
           {comLinhaTempo && !meta && erroMeta && <p class="alerta" role="alert">{erroMeta}</p>}
           <Suspense fallback={<p class="vazio">Carregando…</p>}>
-            {CAMADAS.includes(aba) ? <Mapa camada={aba as any} meta={meta} /> : aba === "visao" ? <VisaoGeral /> : aba === "ovitrampas" ? <Ovitrampas /> : aba === "operacao" ? <Operacao /> : aba === "edls" ? <Edls /> : aba === "relacoes" ? <Relacoes /> : TRABALHO.some((t) => t[0] === aba) ? (temDemo ? <OperacaoDemo tela={aba as any} /> : <p class="vazio">A operação está desligada. Ela só funciona no modo de demonstração local.</p>) : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses meta={meta} /> : <Tela />}
+            {emClima ? <div class="clima-shell"><nav class="clima-abas" aria-label="Seções de clima">{([["clima", "Resumo"], ["chuva", "Chuva"], ["temperatura", "Temperatura"]] as const).map(([k, n]) => <a href={`#${k}`} aria-current={aba === k ? "page" : undefined} class={aba === k ? "ativa" : ""}>{n}</a>)}</nav>{aba === "clima" ? <Clima /> : <Mapa key={aba} camada={aba as "chuva" | "temperatura"} meta={meta} />}</div> : CAMADAS.includes(aba) ? <Mapa camada={aba as any} meta={meta} /> : aba === "visao" ? <VisaoGeral /> : aba === "ovitrampas" ? <Ovitrampas /> : aba === "operacao" ? <Operacao /> : aba === "edls" ? <Edls /> : aba === "relacoes" ? <Relacoes /> : TRABALHO.some((t) => t[0] === aba) ? (temDemo ? <OperacaoDemo tela={aba as any} /> : <p class="vazio">A operação está desligada. Ela só funciona no modo de demonstração local.</p>) : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses meta={meta} /> : <Tela />}
           </Suspense>
         </main>
       </div>
