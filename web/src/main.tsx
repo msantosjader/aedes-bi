@@ -12,6 +12,7 @@ import "./style.css";
 const Mapa = lazy(() => import("./Mapa"));
 const VisaoGeral = lazy(() => import("./VisaoGeral"));
 const Ovitrampas = lazy(() => import("./Ovitrampas"));
+const Operacao = lazy(() => import("./Operacao"));
 const Arboviroses = lazy(() => import("./Arboviroses"));
 const Administracao = lazy(() => import("./Administracao"));
 const Importar = lazy(() => import("./Importar"));
@@ -20,7 +21,7 @@ const Arquivos = lazy(() => import("./Arquivos"));
 const Processamento = lazy(() => import("./Processamento"));
 const Qualidade = lazy(() => import("./Qualidade"));
 
-const ANALISE = [["visao", "Visão geral"], ["ovitrampas", "Ovitrampas"], ["chuva", "Chuva"], ["temperatura", "Temperatura"], ["abastecimento", "Abastecimento"], ["infodengue", "InfoDengue"]] as const;
+const ANALISE = [["visao", "Visão geral"], ["ovitrampas", "Ovitrampas"], ["operacao", "Operação"], ["chuva", "Chuva"], ["temperatura", "Temperatura"], ["abastecimento", "Abastecimento"], ["infodengue", "InfoDengue"]] as const;
 const PAINEIS = ANALISE.slice(1);
 const ADMIN = [["importar", "Importar", Importar], ["dados", "Dados", Dados], ["arquivos", "Arquivos", Arquivos], ["processamento", "Processamento", Processamento], ["qualidade", "Qualidade", Qualidade]] as const;
 const CAMADAS = ["chuva", "temperatura", "abastecimento"];
@@ -46,6 +47,7 @@ const ICONES: Record<string, string> = {
   administracao: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
   visao: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   ovitrampas: "M7 9h10l-1 11H8zM5 9h14M10 9V6a2 2 0 0 1 4 0v3M10 14h4",
+  operacao: "M4 6h10M18 6h2M4 12h3M11 12h9M4 18h12M20 18h0M14 4v4M7 10v4M16 16v4",
   chuva: "M7 16a4 4 0 0 1 .5-8 5.5 5.5 0 0 1 10.6 1.5A3.5 3.5 0 0 1 17 16M9 19l-1 2M13 18l-1 3M17 19l-1 2",
   temperatura: "M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z",
   abastecimento: "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z",
@@ -91,7 +93,7 @@ function App() {
   });
   const secaoAdmin = ADMIN.find((a) => a[0] === aba);
   const emPainel = PAINEIS.some((a) => a[0] === aba);
-  const comLinhaTempo = emPainel && aba !== "ovitrampas";
+  const comLinhaTempo = emPainel && aba !== "ovitrampas" && aba !== "operacao";
   const infodengue = aba === "infodengue";
   const compesa = aba === "abastecimento";
   const [territorio, setTerritorio] = useTerritorio();
@@ -160,7 +162,7 @@ function App() {
             antes={<SeletorTerritorio valor={territorio} onChange={setTerritorio} municipios={municipios} cobertura={cobertura[aba]} />} />}
           {comLinhaTempo && !meta && erroMeta && <p class="alerta" role="alert">{erroMeta}</p>}
           <Suspense fallback={<p class="vazio">Carregando…</p>}>
-            {CAMADAS.includes(aba) ? <Mapa camada={aba as any} meta={meta} /> : aba === "visao" ? <VisaoGeral /> : aba === "ovitrampas" ? <Ovitrampas /> : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses meta={meta} /> : <Tela />}
+            {CAMADAS.includes(aba) ? <Mapa camada={aba as any} meta={meta} /> : aba === "visao" ? <VisaoGeral /> : aba === "ovitrampas" ? <Ovitrampas /> : aba === "operacao" ? <Operacao /> : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses meta={meta} /> : <Tela />}
           </Suspense>
         </main>
       </div>

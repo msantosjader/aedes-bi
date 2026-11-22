@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { ressalvas, subtitulo, titulo, tituloCalor, tituloRanking } from "../src/narrativa.ts";
+import { etapaMaisLenta, pendenciasOperacao, ressalvas, subtitulo, subtituloOperacao, titulo, tituloCalor, tituloOperacao, tituloRanking } from "../src/narrativa.ts";
 
 const base = () => ({
   ciclo: { id: 60, ano: 2026, numero: 12, instalacao: "2026-06-25", coleta: "2026-07-13", versao: 1 }, ciclos: [], ultimo_ciclo: 60,
@@ -38,4 +38,14 @@ assert.equal(tituloCalor("ido", "IDO", q, [{ nome: "A", valores: [400, 350, 100]
 assert.match(tituloCalor("ido", "IDO", q, [{ nome: "A", valores: [10], n: [10] }]), /Nenhum bairro chegou/);
 assert.equal(tituloCalor("cobertura", "Cobertura", [70, 80, 90, 97], [{ nome: "A", valores: [60, 95], n: [5, 5] }]), "A ficou abaixo de 80% de cobertura em 1 de 2 ciclos.");
 assert.equal(tituloCalor("ipo", "IPO", [70, 80, 90, 97], [{ nome: "A", valores: [85, 100], n: [5, 5] }]), "A ficou abaixo de 90% de IPO em 1 de 2 ciclos.");
+const fluxo = (o = {}) => ({ palhetas: 100, examinadas: 90, lidas: 90, coletas: 90, apoio: 95, laboratorio: 95, leitura: 90, digitacao: 90, envio: 100, sem_acesso: 5, extraviadas: 3, recuperadas: 2, sem_informacao: 0, fora_de_ordem: 0, d_coleta_apoio: 2, d_apoio_laboratorio: 6, d_laboratorio_leitura: 5, d_leitura_digitacao: 2, d_digitacao_envio: 4, d_coleta_leitura: 13, d_coleta_envio: 18, p90_coleta_envio: 23, p90_coleta_leitura: 20, ...o });
+const op = (o = {}) => ({ ciclo: { id: 60, ano: 2026, numero: 12 }, ciclos: [], municipio: fluxo(), distritos: [{ id: 1, nome: "DS IV", v: fluxo({ d_coleta_envio: 23, examinadas: 80 }) }, { id: 2, nome: "DS VII", v: fluxo({ d_coleta_envio: 23 }) }, { id: 3, nome: "DS I", v: fluxo({ d_coleta_envio: 18, examinadas: 97 }) }], serie: [], sem_dados: [], ...o });
+assert.equal(tituloOperacao(op()), "O ciclo 12 de 2026 levou 18 dias da coleta ao envio ao distrito, em mediana. A maior espera foi de apoio até o laboratório: 6 dias.");
+assert.equal(subtituloOperacao(op()), "DS IV e DS VII foram os mais lentos, com 23 dias, contra 18 dias no mais rápido. DS IV teve a maior perda: 20,0% das palhetas.");
+assert.match(tituloOperacao(op({ municipio: fluxo({ d_coleta_envio: null }) })), /levou 13 dias da coleta à leitura/);
+assert.match(tituloOperacao(op({ ciclo: { id: 1, ano: 2024, numero: 1 }, municipio: fluxo({ d_coleta_envio: null, d_coleta_leitura: null }) })), /não tem datas de fluxo/);
+assert.equal(etapaMaisLenta(fluxo({ d_apoio_laboratorio: 5 })), null);
+assert.ok(!/A maior espera/.test(tituloOperacao(op({ municipio: fluxo({ d_apoio_laboratorio: 5 }) }))));
+assert.match(pendenciasOperacao(op({ sem_dados: [{ id: 61, ano: 2026, numero: 13 }, { id: 68, ano: 2026, numero: 20 }] }))[0], /2 ciclos já passaram.*do ciclo 13 ao 20/);
+assert.match(pendenciasOperacao(op({ municipio: fluxo({ envio: 0 }) }))[0], /falta de registro/);
 console.log("narrativa ok");

@@ -18,6 +18,7 @@ type Props = {
   nota?: string;
   /** Para percentuais: compara em pontos percentuais, com limite próprio de estabilidade. */
   emPontos?: number;
+  unidadeDiferenca?: string;
 };
 
 const PALAVRA = { alta: "alta", queda: "queda", estavel: "oscilação comum" } as const;
@@ -43,11 +44,11 @@ function Tendencia({ serie }: { serie: (number | null)[] }) {
 }
 
 /** Valor, comparação com sinal, n e tendência. A leitura não depende só da cor. */
-export default function Kpi({ rotulo, valor, casas = 1, unidade, anterior, comparacao, subirE = "neutro", n, nome_n = "armadilhas", serie, principal, aviso, nota, emPontos }: Props) {
+export default function Kpi({ rotulo, valor, casas = 1, unidade, anterior, comparacao, subirE = "neutro", n, nome_n = "armadilhas", serie, principal, aviso, nota, emPontos, unidadeDiferenca = "p.p." }: Props) {
   const temBase = valor !== null && valor !== undefined && anterior !== null && anterior !== undefined;
   const p = emPontos !== undefined ? (temBase ? valor - anterior : null) : variacaoPct(valor, anterior);
   const d = emPontos !== undefined ? (p === null ? null : p >= emPontos ? "alta" : p <= -emPontos ? "queda" : "estavel") : direcao(p);
-  const textoVariacao = emPontos !== undefined && p !== null ? `${p > 0 ? "+" : p < 0 ? "−" : ""}${num(Math.abs(p))} p.p.` : formatarVariacao(p);
+  const textoVariacao = emPontos !== undefined && p !== null ? `${p > 0 ? "+" : p < 0 ? "−" : ""}${num(Math.abs(p))} ${unidadeDiferenca === "dias" && Math.abs(p) === 1 ? "dia" : unidadeDiferenca}` : formatarVariacao(p);
   const efeito = d === null || d === "estavel" || subirE === "neutro" ? "neutro" : (d === "alta") === (subirE === "pior") ? "piora" : "melhora";
   const semValor = valor === null || valor === undefined;
   const descricao = [

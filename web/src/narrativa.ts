@@ -93,3 +93,62 @@ export function tituloRanking(ind: "ido" | "idv" | "ipo" | "cobertura", nomeInd:
   const comparacao = recife === null ? "" : `, contra ${n1(recife)}${s} em Recife`;
   return `${lider.nome} tem ${menor ? "a menor cobertura" : `o maior ${nomeInd}`} do ${ciclo}: ${n1(Number(lider.valor))}${s}${comparacao}.`;
 }
+
+export type FluxoOvt = { palhetas: number; examinadas: number; lidas: number; coletas: number; apoio: number; laboratorio: number; leitura: number; digitacao: number; envio: number; sem_acesso: number; extraviadas: number; recuperadas: number; sem_informacao: number; fora_de_ordem: number; d_coleta_apoio: number | null; d_apoio_laboratorio: number | null; d_laboratorio_leitura: number | null; d_leitura_digitacao: number | null; d_digitacao_envio: number | null; d_coleta_leitura: number | null; d_coleta_envio: number | null; p90_coleta_envio: number | null; p90_coleta_leitura: number | null };
+export type ResumoOperacao = {
+  ciclo: { id: number; ano: number; numero: number; instalacao: string; coleta: string; versao: number };
+  ciclos: { id: number; ano: number; numero: number }[];
+  municipio: FluxoOvt;
+  distritos: { id: number; nome: string; v: FluxoOvt }[];
+  serie: { ciclo_id: number; ano: number; ciclo: number; d_coleta_leitura: number | null; d_coleta_envio: number | null; n: number }[];
+  sem_dados: { id: number; ano: number; numero: number; coleta: string }[];
+};
+export const ETAPAS = [
+  ["d_coleta_apoio", "Coleta até o apoio"], ["d_apoio_laboratorio", "Apoio até o laboratório"], ["d_laboratorio_leitura", "Laboratório até a leitura"],
+  ["d_leitura_digitacao", "Leitura até a digitação"], ["d_digitacao_envio", "Digitação até o envio ao distrito"],
+] as const;
+
+const dias = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} ${v === 1 ? "dia" : "dias"}`;
+
+export function etapaMaisLenta(m: FluxoOvt) {
+  const validas = ETAPAS.map(([k, nome]) => ({ k, nome, v: m[k] })).filter((x): x is { k: typeof ETAPAS[number][0]; nome: typeof ETAPAS[number][1]; v: number } => x.v !== null);
+  if (!validas.length) return null;
+  const maior = Math.max(...validas.map((x) => x.v));
+  const lideres = validas.filter((x) => x.v === maior);
+  return lideres.length === 1 ? lideres[0] : null;
+}
+
+export function tituloOperacao(r: ResumoOperacao) {
+  const m = r.municipio, c = `ciclo ${r.ciclo.numero} de ${r.ciclo.ano}`;
+  if (m.d_coleta_leitura === null && m.d_coleta_envio === null) return `O ${c} não tem datas de fluxo. Elas só são registradas a partir de 2026.`;
+  const total = m.d_coleta_envio !== null ? `levou ${dias(m.d_coleta_envio)} da coleta ao envio ao distrito` : `levou ${dias(m.d_coleta_leitura as number)} da coleta à leitura`;
+  const e = etapaMaisLenta(m);
+  return `O ${c} ${total}, em mediana${e ? `. A maior espera foi de ${e.nome.toLowerCase()}: ${dias(e.v)}` : ""}.`;
+}
+
+export function subtituloOperacao(r: ResumoOperacao) {
+  const campo = r.municipio.d_coleta_envio !== null ? "d_coleta_envio" : "d_coleta_leitura";
+  const com = r.distritos.filter((d) => d.v[campo] !== null);
+  const perdaDe = (v: FluxoOvt) => (v.palhetas ? ((v.palhetas - v.examinadas) * 100) / v.palhetas : 0);
+  const partes: string[] = [];
+  if (com.length > 1) {
+    const maior = Math.max(...com.map((d) => Number(d.v[campo]))), menor = Math.min(...com.map((d) => Number(d.v[campo])));
+    if (maior > menor) partes.push(`${lista(com.filter((d) => Number(d.v[campo]) === maior).map((d) => d.nome))} ${com.filter((d) => Number(d.v[campo]) === maior).length > 1 ? "foram os mais lentos" : "foi o mais lento"}, com ${dias(maior)}, contra ${dias(menor)} no mais rápido.`);
+  }
+  if (r.distritos.length) {
+    const pior = [...r.distritos].sort((a, b) => perdaDe(b.v) - perdaDe(a.v))[0];
+    partes.push(`${pior.nome} teve a maior perda: ${n1(perdaDe(pior.v))}% das palhetas.`);
+  }
+  return partes.join(" ");
+}
+
+export function pendenciasOperacao(r: ResumoOperacao) {
+  const m = r.municipio, saida: string[] = [];
+  if (r.sem_dados.length) {
+    const a = r.sem_dados[0], b = r.sem_dados[r.sem_dados.length - 1];
+    saida.push(r.sem_dados.length === 1 ? `O ciclo ${a.numero} de ${a.ano} já passou da coleta prevista e não tem leituras no sistema.` : `${r.sem_dados.length} ciclos já passaram da coleta prevista e não têm leituras no sistema: do ciclo ${a.numero} ao ${b.numero} de ${b.ano}.`);
+  }
+  if (m.envio === 0 && m.leitura > 0) saida.push("Este ciclo não tem data de envio ao distrito. Isso indica falta de registro, e não que o envio não ocorreu.");
+  if (m.fora_de_ordem) saida.push(`${inteiro(m.fora_de_ordem)} palhetas têm datas fora de ordem e ficam fora do intervalo afetado.`);
+  return saida;
+}

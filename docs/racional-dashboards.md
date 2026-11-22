@@ -255,7 +255,22 @@ Dispersão, defasagem e pequenos múltiplos por distrito, com aviso de que mostr
 
 ### Operação
 
-Andamento por distrito, pendências, perdas e tempo entre coleta, leitura e envio.
+**Quem olha:** supervisão e coordenação. **Decisão:** o que cobrar, em qual distrito e em qual etapa. **Se piorar:** verificar o fluxo no distrito e a causa das perdas.
+
+| Pergunta | Visual |
+|---|---|
+| O que ainda não chegou? | Alerta com os ciclos vencidos sem leitura no sistema |
+| Quanto demora? | Mediana da coleta ao envio, com comparação, P90 e tendência |
+| Em qual etapa? | Barras por etapa, com a mais lenta em destaque |
+| Em qual distrito? | Tabela distrito × etapa, com intensidade por coluna |
+| Onde se perde? | Barras de perda por distrito, com sem acesso, extravio e recuperadas |
+| Está melhorando? | Linhas de tempo até a leitura e até o envio, por ciclo |
+
+- **Só 2026 tem datas de fluxo.** O envio ao distrito só aparece a partir do ciclo 8. Em ciclos anteriores, o painel mostra só as perdas e diz por quê.
+- **Falta de data é falta de registro,** e nunca é apresentada como etapa não realizada.
+- **Medianas não se somam.** Cada etapa usa as palhetas com as duas datas válidas, então não há barra empilhada.
+- Intervalo negativo ou com coleta de baixa confiança fica fora da mediana.
+- Não há meta oficial de prazo. A referência é o próprio histórico.
 
 ## 11. Acessibilidade
 
@@ -319,3 +334,5 @@ Um painel só é concluído quando:
 | V22 | Visão Geral em quatro atos: conclusão, evidência, objeção e ação | Apostila 5.3.1 |
 | V23 | Amostra menor que 10 não recebe destaque no ranking | Taxa instável não deve definir a mensagem |
 | V24 | No IPO saturado, destacar exceções abaixo de 90% | 84% das unidades têm 100% |
+| V25 | Tempos por mediana, sem empilhar etapas | Medianas não se somam |
+| V26 | Data ausente é falta de registro, e não etapa não realizada | Só 2026 tem datas de fluxo |

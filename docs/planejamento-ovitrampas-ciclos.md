@@ -62,12 +62,12 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 
 ### Relação com o plano de Pernambuco
 
-- As tarefas T30 a T32 estão concluídas, e as migrações deste plano ocupam a faixa `035` a `056`.
+- As tarefas T30 a T32 estão concluídas, e as migrações deste plano ocupam a faixa `035` a `057`.
 - As frentes são independentes. Este plano não depende da T13 nem da carga histórica de Pernambuco (T18 e T19).
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Novas cargas históricas de Pernambuco ou de leituras de ovos exigem pedido explícito.
 
-**Próximo passo:** O24, o painel de operação. As cargas O15 e O16 e toda a fase de processamento (O17 a O20 e O42) foram concluídas. A carga histórica de chuva, clima e Compesa está na fila. Migrações novas começam na `057`.
+**Próximo passo:** O25, o painel de EDLs. As cargas O15 e O16 e toda a fase de processamento (O17 a O20 e O42) foram concluídas. A carga histórica de chuva, clima e Compesa está na fila. Migrações novas começam na `058`.
 
 ## 4. Regras de dados
 
@@ -705,7 +705,7 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 | O47 | Criar as camadas opcionais de ovitrampas e EDLs | `feat/camadas-pontos` | Concluída: 2.871 ovitrampas e 367 EDLs, desligadas ao abrir, com forma distinta, agrupamento, área de ação e sem endereço, nome do local, morador ou agente. **A posição exata precisa ficar atrás de login antes de qualquer publicação (O26)** |
 | O22 | Transformar a Visão Geral em vigilância entomológica | `feat/visao-entomologica` | Concluída: conclusão do ciclo, KPIs, mapa nos dois visuais, prioridades, evolução, distritos, perdas e ação. Falta o teste dos 5 segundos com pessoa externa (O50) |
 | O23 | Criar o mapa de ovitrampas | `feat/mapa-ovitrampas` | Concluída: aba Ovitrampas com ciclo, 4 indicadores, mapa, pontos, ranking, série e mapa de calor, com “sem armadilha” separado de zero |
-| O24 | Criar o painel de operação | `feat/painel-operacao` | Andamento, pendências e tempos por DS |
+| O24 | Criar o painel de operação | `feat/painel-operacao` | Concluída: ciclos sem leitura, tempos por etapa e distrito, perdas e evolução. Datas de fluxo existem só em 2026 |
 | O25 | Criar o painel de EDLs | `feat/painel-edl` | Locais, cobertura e manutenção atrasada |
 | O48 | Revisar os painéis atuais pelo racional | `feat/revisao-paineis` | Chuva, Temperatura, Abastecimento e InfoDengue passam no critério de pronto |
 | O49 | Criar o painel de relações | `feat/painel-relacoes` | Defasagem e estratificação por distrito, identificadas como associação |
@@ -806,6 +806,8 @@ Os pontos em aberto não bloqueiam a carga. As regras atuais valem até uma nova
 
 | Ponto | Situação atual | Quem pode resolver |
 |---|---|---|
+| Planilhas dos ciclos 13 a 20 de 2026 | Coleta prevista já passou e não há leituras no sistema | GEVACZ |
+| Espera de 12 a 13 dias entre apoio e laboratório nos DS III, IV e VII, contra 0 nos DS I, VI e VIII, no ciclo 12 | Confirmar se é rotina de entrega ou forma de registro | GEVACZ |
 | Critério de elevação sustentada (D26) | Em uso para priorizar bairros | GEVACZ |
 | Consolidados desatualizados ou com erro | As linhas prevalecem. Ibura III, ciclo 1 de 2024, vale 348,59, e não 142,40 | GEVACZ |
 | Data somada como ovos em Brasília e Várzea Barreiras | Resumos da GEVACZ estão inflados nesses ciclos | GEVACZ |
