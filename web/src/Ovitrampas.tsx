@@ -1,7 +1,7 @@
 import { Fragment } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { api, num } from "./api";
-import { useVisual } from "./estado";
+import { useRaioProximidade, useVisual } from "./estado";
 import ContextoJanelas from "./ContextoJanelas";
 import GraficoLinhas from "./GraficoLinhas";
 import { carregarNomesHexagono, nomeHexagono } from "./hexagonos";
@@ -138,6 +138,7 @@ function MapaCalor({ recuperadas, indicador, cicloId, distrito, naMalha }: { rec
 
 /** Painel tático: onde está mais alto, como evoluiu e quais bairros repetem o padrão. */
 export default function Ovitrampas() {
+  const [raioAcao] = useRaioProximidade();
   const [cicloId, setCicloId] = useState<number | null>(null);
   const [r, setR] = useState<ResumoVigilancia | null>(null);
   const [erro, setErro] = useState("");
@@ -180,7 +181,7 @@ export default function Ovitrampas() {
       {recuperadas && <p class="aviso-recuperadas" role="status"><b>Cenário com recuperadas.</b> {num(r.municipio.recuperadas_com_contagem, 0)} palhetas contadas neste ciclo entram no cálculo{oficial !== null && recife !== null ? `: ${ind.nome} de ${fx(oficial)}${ind.sufixo} oficial para ${fx(recife)}${ind.sufixo}` : ""}. A classificação de prioridade continua a oficial.</p>}
       {indicador === "ipo" && <p class="aviso-cobertura">O IPO é oficial, mas está saturado em Recife: 84% das unidades têm 100%. Para priorizar territórios, use o IDO.</p>}
       <div class="vig-corpo">
-        <MapaOvt recuperadas={recuperadas} comPontos cicloId={r.ciclo.id} indicador={indicador} titulo={`${ind.nome}: ${ind.explica}`} foco={sel.nivel === "bairro" || sel.nivel === "hexagono" ? { id: sel.id, nivel: sel.nivel } : null} onLimparFoco={() => setSel(RECIFE)} onSelecionar={escolher} />
+        <MapaOvt recuperadas={recuperadas} raioAcao={raioAcao} comPontos cicloId={r.ciclo.id} indicador={indicador} titulo={`${ind.nome}: ${ind.explica}`} foco={sel.nivel === "bairro" || sel.nivel === "hexagono" ? { id: sel.id, nivel: sel.nivel } : null} onLimparFoco={() => setSel(RECIFE)} onSelecionar={escolher} />
         <Ranking recuperadas={recuperadas} indicador={indicador} ciclo={r.ciclo} nivel={nivelRanking} distrito={distrito} recife={recife} sel={sel} onEscolher={escolher} />
       </div>
       <div class="ovt-selecao">

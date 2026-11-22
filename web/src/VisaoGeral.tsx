@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api, dataBR, num } from "./api";
-import { useVisual } from "./estado";
+import { useRaioProximidade, useVisual } from "./estado";
 import GraficoLinhas from "./GraficoLinhas";
 import Preparo from "./Preparo";
 import Kpi from "./Kpi";
@@ -27,7 +27,10 @@ export default function VisaoGeral() {
   const [r, setR] = useState<ResumoVigilancia | null>(null);
   const [erro, setErro] = useState("");
   const [foco, setFoco] = useState<Prioridade | null>(null);
+  const [cicloAbertoDemo, setCicloAbertoDemo] = useState<{ ano: number; numero: number } | null>(null);
+  const [raioAcao] = useRaioProximidade();
   const { setVisual, setDistrito } = useVisual();
+  useEffect(() => { fetch("/api/v1/demo/estado").then((x) => x.ok ? x.json() : null).then((x) => setCicloAbertoDemo(x?.ciclos?.find((c: any) => c.status === "aberto") ?? null)).catch(() => setCicloAbertoDemo(null)); }, []);
   useEffect(() => {
     let vivo = true;
     api<ResumoVigilancia>(`/api/v1/vigilancia/resumo${cicloId ? `?ciclo=${cicloId}` : ""}`).then((x) => { if (vivo) { setR(x); setErro(""); setFoco(null); } }).catch((e) => { if (vivo) setErro(e.message); });
@@ -38,6 +41,7 @@ export default function VisaoGeral() {
   if (!r) return <div class="pagina vigilancia"><p class="vazio" role="status">Carregando a situação do ciclo…</p></div>;
   const m = r.municipio, i = r.ciclos.findIndex((c) => c.id === r.ciclo.id);
   const anterior = r.ciclos[i - 1], proximo = r.ciclos[i + 1];
+  const ultimoFechado = r.ciclos.find((c) => c.id === r.ultimo_ciclo);
   const serie = r.serie.slice(-12).map((p) => (p.ido === null ? null : Number(p.ido)));
   const focar = (p: Prioridade) => { setVisual("distritos"); setDistrito({ id: p.distrito_id, nome: p.distrito }); setFoco(p); };
   const avisos = ressalvas(r, hoje);
@@ -49,11 +53,11 @@ export default function VisaoGeral() {
           <h1 aria-live="polite">{titulo(r)}</h1>
           <p class="vig-sub">{subtitulo(r)}</p>
         </div>
-        <div class="vig-ciclo" role="group" aria-label="Escolher ciclo">
+        <div class="vig-ciclo-coluna"><div class="vig-ciclo" role="group" aria-label="Escolher ciclo">
           <button type="button" disabled={!anterior} aria-label="Ciclo anterior" onClick={() => setCicloId(anterior.id)}>‹</button>
           <select aria-label="Ciclo" value={r.ciclo.id} onChange={(e) => setCicloId(Number((e.target as HTMLSelectElement).value))}>{[...r.ciclos].reverse().map((c) => <option key={c.id} value={c.id}>Ciclo {c.numero} de {c.ano}</option>)}</select>
           <button type="button" disabled={!proximo} aria-label="Próximo ciclo" onClick={() => setCicloId(proximo.id)}>›</button>
-        </div>
+        </div><div class="vig-ciclo-atalhos"><button type="button" disabled={!ultimoFechado || r.ciclo.id === ultimoFechado.id} onClick={() => ultimoFechado && setCicloId(ultimoFechado.id)}>{ultimoFechado ? `Último fechado · ${ultimoFechado.numero}/${ultimoFechado.ano}` : "Último ciclo fechado"}</button>{cicloAbertoDemo && <a href="#painel">Acompanhar ciclo aberto · {cicloAbertoDemo.numero}/{cicloAbertoDemo.ano}</a>}</div></div>
       </header>
       {erro && <p class="alerta" role="alert">{erro}</p>}
       <div class="kpi-grade tres">
@@ -63,7 +67,7 @@ export default function VisaoGeral() {
       </div>
       <Preparo />
       <div class="vig-corpo">
-        <MapaOvt cicloId={r.ciclo.id} titulo="Onde o IDO está mais alto" foco={foco} onLimparFoco={() => setFoco(null)} />
+        <MapaOvt cicloId={r.ciclo.id} raioAcao={raioAcao} titulo={`Onde o IDO está mais alto · ciclo ${r.ciclo.numero} de ${r.ciclo.ano}`} foco={foco} onLimparFoco={() => setFoco(null)} />
         <section class="cartao vig-prioridades" aria-label="Bairros prioritários">
           <h2>{r.prioridades.length ? "Onde agir primeiro" : "Nenhum bairro exige prioridade"}</h2>
           <small>Comparado à média dos 6 ciclos anteriores de cada bairro</small>
@@ -78,7 +82,7 @@ export default function VisaoGeral() {
         <Evolucao r={r} />
         <section class="cartao vig-distritos" aria-label="Distritos sanitários">
           <h2>{r.distritos[0]?.ido != null ? `${r.distritos[0].nome} tem o maior IDO: ${num(r.distritos[0].ido)}` : "Distritos"}</h2>
-          <div class="rolavel" tabIndex={0} role="region" aria-label="IDO e cobertura por distrito"><table><caption class="sr-only">IDO, variação e cobertura por distrito no ciclo</caption><thead><tr><th scope="col">Distrito</th><th scope="col" class="n">IDO</th><th scope="col" class="n">Variação</th><th scope="col" class="n">Cobertura</th></tr></thead>
+          <div class="rolavel" tabIndex={0} role="region" aria-label="IDO e cobertura por distrito sanitário"><table><caption class="sr-only">IDO, variação e cobertura por distrito sanitário no ciclo</caption><thead><tr><th scope="col">Distrito Sanitário</th><th scope="col" class="n">IDO</th><th scope="col" class="n">Variação</th><th scope="col" class="n">Cobertura</th></tr></thead>
             <tbody>{r.distritos.map((d) => <tr key={d.id}><th scope="row">{d.nome}</th><td class="n">{fx(d.ido)}</td><td class="n">{formatarVariacao(d.variacao_pct === null ? null : Number(d.variacao_pct))}</td><td class="n">{fx(d.cobertura)}%</td></tr>)}</tbody></table></div>
         </section>
       </div>

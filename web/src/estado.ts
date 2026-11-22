@@ -112,3 +112,26 @@ export function useVisual(): { visual: Visual; distrito: DistritoAberto; setVisu
   }, []);
   return { visual, distrito: distritoAberto, setVisual: definirVisual, setDistrito: definirDistrito };
 }
+
+const CHAVE_RAIO_EDL = "aedes.raio-edl";
+const raioValido = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 50 && v <= 1000 && v % 50 === 0;
+let raioProximidade = (() => { try { const v = Number(localStorage.getItem(CHAVE_RAIO_EDL)); return raioValido(v) ? v : 200; } catch { return 200; } })();
+const ouvintesRaio = new Set<(v: number) => void>();
+
+function definirRaioProximidade(v: number) {
+  if (!raioValido(v) || v === raioProximidade) return;
+  raioProximidade = v;
+  try { localStorage.setItem(CHAVE_RAIO_EDL, String(v)); } catch { /* preferência opcional */ }
+  ouvintesRaio.forEach((f) => f(v));
+}
+
+/** Raio de proximidade escolhido em EDL, compartilhado com o mapa de Ovitrampas e salvo no aparelho. */
+export function useRaioProximidade(): [number, (v: number) => void] {
+  const [v, setV] = useState(raioProximidade);
+  useEffect(() => {
+    ouvintesRaio.add(setV);
+    setV(raioProximidade);
+    return () => { ouvintesRaio.delete(setV); };
+  }, []);
+  return [v, definirRaioProximidade];
+}

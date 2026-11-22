@@ -1,6 +1,6 @@
 # Metodologia do estudo de Relações
 
-Estudo **interno**, iniciado em 22/11/2026. O app mostra apenas que o tema está em estudo. Nenhum aviso, índice ou prioridade usa estes resultados.
+Estudo **interno**, iniciado e repetido após o fim da fila em 22/11/2026. O app mostra apenas que o tema está em estudo. Nenhum aviso, índice ou prioridade usa estes resultados.
 
 **Pergunta:** vale considerar chuva, temperatura e falta d'água para entender a quantidade de ovos nas ovitrampas?
 
@@ -27,13 +27,15 @@ Contadas a partir da instalação prevista do ciclo: 14 dias antes, 30 dias ante
 2. Mede-se a correlação de Spearman (r), de −1 a +1, entre as diferenças.
 3. O intervalo de 95% vem de 500 reamostragens de **ciclos**, porque hexágonos do mesmo ciclo compartilham o clima.
 
-## Resultado preliminar
+## Resultado após a fila (22/11/2026)
+
+A análise cobriu 10.768 pares hexágono-ciclo, em 204 hexágonos, com mediana de 12 palhetas examinadas por hexágono-ciclo. As áreas Compesa intersectam 306 hexágonos; a cobertura mediana é 100%.
 
 | Tema | Melhor janela | r com IDO e IDV | IPO |
 |---|---|---:|---|
-| Temperatura | 30 dias antes | −0,23 (−0,33 a −0,14) | Sem sinal |
-| Chuva | 30 dias antes | 0,19 (0,06 a 0,32) | Sem sinal |
-| Horas de água | Exposição | 0,08 (0,03 a 0,12) | Sem sinal |
+| Temperatura | 30 dias antes | −0,24 (−0,33 a −0,14) | Sem sinal |
+| Chuva | 30 dias antes | 0,19 (0,07 a 0,30) | Sem sinal |
+| Horas de água | Exposição | 0,08 (0,03 a 0,13) | Sem sinal |
 | % de dias sem água | 14 dias antes | −0,04 (−0,08 a −0,01) | Sem sinal |
 | 7 ou mais dias sem água | Todas | Sem sinal | Sem sinal |
 
@@ -43,7 +45,7 @@ Uma variante que retira também o efeito de cada ciclo não encontrou relação 
 
 - Relação não prova causa.
 - São menos de 3 anos, com muitos testes, e sinais fracos podem surgir por acaso.
-- A chuva cobre 41 a 46 dos 60 ciclos até a fila da APAC terminar.
+- Mesmo após o fim da fila, a chuva cobre 41 a 46 dos 60 ciclos, conforme a janela, porque alguns períodos não têm todos os dias observados.
 - O abastecimento é o programado, e não a falta real. Eventos críticos são raros.
 - O IPO está saturado perto de 98%.
 - O InfoDengue foi deixado fora por ora. Ele traz casos notificados, e não confirmados.
@@ -51,6 +53,6 @@ Uma variante que retira também o efeito de cada ciclo não encontrou relação 
 
 ## Próximos passos do estudo
 
-1. Repetir ao fim da fila da APAC e a cada ano novo de dados.
-2. Validar as janelas com a GEVACZ.
+1. Validar as janelas com a GEVACZ.
+2. Repetir a cada ano novo de dados.
 3. Buscar registro de falta real de água.

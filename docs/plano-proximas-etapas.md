@@ -24,7 +24,7 @@ Atualizado em 22/11/2026, ao fim da execução autônoma.
 | O59, 12 locais de EDL | Autorização para gravar, com backup |
 | O60, cobertura da rede | Resposta da GEVACZ. O aviso no painel já existe |
 | O61, critério de elevação | Muda a priorização e depende da GEVACZ |
-| O49, Relações | **Estudo interno** em `metodologia-relacoes.md`. O app mostra só “em estudo”. Falta validar prazos com a GEVACZ e repetir ao fim da fila |
+| O49, Relações | **Estudo interno** em `metodologia-relacoes.md`. Fila concluída e análise repetida em 22/11/2026. O app mostra só “em estudo”; falta validar prazos com a GEVACZ |
 | O50, acessibilidade | Decisão sobre `axe-core` e teste com pessoas |
 | O51, casos por bairro | Decisão sobre o uso dos dados |
 | O26 e versão real de O28 a O34, O43, O63 e O64 | Perfis, login e LGPD. Também falta o nº de ordem da ficha no modelo |
