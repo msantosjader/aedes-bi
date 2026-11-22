@@ -5,7 +5,7 @@ export type ResumoVigilancia = {
   ciclos: { id: number; ano: number; numero: number }[];
   ultimo_ciclo: number;
   dificuldades: { nome: string; distrito: string; sem_acesso: number; extraviadas: number; palhetas: number }[];
-  municipio: { ido: number | null; ido_anterior: number | null; ido_ano_anterior: number | null; variacao_pct: number | null; variacao_ano_pct: number | null; ipo: number | null; idv: number | null; cobertura: number; palhetas: number; examinadas: number; recuperadas: number; recuperadas_com_contagem: number; sem_acesso: number; extraviadas: number; sem_informacao: number };
+  municipio: { ido: number | null; ido_anterior: number | null; ido_ano_anterior: number | null; variacao_pct: number | null; variacao_ano_pct: number | null; ipo: number | null; idv: number | null; cobertura: number; palhetas: number; examinadas: number; positivas: number; ovos: number; recuperadas: number; recuperadas_com_contagem: number; sem_acesso: number; extraviadas: number; sem_informacao: number };
   cobertura_anterior: number | null;
   serie: { id: number; ano: number; ciclo: number; ido: number | null; examinadas: number }[];
   contagem: { bairros: number; sustentada: number; atencao: number; amostra_baixa: number; sem_armadilha: number };

@@ -1,9 +1,11 @@
 import { Fragment } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { api, num } from "./api";
+import { api, enviar, num } from "./api";
 import BarraCiclo from "./BarraCiclo";
 import { useCiclo, useRaioProximidade, useVisual } from "./estado";
+import ComparacaoRecuperadas from "./ComparacaoRecuperadas";
 import ContextoJanelas from "./ContextoJanelas";
+import GuiaIndicadores from "./GuiaIndicadores";
 import GraficoLinhas from "./GraficoLinhas";
 import { carregarNomesHexagono, nomeHexagono } from "./hexagonos";
 import Ocorrencias from "./Ocorrencias";
@@ -65,7 +67,7 @@ function SerieUnidade({ recuperadas = false, unidade, indicador, cicloId }: { re
     let vivo = true;
     api<PontoSerie[]>(`/api/v1/ovitrampas/serie?nivel=${unidade.nivel}&id=${unidade.id}${recuperadas ? "&recuperadas=1" : ""}`).then((d) => { if (vivo) setDados(d); }).catch(() => { if (vivo) setDados([]); });
     return () => { vivo = false; };
-  }, [unidade.nivel, unidade.id]);
+  }, [unidade.nivel, unidade.id, recuperadas]);
   const fim = dados.findIndex((p) => p.id === cicloId);
   const s = fim >= 0 ? dados.slice(0, fim + 1) : dados;
   if (!s.length) return <section class="cartao ovt-serie"><p class="vazio" role="status">Carregando a evolução…</p></section>;
@@ -146,7 +148,9 @@ export default function Ovitrampas() {
   const [erro, setErro] = useState("");
   const [indicador, setIndicador] = useState<Indicador>("ido");
   const [sel, setSel] = useState<UnidadeSelecionada>(RECIFE);
-  const [recuperadas, setRecuperadas] = useState(false);
+  const [recuperadas, setRecuperadas] = useState(true), [podeSalvar, setPodeSalvar] = useState(false), [erroPreferencia, setErroPreferencia] = useState(""), [comparando, setComparando] = useState(false);
+  useEffect(() => { let vivo = true; api<{ ovt_incluir_recuperadas: boolean; editavel: boolean }>("/api/v1/configuracoes").then((x) => { if (vivo) { setRecuperadas(x.ovt_incluir_recuperadas); setPodeSalvar(x.editavel); } }).catch(() => {}); return () => { vivo = false; }; }, []);
+  const mudarRecuperadas = (v: boolean) => { setRecuperadas(v); setErroPreferencia(""); if (podeSalvar) enviar("/api/v1/configuracoes/ovt-recuperadas", "PUT", { incluir: v }).catch(() => setErroPreferencia("Não foi possível salvar esta preferência.")); };
   const [cenario, setCenario] = useState<PontoSerie[]>([]);
   const [visao, setVisao] = useState<"indicadores" | "ocorrencias">("indicadores"), [temDemo, setTemDemo] = useState(false);
   useEffect(() => { let vivo = true; fetch("/api/v1/demo/estado").then((x) => { if (vivo) setTemDemo(x.ok); }).catch(() => { if (vivo) setTemDemo(false); }); return () => { vivo = false; }; }, []);
@@ -175,11 +179,15 @@ export default function Ovitrampas() {
         <div><p class="vig-sobre">Ovitrampas em Recife · ciclo {r.ciclo.numero} de {r.ciclo.ano} · {num(r.municipio.examinadas, 0)} de {num(r.municipio.palhetas, 0)} palhetas examinadas</p><h1>Ovitrampas por território</h1></div>
         {visao === "indicadores" && <div class="ovt-controles">
           <div class="janelas" role="group" aria-label="Indicador">{LISTA.map((k) => <button key={k} class={k === indicador ? "ativo" : ""} aria-pressed={k === indicador} title={INDICADORES[k].explica} onClick={() => setIndicador(k)}>{INDICADORES[k].nome}</button>)}</div>
-          <label class="check-recuperadas"><input type="checkbox" checked={recuperadas} onChange={(e) => setRecuperadas((e.target as HTMLInputElement).checked)} />Incluir recuperadas</label>
+          <label class="check-recuperadas"><input type="checkbox" checked={recuperadas} onChange={(e) => mudarRecuperadas((e.target as HTMLInputElement).checked)} />Incluir recuperadas</label>
+          <button type="button" class="ovt-comparar" onClick={() => setComparando(true)}>Comparar ciclos</button>
         </div>}
       </header>
       {temDemo && <nav class="ovt-visoes" aria-label="Visões de ovitrampas">{([["indicadores", "Indicadores"], ["ocorrencias", "Ocorrências"]] as const).map(([k, n]) => <button type="button" key={k} class={visao === k ? "ativa" : ""} aria-pressed={visao === k} onClick={() => setVisao(k)}>{n}</button>)}</nav>}
       {temDemo && visao === "ocorrencias" ? <Ocorrencias cicloId={r.ciclo.id} /> : <>
+      <GuiaIndicadores m={r.municipio} ciclo={r.ciclo} />
+      {erroPreferencia && <p class="alerta" role="alert">{erroPreferencia}</p>}
+      {comparando && <ComparacaoRecuperadas unidade={sel} indicador={indicador} cicloId={r.ciclo.id} onFechar={() => setComparando(false)} />}
       {recuperadas && <p class="aviso-recuperadas" role="status">{Number(r.municipio.recuperadas_com_contagem) > 0 ? <><b>Cenário com recuperadas.</b> {num(r.municipio.recuperadas_com_contagem, 0)} palhetas contadas neste ciclo entram no cálculo{oficial !== null && recife !== null ? `: ${ind.nome} de ${fx(oficial)}${ind.sufixo} oficial para ${fx(recife)}${ind.sufixo}` : ""}. A classificação de prioridade continua a oficial.</> : <><b>Sem mudança neste ciclo.</b> {num(r.municipio.recuperadas, 0)} palhetas foram recuperadas, mas nenhuma tem contagem de ovos registrada. Os indicadores continuam iguais aos oficiais.</>}</p>}
       {indicador === "ipo" && <p class="aviso-cobertura">O IPO é oficial, mas está saturado em Recife: 84% das unidades têm 100%. Para priorizar territórios, use o IDO.</p>}
       <div class="vig-corpo">
