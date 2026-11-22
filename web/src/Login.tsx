@@ -22,8 +22,8 @@ export function Login({ onEntrou }: { onEntrou: () => void }) {
   if (token && !usarEmail) return <main class="login"><section class="login-cartao"><Marca /><h1>Confirmar entrada</h1><p>Clique para entrar no Aedes BI neste aparelho.</p>{erro && <p class="alerta" role="alert">{erro}</p>}<button type="button" class="primario" disabled={ocupado} onClick={() => agir(async () => { await entrarComToken(token); entrou(); })}>{ocupado ? "Entrando…" : "Entrar"}</button>{erro && <button type="button" onClick={() => { history.replaceState(null, "", "/"); setUsarEmail(true); setErro(""); }}>Pedir novo acesso</button>}</section></main>;
   return <main class="login"><section class="login-cartao"><Marca />
     {!enviado ? <form onSubmit={(e) => { e.preventDefault(); agir(async () => { await pedirAcesso(email); setEnviado(true); }); }}>
-      <span class="login-selo">Demonstração</span><h1>Entrar no Aedes BI</h1><p>Acesso válido para emails da Cesar School. Você receberá um link e um código para entrar.</p>
-      <label>Email da Cesar School<input type="email" autoComplete="email" inputMode="email" required placeholder="nome@cesar.school" value={email} onInput={(e) => setEmail((e.target as HTMLInputElement).value)} /></label>
+      <span class="login-selo">Demonstração</span><h1>Entrar no Aedes BI</h1><p>Você receberá um link e um código para entrar.</p>
+      <label>Email<input type="email" autoComplete="email" inputMode="email" required placeholder="nome@cesar.school" value={email} onInput={(e) => setEmail((e.target as HTMLInputElement).value)} /></label>
       {erro && <p class="alerta" role="alert">{erro}</p>}
       <button type="submit" class="primario" disabled={ocupado}>{ocupado ? "Enviando…" : "Receber link de acesso"}</button>
     </form> : <form onSubmit={(e) => { e.preventDefault(); agir(async () => { await entrarComCodigo(email, codigo); entrou(); }); }}>
