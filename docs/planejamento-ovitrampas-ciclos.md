@@ -187,6 +187,7 @@ Fórmulas das [Diretrizes Nacionais de 2025](https://bvsms.saude.gov.br/bvs/publ
 - **Positiva:** contagem maior que zero.
 - **Negativa:** contagem igual a zero. Entra como examinada, conforme as notas técnicas.
 - **Examinada:** palheta com contagem válida, inclusive zero.
+- **Recuperada com contagem:** entra em IPO, IDO e IDV, no ciclo da linha da planilha. A decisão é reversível: toda palheta guarda a marca `recuperada`, e os indicadores podem ser recalculados sem ela.
 - **Sem contagem:** fechado, recusado, desocupado, extraviada, seca ou recuperada sem ovos não entram no denominador e aparecem em cobertura e perdas. As fontes mandam registrar essas intercorrências, mas não definem o denominador. Esta é uma decisão do projeto.
 - Um hexágono sem armadilha aparece como “sem armadilha”, nunca como zero.
 
@@ -387,6 +388,7 @@ AEDES_VERSAO=$(git rev-parse --short HEAD) docker compose run --rm --no-deps \
 | Sem causa identificada | 5 |
 
 - As causas são testes numéricos. Elas indicam a explicação provável, sem confirmar o que ocorreu na digitação.
+- Os consolidados usam vínculos externos para os rodapés das planilhas e guardam o último valor salvo. Em Ibura III, ciclo 1 de 2024, a célula `C80` aponta para `'[8]IBURA 3'!G43`, mas guarda 142,40, enquanto `G43` hoje vale 348,59. Ao abrir o arquivo, não atualize os vínculos se quiser ver o valor original.
 - Os consolidados só cobrem até o ciclo 18 de 2024 e o ciclo 19 de 2025. Os ciclos seguintes são conferidos pelos rodapés.
 - A conciliação encontrou 16 abas com uma coluna a menos, que o leitor não lia. Após a correção, os totais passaram a 152.515 palhetas e 143.369 leituras válidas.
 

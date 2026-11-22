@@ -218,6 +218,7 @@ As regras completas estão no [plano de ovitrampas](planejamento-ovitrampas-cicl
 - Sem calendário oficial de 2024 e 2025, as datas são ajustadas pela referência de cada ciclo, sempre guardando o valor original.
 - **IPO** = positivas × 100 / examinadas. **IDO** = ovos / positivas. **IDV** = ovos / examinadas. As fórmulas seguem as Diretrizes Nacionais de 2025 e a Nota Técnica nº 3/2025 do Ministério da Saúde.
 - Contagem zero é negativa e entra como examinada. Registro sem contagem não entra no denominador e aparece em cobertura e perdas. Essa última regra é uma decisão do projeto, porque as fontes não a definem.
+- Palheta recuperada com contagem **entra nos indicadores**, no ciclo da linha da planilha. A marca `recuperada` é preservada para permitir recalcular sem ela, caso a regra mude.
 - O total de EDLs é o da planilha, 1.431. Sem histórico de instalação e retirada, nenhuma data é estimada.
 - Aprovação de leituras e fechamento de ciclo serão definidos junto com perfis e login.
 
