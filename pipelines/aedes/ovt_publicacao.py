@@ -1,13 +1,14 @@
 """Republica as ovitrampas quando leituras, locais ou dados de contexto mudam."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from . import fila_carga, motores
 from .comum import conectar
 from .motores.contrato import MUNICIPIO_PADRAO
 from .motores.ovitrampas import ETAPA
 
+MARGEM = timedelta(minutes=5)  # Cobre transação iniciada antes da publicação e confirmada durante ela.
 CONSULTA = """
 SELECT (SELECT max(iniciado_em) FROM ops.motor_execucao WHERE etapa = %s AND status = 'sucesso'),
        GREATEST(
@@ -18,12 +19,13 @@ SELECT (SELECT max(iniciado_em) FROM ops.motor_execucao WHERE etapa = %s AND sta
          (SELECT max(registrado_em) FROM vig.leitura),
          (SELECT max(registrado_em) FROM vig.visita),
          (SELECT max(registrado_em) FROM vig.local_versao),
+         (SELECT max(registrado_em) FROM vig.armadilha_instalacao),
          (SELECT max(registrado_em) FROM vig.edl_instalacao))"""
 
 
 def mudou(ultima: datetime | None, fontes: datetime | None) -> bool:
-    """Compara com o início da última publicação: o que terminar durante ela entra na próxima."""
-    return ultima is None or (fontes is not None and fontes > ultima)
+    """Compara com o início da última publicação, com margem. Na dúvida, publica de novo."""
+    return ultima is None or (fontes is not None and fontes > ultima - MARGEM)
 
 
 def atualizar(forcar: bool = False) -> dict:

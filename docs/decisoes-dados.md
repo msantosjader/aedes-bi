@@ -276,3 +276,9 @@ O contexto é a média do que as palhetas examinadas viveram na janela de exposi
 - Lacunas ficam vazias e identificadas, sem estimativa.
 - Abastecimento exige 70% dos dias e 70% das economias do hexágono, como a classificação de abastecimento.
 - EDL sem data confirmada não conta como ativa no ciclo.
+
+## D25. Reprocessamento por correção ou mudança de local
+
+- **Correção:** o ponto estava errado, então todo o histórico daquele local passa para a posição corrigida.
+- **Mudança:** a armadilha foi movida. A palheta fica no local onde estava ao ser instalada, de acordo com o início do ciclo. Uma mudança registrada com atraso leva para o novo local só as palhetas instaladas a partir da data informada.
+- `vig.ciclo.versao_publicada` sobe apenas quando o conteúdo publicado das palhetas do ciclo muda. Atualizações de chuva, clima ou abastecimento republicam o contexto, mas não mudam essa versão.
