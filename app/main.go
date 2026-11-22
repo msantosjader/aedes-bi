@@ -186,8 +186,18 @@ func (a *App) meta(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.jsonSQL(w, r, `
-	WITH h AS (SELECT (now() AT TIME ZONE 'America/Recife')::date AS hoje), lim AS (
-	  SELECT min(d) AS ini, max(d) AS fim FROM (
+	WITH h AS (SELECT (now() AT TIME ZONE 'America/Recife')::date AS hoje),
+	  -- Com ovitrampas, começa 30 dias antes do 1º ciclo, para cobrir as janelas de contexto. Sem elas, no 1º dado da cidade.
+	  inicio AS (SELECT COALESCE(
+	    (SELECT min(c.instalacao_prevista) - 30 FROM vig.ciclo c WHERE c.municipio_ibge = ANY($1::text[])
+	      AND c.id IN (SELECT ciclo_id FROM gold.ovt_territorio_ciclo WHERE nivel = 'municipio')),
+	    (SELECT min(d) FROM (
+	      SELECT min(data) d FROM gold.v_clima_dia WHERE municipio_ibge = ANY($1::text[])
+	      UNION ALL SELECT min(x.data) FROM gold.chuva_celula_dia x JOIN ref.grade_chuva g ON g.id = x.celula_id WHERE g.municipio_ibge = ANY($1::text[])
+	      UNION ALL SELECT min(data) FROM gold.abastecimento_area_dia WHERE status <> 'desconhecido'
+	        AND area_id IN (SELECT area_id FROM ref.area_municipio WHERE municipio_ibge = ANY($1::text[]))) y)) AS ini),
+	  lim AS (
+	  SELECT (SELECT ini FROM inicio) AS ini, max(d) AS fim FROM (
 	    SELECT min(data) d FROM silver.chuva_estacao_dia_versao UNION ALL SELECT max(data) FROM silver.chuva_estacao_dia_versao
 	    UNION ALL SELECT min(data) FROM gold.v_clima_dia UNION ALL SELECT max(data) FROM gold.v_clima_dia
 	    UNION ALL SELECT min(data) FROM gold.abastecimento_area_dia WHERE status <> 'desconhecido'
@@ -204,6 +214,7 @@ func (a *App) meta(w http.ResponseWriter, r *http.Request) {
 	), semanas_infodengue AS (
 	  SELECT DISTINCT se, data_inicio FROM gold.arbovirose_semana CROSS JOIN h
 	  WHERE doenca = 'todas' AND data_inicio <= h.hoje
+	    AND data_inicio > COALESCE((SELECT ini FROM inicio), '-infinity'::date) - 7
 	)
 	SELECT json_build_object('hoje', h.hoje, 'min', COALESCE(lim.ini, h.hoje), 'max', GREATEST(COALESCE(lim.fim, h.hoje), h.hoje),
 	  'previsao_desde', (SELECT min(data) FROM gold.clima_dia WHERE previsto AND data >= h.hoje),
