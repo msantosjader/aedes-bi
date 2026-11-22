@@ -58,6 +58,18 @@ func TestMontarCalendario(t *testing.T) {
 	}
 }
 
+func TestValidarCiclo(t *testing.T) {
+	ok := dadosCiclo{Ano: 2027, Numero: 1, Instalacao: "2027-01-14", Coleta: "2027-01-28"}
+	if err := validarCiclo(ok); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []dadosCiclo{{2027, 0, "2027-01-14", "2027-01-28"}, {1999, 1, "2027-01-14", "2027-01-28"}, {2027, 1, "2027-01-28", "2027-01-28"}, {2027, 1, "x", "2027-01-28"}} {
+		if validarCiclo(c) == nil {
+			t.Errorf("aceitou %+v", c)
+		}
+	}
+}
+
 func TestDemoDesligadaPorPadrao(t *testing.T) {
 	t.Setenv("OPERACAO_DEMO", "")
 	chamou := false

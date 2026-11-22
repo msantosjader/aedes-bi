@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -99,6 +100,7 @@ func comDemo(f http.HandlerFunc) http.HandlerFunc {
 
 func (a *App) rotasDemo(m *http.ServeMux) {
 	m.HandleFunc("GET /api/v1/demo/estado", comDemo(a.demoEstado))
+	m.HandleFunc("POST /api/v1/demo/ciclos", comDemo(a.demoCriar))
 	m.HandleFunc("POST /api/v1/demo/ciclos/lote", comDemo(a.demoLote))
 	m.HandleFunc("PUT /api/v1/demo/ciclos/{id}", comDemo(a.demoEditar))
 	m.HandleFunc("DELETE /api/v1/demo/ciclos/{id}", comDemo(a.demoExcluir))
@@ -117,7 +119,7 @@ func (a *App) demoEstado(w http.ResponseWriter, r *http.Request) {
 	a.jsonSQL(w, r, `SELECT json_build_object(
 	  'atipico', (SELECT round(percentile_cont(0.99) WITHIN GROUP (ORDER BY ovos_indicador))::int FROM gold.ovt_palheta_ciclo WHERE ovos_indicador > 0),
 	  'ciclos', COALESCE((SELECT json_agg(x ORDER BY x.ano DESC, x.numero DESC) FROM (
-	    SELECT c.id, c.ano, c.numero, c.instalacao, c.coleta, c.status, c.versao, c.observacao, count(p.id) palhetas,
+	    SELECT c.id, c.ano, c.numero, c.instalacao, c.coleta, c.status, c.versao, c.observacao, c.aberto_em, c.fechado_em, c.vig_ciclo_id, count(p.id) palhetas,
 	           count(p.id) FILTER (WHERE p.situacao IS NOT NULL) visitadas,
 	           count(p.id) FILTER (WHERE p.ovos IS NOT NULL) lidas,
 	           count(p.id) FILTER (WHERE p.completa) completas,
@@ -196,6 +198,13 @@ func (a *App) demoLote(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(ctx)
 	for _, p := range plano {
+		if nome, err := conflitoCiclo(ctx, tx, 0, p.Instalacao, p.Coleta); err != nil {
+			erroDB(w, err)
+			return
+		} else if nome != "" {
+			erro(w, 409, "o ciclo "+strconv.Itoa(p.Numero)+" se sobrepõe ao "+nome+". Nada foi cadastrado")
+			return
+		}
 		t, err := tx.Exec(ctx, `INSERT INTO demo.ciclo (ano, numero, instalacao, coleta) VALUES ($1, $2, $3, $4) ON CONFLICT (ano, numero) DO NOTHING`, c.Ano, p.Numero, p.Instalacao, p.Coleta)
 		if err != nil {
 			erroDB(w, err)
@@ -213,24 +222,105 @@ func (a *App) demoLote(w http.ResponseWriter, r *http.Request) {
 	responderJSON(w, map[string]int{"criados": len(plano)})
 }
 
+type consultaLinha interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// conflitoCiclo aceita fim de um ciclo no mesmo dia do início do seguinte, como no calendário da GEVACZ.
+func conflitoCiclo(ctx context.Context, q consultaLinha, id int, inicio, fim any) (string, error) {
+	var nome string
+	err := q.QueryRow(ctx, `SELECT 'ciclo ' || numero || ' de ' || ano FROM demo.ciclo
+	  WHERE id <> $1 AND status <> 'descartado' AND instalacao < $3::date AND coleta > $2::date
+	  ORDER BY instalacao LIMIT 1`, id, inicio, fim).Scan(&nome)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return nome, err
+}
+
+type dadosCiclo struct {
+	Ano        int    `json:"ano"`
+	Numero     int    `json:"numero"`
+	Instalacao string `json:"instalacao"`
+	Coleta     string `json:"coleta"`
+}
+
+func validarCiclo(c dadosCiclo) error {
+	if c.Ano < 2020 || c.Ano > 2100 || c.Numero < 1 || c.Numero > 99 {
+		return errors.New("informe um ano e um número de ciclo válidos")
+	}
+	if !dataValida(c.Instalacao) || !dataValida(c.Coleta) || c.Coleta <= c.Instalacao {
+		return errors.New("o fim planejado deve ser depois do início")
+	}
+	return nil
+}
+
+func (a *App) demoCriar(w http.ResponseWriter, r *http.Request) {
+	var c dadosCiclo
+	r.Body = http.MaxBytesReader(w, r.Body, 1024)
+	if err := json.NewDecoder(r.Body).Decode(&c); err != nil {
+		erro(w, 400, "dados inválidos")
+		return
+	}
+	if err := validarCiclo(c); err != nil {
+		erro(w, 400, err.Error())
+		return
+	}
+	ctx, fim := ctxCurto(r)
+	defer fim()
+	if nome, err := conflitoCiclo(ctx, a.db, 0, c.Instalacao, c.Coleta); err != nil {
+		erroDB(w, err)
+		return
+	} else if nome != "" {
+		erro(w, 409, "as datas se sobrepõem ao "+nome)
+		return
+	}
+	t, err := a.db.Exec(ctx, `INSERT INTO demo.ciclo (ano, numero, instalacao, coleta) VALUES ($1, $2, $3::date, $4::date) ON CONFLICT (ano, numero) DO NOTHING`, c.Ano, c.Numero, c.Instalacao, c.Coleta)
+	if err != nil {
+		erroDB(w, err)
+		return
+	}
+	if t.RowsAffected() == 0 {
+		erro(w, 409, "já existe o ciclo "+strconv.Itoa(c.Numero)+" de "+strconv.Itoa(c.Ano))
+		return
+	}
+	responderJSON(w, map[string]string{"status": "criado"})
+}
+
 func (a *App) demoEditar(w http.ResponseWriter, r *http.Request) {
 	id, ok := idCiclo(w, r)
 	if !ok {
 		return
 	}
-	var c struct {
-		Instalacao string `json:"instalacao"`
-		Coleta     string `json:"coleta"`
-	}
+	var c dadosCiclo
 	r.Body = http.MaxBytesReader(w, r.Body, 1024)
-	if err := json.NewDecoder(r.Body).Decode(&c); err != nil || !dataValida(c.Instalacao) || !dataValida(c.Coleta) || c.Coleta <= c.Instalacao {
-		erro(w, 400, "a coleta deve ser depois da instalação")
+	if err := json.NewDecoder(r.Body).Decode(&c); err != nil {
+		erro(w, 400, "dados inválidos")
+		return
+	}
+	if err := validarCiclo(c); err != nil {
+		erro(w, 400, err.Error())
 		return
 	}
 	ctx, fim := ctxCurto(r)
 	defer fim()
-	t, err := a.db.Exec(ctx, `UPDATE demo.ciclo SET instalacao = $2::date, coleta = $3::date WHERE id = $1 AND status IN ('planejado', 'aberto')`, id, c.Instalacao, c.Coleta)
+	if nome, err := conflitoCiclo(ctx, a.db, id, c.Instalacao, c.Coleta); err != nil {
+		erroDB(w, err)
+		return
+	} else if nome != "" {
+		erro(w, 409, "as datas se sobrepõem ao "+nome)
+		return
+	}
+	// Ciclo ligado ao calendário oficial mantém ano e número, para não perder a correspondência.
+	t, err := a.db.Exec(ctx, `UPDATE demo.ciclo SET instalacao = $2::date, coleta = $3::date,
+	    ano = CASE WHEN vig_ciclo_id IS NULL THEN $4 ELSE ano END, numero = CASE WHEN vig_ciclo_id IS NULL THEN $5 ELSE numero END
+	  WHERE id = $1 AND status IN ('planejado', 'aberto')`, id, c.Instalacao, c.Coleta, c.Ano, c.Numero)
 	if err != nil {
+		var pg *pgconn.PgError
+		if errors.As(err, &pg) && pg.Code == "23505" {
+			erro(w, 409, "já existe o ciclo "+strconv.Itoa(c.Numero)+" de "+strconv.Itoa(c.Ano))
+			return
+		}
 		erroDB(w, err)
 		return
 	}
@@ -348,7 +438,7 @@ func (a *App) demoCancelar(w http.ResponseWriter, r *http.Request) {
 		erroDB(w, err)
 		return
 	}
-	if _, err = tx.Exec(ctx, `UPDATE demo.ciclo SET status = $2, observacao = NULLIF($3, '') WHERE id = $1`, id, novo, strings.TrimSpace(corpo.Motivo)); err != nil {
+	if _, err = tx.Exec(ctx, `UPDATE demo.ciclo SET status = $2, observacao = NULLIF($3, ''), aberto_em = CASE WHEN $2 = 'planejado' THEN NULL ELSE aberto_em END WHERE id = $1`, id, novo, strings.TrimSpace(corpo.Motivo)); err != nil {
 		erroDB(w, err)
 		return
 	}
@@ -578,7 +668,7 @@ func (a *App) gravarVisitaEdl(r *http.Request, e eventoDemo) resultadoEvento {
 // demoEdls lista os locais com a última visita, começando pelos que estão há mais tempo sem visita.
 func (a *App) demoEdls(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	a.lista(w, r, `SELECT id, categoria, tipo_local, bairro, ds, quantidade, endereco, numero, ultima_visita, agua, tela_trocada, ultima_tentativa, ultimo_resultado
+	a.lista(w, r, `SELECT id, categoria, tipo_local, bairro, ds, quantidade, endereco, numero, lat, lon, ultima_visita, agua, tela_trocada, ultima_tentativa, ultimo_resultado
 	  FROM demo.v_edl ORDER BY ultima_visita NULLS FIRST, ds, bairro, id`)
 }
 
