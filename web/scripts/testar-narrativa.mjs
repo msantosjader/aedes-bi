@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { etapaMaisLenta, pendenciasOperacao, ressalvas, subtitulo, subtituloOperacao, titulo, tituloCalor, tituloOperacao, tituloRanking } from "../src/narrativa.ts";
+import { avisosEdl, etapaMaisLenta, pendenciasOperacao, subtituloEdl, tituloEdl, ressalvas, subtitulo, subtituloOperacao, titulo, tituloCalor, tituloOperacao, tituloRanking } from "../src/narrativa.ts";
 
 const base = () => ({
   ciclo: { id: 60, ano: 2026, numero: 12, instalacao: "2026-06-25", coleta: "2026-07-13", versao: 1 }, ciclos: [], ultimo_ciclo: 60,
@@ -48,4 +48,11 @@ assert.equal(etapaMaisLenta(fluxo({ d_apoio_laboratorio: 5 })), null);
 assert.ok(!/A maior espera/.test(tituloOperacao(op({ municipio: fluxo({ d_apoio_laboratorio: 5 }) }))));
 assert.match(pendenciasOperacao(op({ sem_dados: [{ id: 61, ano: 2026, numero: 13 }, { id: 68, ano: 2026, numero: 20 }] }))[0], /2 ciclos já passaram.*do ciclo 13 ao 20/);
 assert.match(pendenciasOperacao(op({ municipio: fluxo({ envio: 0 }) }))[0], /falta de registro/);
+const edl = (o = {}) => ({ pontos: 379, edls: 1430, sem_posicao: 12, baixa_confianca: 21, area_km2: 218, ovt: 2871, ovt_perto: 867, bairros: 94, bairros_sem_edl: 7, manutencao: { sem_registro: 379, em_dia: 0, atrasada: 0 }, categorias: [], distritos: [{ nome: "DS I", densidade: 15.79 }, { nome: "DS VII", densidade: 1.57 }], ciclo: { ano: 2026, numero: 12 }, prioridades: [{ nome: "A", pontos: 0 }, { nome: "B", pontos: 2 }], ...o });
+assert.equal(tituloEdl(edl()), "Recife tem 1.430 EDLs em 379 pontos, mas a densidade vai de 15,8 por km² no DS I a 1,6 no DS VII.");
+assert.equal(subtituloEdl(edl()), "30,2% das ovitrampas estão a até 200 m de um ponto de EDL. A é prioritário e não tem EDL.");
+assert.match(subtituloEdl(edl({ prioridades: [{ nome: "B", pontos: 2 }] })), /O bairro prioritário tem ao menos um ponto/);
+assert.match(avisosEdl(edl())[0], /Nenhuma visita de manutenção/);
+assert.match(avisosEdl(edl())[1], /12 pontos não têm posição/);
+assert.match(avisosEdl(edl({ manutencao: { sem_registro: 300, em_dia: 50, atrasada: 29 } }))[0], /29 pontos estão com a manutenção/);
 console.log("narrativa ok");

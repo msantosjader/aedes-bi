@@ -33,7 +33,13 @@ type App struct {
 
 func main() {
 	ctx := context.Background()
-	db, err := pgxpool.New(ctx, os.Getenv("DATABASE_URL"))
+	cfg, err := pgxpool.ParseConfig(os.Getenv("DATABASE_URL"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	// As consultas do painel são curtas. Compilar com JIT custava mais de 1 s em cada uma.
+	cfg.ConnConfig.RuntimeParams["jit"] = "off"
+	db, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -54,6 +60,8 @@ func main() {
 	m.HandleFunc("GET /api/v1/ovitrampas/serie", a.ovitrampasSerie)
 	m.HandleFunc("GET /api/v1/ovitrampas/calor", a.ovitrampasCalor)
 	m.HandleFunc("GET /api/v1/operacao/resumo", a.operacaoResumo)
+	m.HandleFunc("GET /api/v1/edl/resumo", a.edlResumo)
+	m.HandleFunc("GET /api/v1/edl/territorios", a.edlTerritorios)
 	m.HandleFunc("GET /api/v1/cidade", a.cidade)
 	m.HandleFunc("GET /api/v1/epi", a.epi)
 	m.HandleFunc("GET /api/v1/arboviroses/mapa", a.arbovirosesMapa)

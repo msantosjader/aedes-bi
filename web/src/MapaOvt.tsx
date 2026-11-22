@@ -37,9 +37,10 @@ export function useValoresOvt(ciclo: number | null | undefined, nivel: NivelOvt)
   return v;
 }
 
-type Props = { cicloId: number; indicador?: Indicador; titulo: string; foco?: { id: number | string } | null; onLimparFoco?: () => void; onSelecionar?: (u: UnidadeSelecionada) => void; comPontos?: boolean };
+export type MapaExterno = { nome: string; sufixo: string; escala: { readonly quebras: readonly number[]; readonly cores: readonly string[] }; rotuloHachura: string; rotuloClasse?: string; valores: Record<string, { valor: number | null; pontos: number; edls: number; nome?: string | null }> };
+type Props = { externo?: MapaExterno | null; pontosIniciais?: Partial<EstadoPontos>; cicloId: number | null; indicador?: Indicador; titulo: string; foco?: { id: number | string } | null; onLimparFoco?: () => void; onSelecionar?: (u: UnidadeSelecionada) => void; comPontos?: boolean };
 
-export default function MapaOvt({ cicloId, indicador = "ido", titulo, foco, onLimparFoco, onSelecionar, comPontos }: Props) {
+export default function MapaOvt({ externo, pontosIniciais, cicloId, indicador = "ido", titulo, foco, onLimparFoco, onSelecionar, comPontos }: Props) {
   const alvo = useRef<HTMLDivElement>(null);
   const mapa = useRef<MLMap | null>(null);
   const geo = useRef<{ distritos: any[]; bairros: any[] }>({ distritos: [], bairros: [] });
@@ -57,7 +58,9 @@ export default function MapaOvt({ cicloId, indicador = "ido", titulo, foco, onLi
   nivelAtual.current = nivel;
   const popup = useRef<maplibregl.Popup | null>(null);
   const hexAplicados = useRef<string[]>([]);
-  const [pontos, setPontos] = useState<EstadoPontos>({ ovt: false, edl: false, acao: false });
+  const [pontos, setPontos] = useState<EstadoPontos>({ ovt: false, edl: false, acao: false, ...pontosIniciais });
+  const externoAtual = useRef(externo);
+  externoAtual.current = externo;
   const pontosAtual = useRef(pontos);
   pontosAtual.current = pontos;
   const [totalPontos, setTotalPontos] = useState<{ ovt: number | null; edl: number | null }>({ ovt: null, edl: null });
@@ -130,6 +133,13 @@ export default function MapaOvt({ cicloId, indicador = "ido", titulo, foco, onLi
         if (!f) { fecharPopup(); return; }
         const p: any = f.properties, id = Number(f.id);
         if (f.layer.id === "vig-distritos") { fecharPopup(); selecionar.current?.({ nivel: "distrito", id, nome: String(p.nome) }); setDistrito({ id, nome: String(p.nome) }); return; }
+        const ex = externoAtual.current;
+        if (ex) {
+          const u = ex.valores[String(f.id)];
+          const nomeEx = f.layer.id === "vig-grade" ? "Hexágono de 500 m" : String(p.nome);
+          abrirPopup(m, e.lngLat, [["strong", nomeEx], ["div", u?.edls ? `${num(u.edls, 0)} EDLs em ${num(u.pontos, 0)} ${u.pontos === 1 ? "ponto" : "pontos"}` : "Sem EDL cadastrada"], ...(u?.edls ? [["small", `${num(u.valor)} ${ex.sufixo}`] as [string, string]] : [])]);
+          return;
+        }
         const v = valoresAtual.current[String(f.id)], ind = INDICADORES[indicadorAtual.current], valor = v?.[indicadorAtual.current];
         const nome = f.layer.id === "vig-grade" ? "Hexágono de 500 m" : String(p.nome);
         abrirPopup(m, e.lngLat, [["strong", nome], ["div", valor == null ? "Sem armadilha ou sem leitura" : `${ind.nome} ${num(valor)}${ind.sufixo}`], ...(v ? [["small", `n = ${num(v.n, 0)} examinadas · ${SITUACAO[v.situacao] ?? ""}`] as [string, string]] : [])]);
@@ -157,23 +167,32 @@ export default function MapaOvt({ cicloId, indicador = "ido", titulo, foco, onLi
 
   useEffect(() => {
     const m = mapa.current;
-    if (!pronto || !m || !valores) return;
-    const escala = expressaoClasses(INDICADORES[indicador].escala);
+    if (!pronto || !m || (!valores && !externo)) return;
+    const escala = expressaoClasses(externo?.escala ?? INDICADORES[indicador].escala);
     for (const l of CAMADAS) m.setPaintProperty(l, "fill-color", escala);
+    // Sem EDL é comum nos hexágonos, então a hachura fica leve para não dominar o mapa.
+    const forca = externo ? 0.22 : 0.8;
+    for (const l of ["vig-grade-h", "vig-bairros-h"]) m.setPaintProperty(l, "fill-opacity", ["case", ["boolean", ["feature-state", "b"], false], forca, 0]);
     const estado = (source: string, sourceLayer: string | undefined, id: any) => {
-      const v = valores[String(id)];
+      if (externo) {
+        const u = externo.valores[String(id)];
+        m.setFeatureState({ source, sourceLayer, id }, { v: u?.valor ?? null, b: u?.valor === 0 });
+        return;
+      }
+      const v = valores?.[String(id)];
       m.setFeatureState({ source, sourceLayer, id }, { v: v?.[indicador] ?? null, b: !!v && v.n < AMOSTRA_MINIMA });
     };
     if (nivel === "hexagono") {
       // Hexágono que tinha valor em outro ciclo não pode conservar a cor antiga.
-      const ids = new Set([...hexAplicados.current, ...Object.keys(valores)]);
+      const atuais = Object.keys(externo?.valores ?? valores ?? {});
+      const ids = new Set([...hexAplicados.current, ...atuais]);
       for (const id of ids) estado("grade", "grade", id);
-      hexAplicados.current = Object.keys(valores);
+      hexAplicados.current = atuais;
     } else {
       const fonte = nivel === "bairro" ? "bairros" : "distritos";
       for (const f of geo.current[fonte]) estado(fonte, undefined, f.id);
     }
-  }, [pronto, valores, indicador, nivel]);
+  }, [pronto, valores, indicador, nivel, externo]);
 
   useEffect(() => {
     const m = mapa.current;
@@ -198,14 +217,14 @@ export default function MapaOvt({ cicloId, indicador = "ido", titulo, foco, onLi
     desenharAcao(m, pontos.acao ? centro.current : null);
   }, [pronto, pontos, comPontos]);
 
-  const ind = INDICADORES[indicador];
-  return <section class="cartao vig-mapa" aria-label={`Mapa de ${ind.nome} no ciclo`}>
+  const ind = externo ? { nome: externo.nome, escala: externo.escala, sufixo: externo.rotuloClasse ?? "" } : INDICADORES[indicador];
+  return <section class="cartao vig-mapa" aria-label={`Mapa de ${ind.nome}`}>
     <div class="cab"><div><h2>{titulo}</h2><small>{nivel === "hexagono" ? "Hexágonos de 500 m" : distrito ? `Bairros do ${distrito.nome}` : "Distritos. Selecione um para abrir os bairros"}</small></div><SeletorVisual /></div>
     {visual === "unidades" && distrito && <button type="button" class="vig-voltar" onClick={() => { onLimparFoco?.(); setDistrito(null); }}>‹ Voltar para os distritos</button>}
     {comPontos && <SeletorPontos valor={pontos} total={totalPontos} onChange={(v) => setPontos(!v.ovt && !v.edl ? { ...v, acao: false } : v)} />}
     <div class="vig-mapa-corpo">
       <div ref={alvo} class="mapa" role="application" aria-label={`Mapa de ${ind.nome}. Os valores estão no ranking e nas tabelas desta página.`} />
-      <div class="vig-legenda"><b>{ind.nome}</b><ul class="legenda-classes">{[...rotulosEscala(ind.escala, ind.sufixo)].reverse().map((c) => <li key={c.nome}><i style={{ background: c.cor }} />{c.nome}</li>)}<li><i style={{ background: COR_SEM_DADO }} />sem armadilha ou leitura</li>{nivel !== "distrito" && <li><i class="sem-dado" />menos de {AMOSTRA_MINIMA} palhetas</li>}</ul><small>Quebras naturais, classes fixas</small></div>
+      <div class="vig-legenda"><b>{ind.nome}</b><ul class="legenda-classes">{[...rotulosEscala(ind.escala, ind.sufixo)].reverse().map((c) => <li key={c.nome}><i style={{ background: c.cor }} />{c.nome}</li>)}{externo ? <li><i class="sem-dado" />{externo.rotuloHachura}</li> : <><li><i style={{ background: COR_SEM_DADO }} />sem armadilha ou leitura</li>{nivel !== "distrito" && <li><i class="sem-dado" />menos de {AMOSTRA_MINIMA} palhetas</li>}</>}</ul><small>Quebras naturais, classes fixas</small></div>
     </div>
   </section>;
 }

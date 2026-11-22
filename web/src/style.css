@@ -462,3 +462,15 @@ table.calor { width: max-content; min-width: 100%; border-collapse: separate; bo
 .op-serie .l1 { fill: none; stroke: var(--destaque); stroke-width: 2.5; stroke-linejoin: round; } .op-serie .l2 { fill: none; stroke: color-mix(in srgb, var(--texto2) 70%, var(--superficie)); stroke-width: 2; stroke-linejoin: round; }
 .op-serie .rotulo { fill: var(--texto); font-size: 12px; font-weight: 600; } .op-serie .alvo { fill: transparent; } .op-serie .alvo:hover { fill: color-mix(in srgb, var(--destaque) 25%, transparent); }
 @media (max-width: 1000px) { .op-corpo, .op-duas { grid-template-columns: minmax(0, 1fr); } }
+
+/* Painel de EDLs */
+.edl-prioridades { min-width: 0; max-height: 640px; } .edl-prioridades ol { flex: 1; min-height: 0; display: grid; align-content: start; gap: 3px; margin: 7px 0 0; padding: 0; overflow: auto; list-style: none; }
+.edl-prioridades li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; padding: 6px 8px; border: 1px solid var(--borda); border-left-width: 4px; border-radius: 6px; }
+.edl-prioridades li.sem-edl { border-left-color: #b13f0c; } .edl-prioridades li.com-edl { border-left-color: #5a9edb; }
+.edl-prioridades small { font-size: 11px; } .edl-prioridades .dir { display: grid; justify-items: end; align-content: center; grid-row: span 2; grid-column: 2; font-variant-numeric: tabular-nums; }
+.edl-barras { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; } .edl-barras li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; }
+.edl-barras .trilho { grid-column: 1 / -1; height: 11px; background: color-mix(in srgb, var(--borda) 45%, transparent); border-radius: 2px; overflow: hidden; } .edl-barras u { display: block; height: 100%; background: color-mix(in srgb, var(--texto2) 62%, var(--superficie)); }
+.edl-barras li.lider u { background: var(--destaque); } .edl-barras li.lider span { font-weight: 700; } .edl-barras strong { font-variant-numeric: tabular-nums; }
+.edl-tres { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 14px; } .edl-lateral { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.edl-tabela { min-width: 0; } .edl-tabela th[scope=row] { font-weight: 500; text-align: left; white-space: nowrap; } .edl-tabela td.max { font-weight: 700; }
+@media (max-width: 1000px) { .edl-tres { grid-template-columns: minmax(0, 1fr); } }

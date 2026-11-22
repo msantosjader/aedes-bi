@@ -138,7 +138,7 @@ A tarefa do leitor define o gráfico (Munzner; AVD, aula 5).
 
 ### Sistema visual medido (O46)
 
-As cores e classes estão em `web/src/paletas.ts`. Qualquer mudança deve passar por `node web/scripts/medir-paletas.mjs`, que hoje aprova as 85 regras.
+As cores e classes estão em `web/src/paletas.ts`. Qualquer mudança deve passar por `node web/scripts/medir-paletas.mjs`, que hoje aprova as 101 regras.
 
 | Escala | Classes | Como foi definida |
 |---|---|---|
@@ -147,6 +147,7 @@ As cores e classes estão em `web/src/paletas.ts`. Qualquer mudança deve passar
 | **IDV** | até 150, 150 a 240, 240 a 340, 340 a 530, 530 ou mais | Quebras naturais, explicam 90% da variância |
 | **IPO** | até 70%, 70% a 80%, 80% a 90%, 90% a 97%, 97% ou mais | Quebras naturais arredondadas. A última classe reúne 86% dos valores |
 | **Cobertura** | até 70%, 70% a 80%, 80% a 90%, 90% a 97%, 97% ou mais | Quebras naturais arredondadas, em azul |
+| **EDLs por km²** | até 8, 8 a 15, 15 a 26, 26 a 46, 46 ou mais | Quebras naturais em 260 bairros e hexágonos com EDL, explicam 94% da variância |
 | **Sem dado** | Cinza com hachura | Separado de todas as classes, também em daltonismo |
 
 - **Medições:** vizinhas separadas em visão normal, protanopia, deuteranopia e tritanopia; claridade sempre crescente no IDO; passos visíveis em cinza; textos com pelo menos 4,5:1 nos dois temas.
@@ -239,7 +240,22 @@ Chuva, Temperatura e Abastecimento têm o seletor **Hexágonos | Distritos e bai
 
 ### EDLs
 
-Locais, unidades por distrito e bairro, cobertura presumida e manutenção prevista a cada 30 dias. Como não há histórico de instalação, o painel não faz comparação de antes e depois.
+**Quem olha:** gestão da GEVACZ e dos distritos. **Decisão:** onde expandir ou revisar a estratégia. **Se piorar:** avaliar EDLs nos bairros prioritários sem cobertura.
+
+| Pergunta | Visual |
+|---|---|
+| Onde estão? | Mapa de EDLs por km² nos dois visuais, com os pontos já ligados |
+| Falta onde mais importa? | Bairros prioritários do ciclo, começando pelos sem EDL |
+| Como se distribuem? | Tabela por distrito, com densidade e ovitrampas a até 200 m |
+| Em que tipo de local? | Barras por categoria |
+| A rede cresceu? | Quantidade anual informada pela GEVACZ |
+
+- **Não mede eficácia.** Sem datas de instalação, não há antes e depois, e estar perto de uma EDL não prova efeito.
+- **“A até 200 m” é proximidade.** O raio é a referência de ação da Nota Técnica nº 3/2025, e não uma área de eficácia. Ele substitui o antigo número de 37,7% a 400 m, que não deve ser reutilizado.
+- **Manutenção sem registro não é atraso.** Com zero visitas registradas, o painel diz que ainda não pode avaliar.
+- **Sem EDL é zero conhecido,** diferente de “sem dado”. Aparece com hachura leve.
+- **Densidade por km² é uma comparação limitada,** porque a área inclui morros, mangues e áreas verdes.
+- Aqui os pontos de EDL abrem ligados, por serem o próprio assunto do painel. Nos demais mapas, continuam desligados.
 
 ### Chuva, Temperatura e Abastecimento
 
@@ -336,3 +352,4 @@ Um painel só é concluído quando:
 | V24 | No IPO saturado, destacar exceções abaixo de 90% | 84% das unidades têm 100% |
 | V25 | Tempos por mediana, sem empilhar etapas | Medianas não se somam |
 | V26 | Data ausente é falta de registro, e não etapa não realizada | Só 2026 tem datas de fluxo |
+| V27 | Painel de EDLs mostra presença e proximidade, sem medir eficácia | Sem histórico de instalação |

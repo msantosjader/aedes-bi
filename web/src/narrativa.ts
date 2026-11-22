@@ -152,3 +152,37 @@ export function pendenciasOperacao(r: ResumoOperacao) {
   if (m.fora_de_ordem) saida.push(`${inteiro(m.fora_de_ordem)} palhetas têm datas fora de ordem e ficam fora do intervalo afetado.`);
   return saida;
 }
+
+export type ResumoEdl = {
+  pontos: number; edls: number; sem_posicao: number; baixa_confianca: number; area_km2: number; ovt: number; ovt_perto: number; bairros: number; bairros_sem_edl: number;
+  manutencao: { sem_registro: number; em_dia: number; atrasada: number };
+  categorias: { categoria: string; pontos: number; edls: number }[];
+  distritos: { id: number; nome: string; area_km2: number; pontos: number; edls: number; sem_posicao: number; densidade: number; ovt: number; ovt_perto: number }[];
+  ciclo: { ano: number; numero: number };
+  prioridades: { id: number; nome: string; distrito: string; situacao: "sustentada" | "atencao"; ido: number; acima_media_pct: number; pontos: number; edls: number; ovt: number; ovt_perto: number }[];
+};
+
+export function tituloEdl(r: ResumoEdl) {
+  const d = [...r.distritos].sort((a, b) => Number(b.densidade) - Number(a.densidade));
+  const base = `Recife tem ${inteiro(r.edls)} EDLs em ${inteiro(r.pontos)} pontos`;
+  if (d.length < 2) return `${base}.`;
+  const a = d[0], z = d[d.length - 1];
+  return `${base}, mas a densidade vai de ${n1(Number(a.densidade))} por km² no ${a.nome} a ${n1(Number(z.densidade))} no ${z.nome}.`;
+}
+
+export function subtituloEdl(r: ResumoEdl) {
+  const pri = r.prioridades, sem = pri.filter((p) => !Number(p.pontos));
+  const perto = r.ovt ? (r.ovt_perto * 100) / r.ovt : 0;
+  const a = `${n1(perto)}% das ovitrampas estão a até 200 m de um ponto de EDL.`;
+  if (!pri.length) return a;
+  if (!sem.length) return `${a} ${pri.length === 1 ? "O bairro prioritário tem" : `Todos os ${pri.length} bairros prioritários têm`} ao menos um ponto.`;
+  return `${a} ${sem.length === 1 ? `${sem[0].nome} é prioritário e não tem` : `${lista(sem.map((p) => p.nome))} são prioritários e não têm`} EDL.`;
+}
+
+export function avisosEdl(r: ResumoEdl) {
+  const saida: string[] = [];
+  if (r.manutencao.sem_registro === r.pontos) saida.push("Nenhuma visita de manutenção foi registrada. O painel ainda não pode dizer quais EDLs estão em dia ou atrasadas.");
+  else if (r.manutencao.atrasada) saida.push(`${inteiro(r.manutencao.atrasada)} pontos estão com a manutenção de 30 dias atrasada.`);
+  if (r.sem_posicao) saida.push(`${inteiro(r.sem_posicao)} pontos não têm posição e ficam fora do mapa e da distância às ovitrampas.`);
+  return saida;
+}
