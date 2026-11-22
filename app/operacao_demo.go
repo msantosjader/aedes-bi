@@ -21,6 +21,7 @@ var situacoesVisita = map[string]bool{"visitado": true, "fechado": true, "recusa
 type eventoDemo struct {
 	ID         string         `json:"id"`
 	PalhetaID  int64          `json:"palheta_id"`
+	EdlPontoID int64          `json:"edl_ponto_id"`
 	Tipo       string         `json:"tipo"`
 	OcorridoEm string         `json:"ocorrido_em"`
 	Dados      map[string]any `json:"dados"`
@@ -37,12 +38,30 @@ func validarEvento(e eventoDemo, agora time.Time) error {
 	if !uuidValido.MatchString(e.ID) {
 		return errors.New("identificador inválido")
 	}
-	if e.PalhetaID <= 0 {
-		return errors.New("palheta inválida")
-	}
 	t, err := time.Parse(time.RFC3339, e.OcorridoEm)
 	if err != nil || t.After(agora.Add(24*time.Hour)) {
 		return errors.New("data do evento inválida")
+	}
+	if e.Tipo == "edl_visita" {
+		if e.EdlPontoID <= 0 {
+			return errors.New("EDL inválida")
+		}
+		r, _ := e.Dados["resultado"].(string)
+		if r != "realizada" && r != "fechado" && r != "recusado" && r != "nao_localizada" {
+			return errors.New("resultado inválido")
+		}
+		if v, ok := e.Dados["agua"]; ok && v != "ok" && v != "baixa" && v != "seca" {
+			return errors.New("nível de água inválido")
+		}
+		if v, ok := e.Dados["tela_trocada"]; ok {
+			if _, booleano := v.(bool); !booleano {
+				return errors.New("troca da tela inválida")
+			}
+		}
+		return nil
+	}
+	if e.PalhetaID <= 0 {
+		return errors.New("palheta inválida")
 	}
 	switch e.Tipo {
 	case "visita":
@@ -84,6 +103,7 @@ func (a *App) rotasDemo(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/demo/ciclos/{id}/fechar", comDemo(a.demoFechar))
 	m.HandleFunc("POST /api/v1/demo/ciclos/{id}/reabrir", comDemo(a.demoReabrir))
 	m.HandleFunc("POST /api/v1/demo/eventos", comDemo(a.demoEventos))
+	m.HandleFunc("GET /api/v1/demo/edls", comDemo(a.demoEdls))
 	m.HandleFunc("GET /api/v1/demo/ciclos/{id}/bairros", comDemo(a.demoBairros))
 	m.HandleFunc("GET /api/v1/demo/ciclos/{id}/rota/{bairro}", comDemo(a.demoRota))
 }
@@ -168,6 +188,10 @@ func (a *App) demoEventos(w http.ResponseWriter, r *http.Request) {
 		// Cada evento é independente: um registro ruim não pode impedir o envio dos outros.
 		if err := validarEvento(e, agora); err != nil {
 			saida = append(saida, resultadoEvento{e.ID, "rejeitado", err.Error()})
+			continue
+		}
+		if e.Tipo == "edl_visita" {
+			saida = append(saida, a.gravarVisitaEdl(r, e))
 			continue
 		}
 		dados, _ := json.Marshal(e.Dados)
@@ -305,6 +329,7 @@ func (a *App) demoRota(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	a.jsonSQL(w, r, `SELECT json_build_object(
 	  'contorno', (SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(b.geom, 0.00012), 5)::json FROM ref.bairro b WHERE b.id = $2),
+	  'edls', COALESCE((SELECT json_agg(x ORDER BY x.ultima_visita NULLS FIRST, x.id) FROM demo.v_edl x WHERE x.bairro_id = $2), '[]'),
 	  'palhetas', COALESCE((SELECT json_agg(t ORDER BY t.ordem) FROM (
 	    SELECT p.id, p.codigo, p.ds, p.bairro, p.bairro_id, p.ordem, p.quarteirao, p.logradouro, p.numero, p.tipo_imovel,
 	           round(p.lat::numeric, 6) lat, round(p.lon::numeric, 6) lon, p.confianca, p.situacao,
@@ -312,6 +337,44 @@ func (a *App) demoRota(w http.ResponseWriter, r *http.Request) {
 	             SELECT g.ano, g.ciclo, g.n_ovos ovos, g.situacao, g.recuperada, g.examinada FROM gold.ovt_palheta_ciclo g
 	             WHERE g.armadilha_id = p.vig_armadilha_id ORDER BY g.ano DESC, g.ciclo DESC LIMIT 6) h), '[]') historico
 	    FROM demo.v_palheta p WHERE p.ciclo_id = $1 AND p.bairro_id = $2) t), '[]'))::text`, id, bairro)
+}
+
+// gravarVisitaEdl aceita a visita quando ela acontecer. Não existe prazo nem vínculo com ciclo.
+func (a *App) gravarVisitaEdl(r *http.Request, e eventoDemo) resultadoEvento {
+	ctx, c := ctxCurto(r)
+	defer c()
+	texto := func(k string) any {
+		if s, ok := e.Dados[k].(string); ok && strings.TrimSpace(s) != "" {
+			return s
+		}
+		return nil
+	}
+	var tela any
+	if v, ok := e.Dados["tela_trocada"].(bool); ok {
+		tela = v
+	}
+	var status string
+	err := a.db.QueryRow(ctx, `WITH alvo AS (SELECT id FROM vig.edl_ponto WHERE id = $2 AND ativa), novo AS (
+	    INSERT INTO demo.edl_visita (id, edl_ponto_id, ocorrido_em, resultado, agua, tela_trocada, observacao)
+	    SELECT $1::uuid, id, $3::timestamptz, $4, $5, $6::boolean, $7 FROM alvo
+	    ON CONFLICT (id) DO NOTHING RETURNING id)
+	  SELECT CASE WHEN EXISTS (SELECT 1 FROM novo) THEN 'gravado'
+	              WHEN EXISTS (SELECT 1 FROM demo.edl_visita WHERE id = $1::uuid) THEN 'duplicado'
+	              ELSE 'sem_edl' END`, e.ID, e.EdlPontoID, e.OcorridoEm, e.Dados["resultado"], texto("agua"), tela, texto("observacao")).Scan(&status)
+	switch {
+	case err != nil:
+		return resultadoEvento{e.ID, "erro", "falha ao gravar"}
+	case status == "sem_edl":
+		return resultadoEvento{e.ID, "rejeitado", "EDL não encontrada"}
+	}
+	return resultadoEvento{e.ID, status, ""}
+}
+
+// demoEdls lista os locais com a última visita, começando pelos que estão há mais tempo sem visita.
+func (a *App) demoEdls(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	a.lista(w, r, `SELECT id, categoria, tipo_local, bairro, ds, quantidade, endereco, numero, ultima_visita, agua, tela_trocada, ultima_tentativa, ultimo_resultado
+	  FROM demo.v_edl ORDER BY ultima_visita NULLS FIRST, ds, bairro, id`)
 }
 
 func responderJSON(w http.ResponseWriter, v any) {

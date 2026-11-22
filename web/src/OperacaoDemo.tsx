@@ -3,7 +3,7 @@ import { dataBR, num } from "./api";
 
 type Ciclo = { id: number; ano: number; numero: number; instalacao: string; coleta: string; status: "aberto" | "fechado" | "descartado"; versao: number; palhetas: number; visitadas: number; lidas: number; completas: number; conflitos: number; devolvidas: number; resultado: { examinadas: number; positivas: number; ovos: number; ipo: number | null; ido: number | null; idv: number | null } | null };
 type Palheta = { id: number; codigo: string; ds: string; bairro: string; ordem: number; quarteirao: string | null; logradouro: string | null; numero: string | null; tipo_imovel: string | null; situacao: string | null; ovos: number | null; devolucao: string | null; conflito: boolean; completa: boolean; endereco_novo: string | null };
-export type TelaOperacao = "ciclos" | "laboratorio" | "conferencia" | "pendencias";
+export type TelaOperacao = "ciclos" | "laboratorio" | "conferencia" | "pendencias" | "manutencao";
 
 export const SITUACAO: Record<string, string> = { visitado: "Visitado", fechado: "Fechado", recusado: "Recusado", ovt_seca: "OVT seca", ovt_extraviada: "OVT extraviada", palheta_extraviada: "Palheta extraviada", recuperada: "Palheta recuperada" };
 const id = () => crypto.randomUUID?.() ?? "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))).toString(16));
@@ -82,7 +82,27 @@ function Fichas({ ciclo, lista, bairro }: { ciclo: Ciclo; lista: Palheta[]; bair
   </section>; })}</div>;
 }
 
-const TITULOS: Record<TelaOperacao, string> = { ciclos: "Ciclos", laboratorio: "Laboratório", conferencia: "Conferência", pendencias: "Pendências" };
+type LocalEdl = { id: number; categoria: string; tipo_local: string | null; bairro: string | null; ds: string; quantidade: number | null; endereco: string | null; numero: string | null; ultima_visita: string | null; agua: string | null; tela_trocada: boolean | null; ultima_tentativa: string | null; ultimo_resultado: string | null };
+const CATEGORIA: Record<string, string> = { ponto_estrategico: "Ponto Estratégico", outros_equipamentos: "Outros Equipamentos", unidade_saude_apoio: "Unidade de Saúde (PA)", demais_unidades_saude: "Demais Unidades de Saúde" };
+const RESULTADO: Record<string, string> = { realizada: "Realizada", fechado: "Fechado", recusado: "Recusado", nao_localizada: "Não localizada" };
+const AGUA: Record<string, string> = { ok: "Água ok", baixa: "Água baixa", seca: "Seca" };
+const diasDesde = (s: string) => Math.max(0, Math.floor((Date.now() - Date.parse(s)) / 86400000));
+
+/** Não há prazo obrigatório: o painel só mostra há quanto tempo cada local foi visitado. */
+function VisitasEdl({ setErro }: { setErro: (s: string) => void }) {
+  const [l, setL] = useState<LocalEdl[] | null>(null);
+  const [ds, setDs] = useState("");
+  useEffect(() => { let vivo = true; chamar<LocalEdl[]>("/edls").then((x) => { if (vivo) setL(x); }).catch((e) => setErro(e.message)); return () => { vivo = false; }; }, []);
+  if (!l) return <p class="vazio" role="status">Carregando…</p>;
+  const lista = ds ? l.filter((x) => x.ds === ds) : l, sem = lista.filter((x) => !x.ultima_visita).length;
+  const antiga = lista.find((x) => x.ultima_visita);
+  return <section class="cartao"><div class="op-cab"><div><h2>{sem ? `${num(sem, 0)} de ${num(lista.length, 0)} locais ainda não têm visita registrada` : `Todos os ${num(lista.length, 0)} locais têm visita registrada`}</h2><small>{antiga ? `A visita mais antiga foi há ${num(diasDesde(antiga.ultima_visita!), 0)} dias. ` : ""}Locais há mais tempo sem visita aparecem primeiro. Não há prazo obrigatório</small></div>
+    <label class="op-filtro">Distrito <select value={ds} onChange={(e) => setDs((e.target as HTMLSelectElement).value)}><option value="">Todos</option>{[...new Set(l.map((x) => x.ds))].sort().map((d) => <option key={d}>{d}</option>)}</select></label></div>
+    <div class="rolavel op-edls" tabIndex={0} role="region" aria-label="Locais de EDL"><table><caption class="sr-only">Última visita por local de EDL</caption><thead><tr><th scope="col">Local</th><th scope="col">Bairro</th><th scope="col">Tipo</th><th scope="col" class="n">EDLs</th><th scope="col">Última visita</th><th scope="col">Registro</th></tr></thead>
+      <tbody>{lista.map((x) => <tr key={x.id}><td>{x.endereco ?? "Sem endereço"}{x.numero ? `, ${x.numero}` : ""}</td><td>{x.bairro ?? "—"} <small>{x.ds}</small></td><td>{CATEGORIA[x.categoria] ?? x.categoria}</td><td class="n">{num(x.quantidade, 0)}</td><td>{x.ultima_visita ? <><b>{dataBR(x.ultima_visita)}</b> <small>há {num(diasDesde(x.ultima_visita), 0)} dias</small></> : <span class="op-selo alerta">Sem visita registrada</span>}</td><td>{x.ultimo_resultado && x.ultimo_resultado !== "realizada" ? `Última tentativa: ${RESULTADO[x.ultimo_resultado]}` : [x.agua && AGUA[x.agua], x.tela_trocada === true ? "Tela trocada" : x.tela_trocada === false ? "Tela mantida" : ""].filter(Boolean).join(" · ") || "—"}</td></tr>)}</tbody></table></div></section>;
+}
+
+const TITULOS: Record<TelaOperacao, string> = { ciclos: "Ciclos", laboratorio: "Laboratório", conferencia: "Conferência", pendencias: "Pendências", manutencao: "Visitas às EDLs" };
 
 /** Telas de trabalho da demonstração. Usam dados fictícios e não alimentam os painéis. */
 export default function OperacaoDemo({ tela }: { tela: TelaOperacao }) {
@@ -106,7 +126,7 @@ export default function OperacaoDemo({ tela }: { tela: TelaOperacao }) {
     <header><p class="vig-sobre">Operação do ciclo</p><h1>{TITULOS[tela]}</h1></header>
     <p class="op-demo-aviso" role="note"><b>Uso local, sem login.</b> Mostra endereços reais. Os registros ficam à parte e não alteram o cadastro, os indicadores oficiais nem os painéis.</p>
     {erro && <p class="alerta" role="alert">{erro}</p>}
-    {!estado ? <p class="vazio" role="status">Carregando…</p> : tela === "ciclos" ? <Ciclos ciclos={estado.ciclos} onMudou={mudou} setErro={setErro} /> : !aberto ? <section class="cartao"><p class="vazio">Nenhum ciclo aberto. <a href="#ciclos">Abrir um ciclo</a></p></section> : tela === "laboratorio" ? <Laboratorio lista={lista} atipico={estado.atipico} onMudou={mudou} setErro={setErro} /> : tela === "conferencia" ? <Conferencia lista={lista} atipico={estado.atipico} onMudou={mudou} setErro={setErro} /> : <Pendencias lista={lista} onMudou={mudou} setErro={setErro} />}
+    {!estado ? <p class="vazio" role="status">Carregando…</p> : tela === "manutencao" ? <VisitasEdl setErro={setErro} /> : tela === "ciclos" ? <Ciclos ciclos={estado.ciclos} onMudou={mudou} setErro={setErro} /> : !aberto ? <section class="cartao"><p class="vazio">Nenhum ciclo aberto. <a href="#ciclos">Abrir um ciclo</a></p></section> : tela === "laboratorio" ? <Laboratorio lista={lista} atipico={estado.atipico} onMudou={mudou} setErro={setErro} /> : tela === "conferencia" ? <Conferencia lista={lista} atipico={estado.atipico} onMudou={mudou} setErro={setErro} /> : <Pendencias lista={lista} onMudou={mudou} setErro={setErro} />}
     {tela === "ciclos" && cicloAberto && lista.length > 0 && <section class="cartao op-ficha-escolha"><label>Bairro da ficha <select value={bairroFicha} onChange={(e) => setBairroFicha((e.target as HTMLSelectElement).value)}><option value="">Escolher</option>{[...new Set(lista.map((p) => p.bairro))].sort((a, b) => a.localeCompare(b, "pt-BR")).map((b) => <option key={b}>{b}</option>)}</select></label><button type="button" class="botao" disabled={!bairroFicha} onClick={() => print()}>Imprimir ficha</button></section>}
     {tela === "ciclos" && cicloAberto && <Fichas ciclo={cicloAberto} lista={lista} bairro={bairroFicha} />}
   </div>;

@@ -743,7 +743,7 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
 | O62 | Conferir o modelo contra a Ficha OVT e a Ficha de Recuperação | `analise/modelo-fichas` | Concluída: mapa no guia operacional. Falta criar o nº de ordem da ficha |
-| O66 | Registrar os ciclos de manutenção das EDLs | `feat/edl-manutencao` | Rota de EDLs no app de campo, visita a cada 30 dias, nível de água, troca da tela com larvicida e painel de em dia, a vencer, atrasada e sem registro |
+| O66 | Registrar os ciclos de manutenção das EDLs | `feat/edl-manutencao` | Concluída sem prazo obrigatório (decisão de 22/11/2026): visita registrada quando ocorrer, com água e tela, offline, e alerta de última visita por local. Regra de ciclo pode entrar depois |
 | O65 | Criar o modo de demonstração da operação | `feat/operacao-demo` | Concluída como demonstração: ciclos, ficha impressa, campo offline, laboratório, conferência, pendências, fechamento e reabertura. A versão real das O28 a O34, O63 e O64 depende de login e LGPD |
 | O26 | (Adiada: perfis a definir) Implementar o acesso | `feat/acesso-operacional` | Área operacional com login, gestor abre e fecha ciclos, painéis sem dados pessoais. Outros perfis ficam para depois |
 | O27 | Criar a auditoria de eventos | `feat/auditoria-eventos` | Toda alteração registra autor, antes e depois |
