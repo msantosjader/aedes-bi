@@ -5,7 +5,7 @@ import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { COR_PENDENTE, expressaoCor, NIVEIS } from "./abastecimento";
 import { api, dataBR, num, somaDias, type MetaAnalise } from "./api";
-import { useDia, useExpandida, usePeriodo, type Periodo } from "./estado";
+import { useDia, useExpandida, usePeriodo, useVisual, type Periodo } from "./estado";
 import { enquadrarTerritorio, sincronizarVista, vistaInicial } from "./mapaBase";
 import { consultaTerritorio, idsTerritorio, limitesTerritorio, rotuloTerritorio, useMunicipios, useTerritorio } from "./territorio";
 import { useTema } from "./tema";
@@ -13,6 +13,8 @@ import BotaoExpandir from "./BotaoExpandir";
 import { CURSOR, eixosTempo } from "./grafico";
 import SeletorPeriodo from "./SeletorPeriodo";
 import Serie, { type Selecao } from "./Serie";
+import SeletorVisual from "./SeletorVisual";
+import PainelUnidades, { nomeUnidade, type RespUnidades, type Unidade } from "./PainelUnidades";
 
 type Camada = "chuva" | "temperatura" | "abastecimento";
 type RespMapa = { estacoes?: Record<string, number>; origens?: Record<string, "apac" | "modelo" | "mista">; entidade: "estacao" | "celula" | "area" | "grade" | "municipio"; com_dados?: string[]; fonte: string; status: string; valores: Record<string, number>; pendentes?: Record<string, number | null>; detalhe?: Record<string, any>; resumo?: any[]; areas?: number; dias?: number };
@@ -33,6 +35,22 @@ const escalaDe = (c: Camada, p: Periodo): [number, string][] => c === "chuva" ? 
 const cor = (c: Camada, p: Periodo): any => ["case", ["boolean", ["feature-state", "p"], false], COR_PENDENTE, ["==", ["feature-state", "v"], null], "#9aa6b5",
   c === "abastecimento" ? expressaoCor()
     : ["interpolate", ["linear"], ["to-number", ["feature-state", "v"]], ...escalaDe(c, p).flat()]];
+
+const CAMADAS_UNIDADE = ["uni-bairros", "uni-distritos"];
+const LINHAS_UNIDADE = ["uni-bairros-linha", "uni-distritos-linha"];
+// Unidades têm média de horas, e não os níveis por área. Azul continua significando mais água.
+const CLASSES_HORAS: [number, string, string][] = [[0, "#ee8a3c", "até 12 h"], [12, "#f2e6c2", "12 a 18 h"], [18, "#7db9e8", "18 a 23,9 h"], [23.9, "#0b5ea8", "24 h"]];
+const corUnidade = (c: Camada, p: Periodo): any => c !== "abastecimento" ? cor(c, p) : ["case", ["==", ["feature-state", "v"], null], "#9aa6b5",
+  ["step", ["to-number", ["feature-state", "v"]], CLASSES_HORAS[0][1], ...CLASSES_HORAS.slice(1).flatMap(([q, c]) => [q, c])]];
+
+function limitesGeo(features: any[]): [[number, number], [number, number]] | null {
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  const visitar = (x: any) => {
+    if (typeof x[0] === "number") { a = Math.min(a, x[0]); b = Math.min(b, x[1]); c = Math.max(c, x[0]); d = Math.max(d, x[1]); } else x.forEach(visitar);
+  };
+  features.forEach((f) => visitar(f.geometry.coordinates));
+  return Number.isFinite(a) ? [[a, b], [c, d]] : null;
+}
 
 export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnalise | null }) {
   const alvo = useRef<HTMLDivElement>(null);
@@ -67,6 +85,19 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
   const consultaAtual = useRef(consulta);
   consultaAtual.current = consulta;
   const nomeTerritorio = rotuloTerritorio(territorio, municipios);
+  const { visual, distrito, setDistrito } = useVisual();
+  const soRecife = territorio.modo === "recife";
+  const modoUnidades = visual === "unidades" && soRecife;
+  const modoAtual = useRef(modoUnidades);
+  modoAtual.current = modoUnidades;
+  const distritoAtual = useRef(distrito);
+  distritoAtual.current = distrito;
+  const [respUni, setRespUni] = useState<RespUnidades | null>(null);
+  const respUniAtual = useRef<RespUnidades | null>(null);
+  const [carregandoUni, setCarregandoUni] = useState(false);
+  const [destaque, setDestaque] = useState<number | null>(null);
+  const geoUnidades = useRef<{ distritos: any[]; bairros: any[] }>({ distritos: [], bairros: [] });
+  const [geoPronto, setGeoPronto] = useState(false);
 
 
   function fecharPopup() {
@@ -107,6 +138,33 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
       m.addLayer({ id: "celulas", type: "fill", source: "celulas", layout: { visibility: "none" }, paint: { "fill-opacity": 0.68, "fill-outline-color": "#ffffff" } });
       m.addSource("grade", { type: "vector", tiles: [`${location.origin}/tiles/grade/{z}/{x}/{y}.mvt?${consultaAtual.current}`], minzoom: 7, maxzoom: 15, promoteId: { grade: "id" } });
       m.addLayer({ id: "grade", type: "fill", source: "grade", "source-layer": "grade", layout: { visibility: "none" }, paint: { "fill-opacity": 0.78, "fill-outline-color": "rgba(255,255,255,0.28)" } });
+      m.addSource("distritos", { type: "geojson", data: { type: "FeatureCollection", features: [] }, promoteId: "id" });
+      m.addSource("bairros", { type: "geojson", data: { type: "FeatureCollection", features: [] }, promoteId: "id" });
+      for (const [fonte, id] of [["bairros", "uni-bairros"], ["distritos", "uni-distritos"]]) {
+        m.addLayer({ id, type: "fill", source: fonte, layout: { visibility: "none" }, paint: { "fill-opacity": 0.82 } });
+        m.addLayer({ id: `${id}-linha`, type: "line", source: fonte, layout: { visibility: "none" }, paint: {
+          "line-color": ["case", ["boolean", ["feature-state", "s"], false], "#05234b", "#ffffff"],
+          "line-width": ["case", ["boolean", ["feature-state", "s"], false], 3, 1] } });
+        m.on("mouseenter", id, () => (m.getCanvas().style.cursor = "pointer"));
+        m.on("mouseleave", id, () => (m.getCanvas().style.cursor = ""));
+        m.on("click", id, (e) => {
+          const f = e.features?.[0];
+          if (!f) return;
+          const u = respUniAtual.current?.unidades.find((x) => String(x.id) === String(f.id));
+          if (id === "uni-distritos") { fecharPopup(); setDistrito({ id: Number(f.id), nome: String((f.properties as any).nome) }); return; }
+          setDestaque(Number(f.id));
+          const el = document.createElement("div");
+          const titulo = document.createElement("strong"); titulo.textContent = nomeUnidade(String((f.properties as any).nome));
+          const valor = document.createElement("div"); valor.textContent = u?.valor == null ? "Sem dado" : `${num(u.valor)} ${respUniAtual.current?.unidade ?? ""}`;
+          const dist = document.createElement("small"); dist.textContent = String((f.properties as any).distrito);
+          el.append(titulo, valor, dist);
+          fecharPopup();
+          const novo = new maplibregl.Popup({ maxWidth: "240px", closeOnClick: false });
+          novo.on("close", () => { if (popup.current === novo) { popup.current = null; setDestaque(null); } });
+          popup.current = novo;
+          novo.setLngLat(e.lngLat).setDOMContent(el).addTo(m);
+        });
+      }
       m.addLayer({ id: "areas-sem-agua", type: "line", source: "areas", "source-layer": "areas", layout: { visibility: "none" }, paint: { "line-color": "#4a0d0a", "line-width": 1.4, "line-opacity": ["case", ["boolean", ["feature-state", "z"], false], 1, 0] } });
       m.addLayer({ id: "limite", type: "line", source: "limite", paint: { "line-color": ["case", ["boolean", ["get", "recife"], false], "#05234b", "#6b7b8f"], "line-width": ["case", ["boolean", ["get", "recife"], false], 3, 0.8] } });
       m.addLayer({ id: "estacoes", type: "circle", source: "estacoes", layout: { visibility: "none" }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 5, 13, 13], "circle-stroke-color": "#05234b", "circle-stroke-width": 1 } });
@@ -146,7 +204,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
         });
       }
       m.on("click", (e) => {
-        const visiveis = CAMADAS_MAPA.filter((l) => m.getLayoutProperty(l, "visibility") === "visible");
+        const visiveis = [...CAMADAS_MAPA, ...CAMADAS_UNIDADE].filter((l) => m.getLayoutProperty(l, "visibility") === "visible");
         if (!m.queryRenderedFeatures(e.point, { layers: visiveis }).length) voltarAoGeral();
       });
       m.on("moveend", () => {
@@ -160,6 +218,78 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
     ajuste.observe(alvo.current!);
     return () => { ajuste.disconnect(); m.remove(); };
   }, []);
+
+  useEffect(() => {
+    if (!pronto || !modoUnidades || geoPronto) return;
+    const m = mapa.current!;
+    Promise.all([api<any>("/geo/distritos.json"), api<any>("/geo/bairros.json")]).then(([d, b]) => {
+      (m.getSource("distritos") as maplibregl.GeoJSONSource).setData(d);
+      (m.getSource("bairros") as maplibregl.GeoJSONSource).setData(b);
+      geoUnidades.current = { distritos: d.features, bairros: b.features };
+      setGeoPronto(true);
+    }).catch((e) => setErro(e.message));
+  }, [pronto, modoUnidades, geoPronto]);
+
+  useEffect(() => {
+    if (!pronto || !modoUnidades || !dia || !geoPronto) { setRespUni(null); respUniAtual.current = null; return; }
+    let vivo = true;
+    setCarregandoUni(true);
+    const nivel = distrito ? `nivel=bairro&distrito=${distrito.id}` : "nivel=distrito";
+    const t = setTimeout(async () => {
+      try {
+        const r = await api<RespUnidades>(`/api/v1/unidades/${camada}/${dia}?dias=${periodo}&${nivel}`);
+        if (!vivo) return;
+        if (distrito && !r.unidades.length) { setDistrito(null); return; }
+        respUniAtual.current = r;
+        pintarUnidades(r);
+        setRespUni(r); setErro("");
+      } catch (e: any) { if (vivo) setErro(e.message); } finally { if (vivo) setCarregandoUni(false); }
+    }, 90);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [pronto, modoUnidades, geoPronto, camada, dia, periodo, distrito?.id]);
+
+  function pintarUnidades(r: RespUnidades) {
+    const m = mapa.current!;
+    const fonte = r.nivel === "bairro" ? "bairros" : "distritos";
+    const valores = new Map(r.unidades.map((u) => [String(u.id), u.valor === null ? null : Number(u.valor)]));
+    for (const f of geoUnidades.current[fonte]) m.setFeatureState({ source: fonte, id: f.id }, { v: valores.get(String(f.id)) ?? null });
+    m.setPaintProperty(r.nivel === "bairro" ? "uni-bairros" : "uni-distritos", "fill-color", corUnidade(camada, periodo));
+  }
+
+  useEffect(() => {
+    const m = mapa.current;
+    if (!pronto || !m) return;
+    const aberto = modoUnidades && !!distrito;
+    const filtro: any = distrito ? ["==", ["get", "distrito_id"], distrito.id] : null;
+    m.setLayoutProperty("uni-distritos", "visibility", modoUnidades && !aberto ? "visible" : "none");
+    m.setLayoutProperty("uni-distritos-linha", "visibility", modoUnidades ? "visible" : "none");
+    m.setLayoutProperty("uni-bairros", "visibility", aberto ? "visible" : "none");
+    m.setLayoutProperty("uni-bairros-linha", "visibility", aberto ? "visible" : "none");
+    m.setFilter("uni-bairros", filtro);
+    m.setFilter("uni-bairros-linha", filtro);
+    m.setPaintProperty("uni-distritos-linha", "line-color", aberto ? "#05234b" : "#ffffff");
+    m.setPaintProperty("uni-distritos-linha", "line-width", aberto ? 1 : 1.5);
+    if (respAtual.current) aplicar(respAtual.current);
+    fecharPopup();
+    setDestaque(null);
+    if (!modoUnidades || !geoPronto) return;
+    const limites = distrito ? limitesGeo(geoUnidades.current.bairros.filter((f) => f.properties.distrito_id === distrito.id)) : limitesTerritorio(territorio, municipios);
+    if (limites) m.fitBounds(limites, { padding: m.getContainer().clientWidth < 640 ? 16 : { top: 72, bottom: 28, left: 230, right: 70 }, duration: 450, maxZoom: 14 });
+  }, [pronto, modoUnidades, distrito?.id, geoPronto]);
+
+  useEffect(() => {
+    const m = mapa.current;
+    if (!pronto || !m || !geoPronto) return;
+    for (const f of geoUnidades.current.bairros) m.setFeatureState({ source: "bairros", id: f.id }, { s: String(f.id) === String(destaque) });
+  }, [pronto, geoPronto, destaque]);
+
+  function destacarUnidade(u: Unidade) {
+    const m = mapa.current;
+    setDestaque(u.id);
+    const f = geoUnidades.current.bairros.find((x) => String(x.id) === String(u.id));
+    const limites = f ? limitesGeo([f]) : null;
+    if (m && limites) m.fitBounds(limites, { padding: 90, duration: 400, maxZoom: 15 });
+  }
 
   useEffect(() => { api<any[]>("/api/v1/qualidade").then(setQualidade).catch(() => {}); }, []);
   useEffect(() => { fecharPopup(); }, [camada, dia, periodo, consulta]);
@@ -206,8 +336,10 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
     const chave = `${camada}/${dia}${sufixo}`;
     const t = setTimeout(async () => {
       try {
-        const r = (viewBounds ? undefined : cache.current.get(chave)) ?? (await api<RespMapa>(`/api/v1/mapa/${chave}`));
-        if (!viewBounds) cache.current.set(chave, r);
+        const bruto = (viewBounds ? undefined : cache.current.get(chave)) ?? (await api<RespMapa>(`/api/v1/mapa/${chave}`));
+        if (!viewBounds) cache.current.set(chave, bruto);
+        // Com o mapa aproximado, a API não calcula a cobertura. Isso não significa falta de dados.
+        const r: RespMapa = viewBounds ? { ...bruto, com_dados: undefined } : bruto;
         if (!vivo) return;
         aplicar(r);
         setResp(r); setErro("");
@@ -235,11 +367,12 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
     for (const id of Object.keys(pendentes)) m.setFeatureState({ source: fonte, sourceLayer: camadaFonte(fonte), id }, { v: null, p: true, u: pendentes[id], z: false });
     if (r.estacoes && fonte !== "estacoes") for (const id of Object.keys(r.estacoes)) m.setFeatureState({ source: "estacoes", id }, { v: r.estacoes[id], p: false, u: null });
     aplicado.current = [...atuais].map(([f, ids]) => [f, [...ids]]);
-    for (const l of CAMADAS_MAPA) m.setLayoutProperty(l, "visibility", l === fonte || (l === "estacoes" && !!r.estacoes) ? "visible" : "none");
-    m.setLayoutProperty("sem-area", "visibility", fonte === "areas" ? "visible" : "none");
+    const hex = !modoAtual.current;
+    for (const l of CAMADAS_MAPA) m.setLayoutProperty(l, "visibility", hex && (l === fonte || (l === "estacoes" && !!r.estacoes)) ? "visible" : "none");
+    m.setLayoutProperty("sem-area", "visibility", hex && fonte === "areas" ? "visible" : "none");
     const comDados = new Set(r.com_dados ?? []);
-    for (const id of idsTerritorio(territorio, municipios)) m.setFeatureState({ source: "limite", id }, { sem: !comDados.has(id) });
-    m.setLayoutProperty("areas-sem-agua", "visibility", fonte === "areas" ? "visible" : "none");
+    for (const id of idsTerritorio(territorio, municipios)) m.setFeatureState({ source: "limite", id }, { sem: !!r.com_dados && !comDados.has(id) });
+    m.setLayoutProperty("areas-sem-agua", "visibility", hex && fonte === "areas" ? "visible" : "none");
     m.setPaintProperty(fonte, fonte === "estacoes" ? "circle-color" : "fill-color", cor(camada, periodo));
     if (r.estacoes) m.setPaintProperty("estacoes", "circle-color", cor(camada, periodo));
   }
@@ -311,17 +444,17 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
       <div class="mapa-area">
         <div ref={alvo} class="mapa" role="application" aria-label={`Mapa de ${nomeTerritorio}`} />
         <BotaoExpandir />
-        <div class="mapa-controles"><span>Período</span><SeletorPeriodo /></div>
+        <div class="mapa-controles"><span>Período</span><SeletorPeriodo />{soRecife && <><span>Visual</span><SeletorVisual /></>}</div>
         <div class="legenda">
-          <span>{camada === "abastecimento" ? "Tendência a estocar água" : camada === "chuva" ? `mm em ${periodo} dias` : `°C, média de ${periodo} dias`}</span>
-          {camada === "abastecimento" ? <ul class="classes">{[...NIVEIS].reverse().map((n) => <li key={n.nome}><i style={{ background: n.cor }} />{n.nome}</li>)}</ul> : <>
+          <span>{camada === "abastecimento" ? (modoUnidades ? `Horas de água por dia, ${periodo} dias` : "Tendência a estocar água") : camada === "chuva" ? `mm em ${periodo} dias` : `°C, média de ${periodo} dias`}</span>
+          {camada === "abastecimento" && modoUnidades ? <ul class="classes">{[...CLASSES_HORAS].reverse().map(([, cor, nome]) => <li key={nome}><i style={{ background: cor }} />{nome}</li>)}</ul> : camada === "abastecimento" ? <ul class="classes">{[...NIVEIS].reverse().map((n) => <li key={n.nome}><i style={{ background: n.cor }} />{n.nome}</li>)}</ul> : <>
             <div class="barra-legenda" style={{ background: `linear-gradient(90deg, ${c.escala.map((e) => e[1]).join(",")})` }} />
             <div class="rotulos"><span>{escalaDe(camada, periodo)[0][0]}</span><span>{escalaDe(camada, periodo)[c.escala.length - 1][0]}</span></div>
             <small class="linha-legenda">escala contínua</small></>}
           <small class="linha-legenda"><i class="sem" /> sem dados</small>
           {resp?.entidade === "municipio" && <small class="linha-legenda">média por município</small>}
-          {camada === "abastecimento" && <small class="linha-legenda"><i class="pendente" /> calendário não publicado</small>}
-          {camada === "abastecimento" && <small class="linha-legenda"><i class="hachura" /> fora das áreas da Compesa</small>}
+          {camada === "abastecimento" && !modoUnidades && <small class="linha-legenda"><i class="pendente" /> calendário não publicado</small>}
+          {camada === "abastecimento" && !modoUnidades && <small class="linha-legenda"><i class="hachura" /> fora das áreas da Compesa</small>}
         </div>
       </div>
       <aside class="painel" ref={painel}>
@@ -341,6 +474,8 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
           })}</ul>
           <p class="sub">% das economias. A relação com criadouros é uma hipótese e ainda precisa ser validada com as ovitrampas.</p>
         </section>}
+        {modoUnidades && <PainelUnidades r={respUni} distrito={distrito} destaque={destaque} carregando={carregandoUni}
+          onAbrir={(u) => setDistrito({ id: u.id, nome: u.nome })} onVoltar={() => setDistrito(null)} onDestacar={destacarUnidade} />}
         {sel && dia && <Serie key={sel.tipo} sel={sel} dia={dia} camada={camada} expandida={expandida} metricas={camada === "abastecimento" && sel.tipo === "area" ? resp?.detalhe?.[sel.id] : undefined} diasMetricas={periodo} onFechar={voltarAoGeral} />}
         <h2>{tituloGrafico}</h2>
         <div ref={grafico} class="grafico" role="img" aria-label={textoGrafico} />
