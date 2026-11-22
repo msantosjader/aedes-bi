@@ -358,7 +358,7 @@ AEDES_VERSAO=$(git rev-parse --short HEAD) docker compose run --rm --no-deps \
 | Pendência | 186 |
 
 - As 11 verificações passaram: totais, posição, bairro, distrito, ciclo, conflitos e registros divergentes.
-- 14 células de cópias idênticas (`SJS1002` e `SJS1003` em 2024) contam uma vez.
+- Linhas repetidas da mesma armadilha contam uma vez. O ETL mantém a linha mais completa e desconsidera a linha sem valor. Em `SJS1002` e `SJS1003` (2024), as linhas 41 e 42 têm agente e são as usadas; as linhas 23 e 24 têm os mesmos valores, sem agente.
 - Uma palheta pode ter pendência de data e de status. Por isso há 187 itens de pendência em 186 palhetas.
 - 172 grafias de pessoas ficam para revisão, sem impedir a carga das leituras.
 - O relatório não contém nomes nem matrículas.

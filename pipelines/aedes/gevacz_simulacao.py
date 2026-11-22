@@ -71,20 +71,30 @@ def registros_longos(linhas: list[LinhaLonga], referencias: dict) -> list[Regist
     return saida
 
 
+def _completude(r: Registro) -> tuple[bool, bool, bool, bool]:
+    return (r.status.n_ovos is not None, bool(r.data.original or r.data.texto_original), bool(r.agente), bool(r.tecnico))
+
+
+def _sem_valor(r: Registro) -> bool:
+    return r.status.n_ovos is None and r.status.ovos_original is None and r.status.situacao in ("planejada", "recolhida")
+
+
 def consolidar_registros(registros: list[Registro]) -> tuple[list[Registro], int, list[tuple[Registro, Registro]]]:
-    """Uma palheta por armadilha e ciclo. Cópias idênticas somem, e divergentes vão para revisão."""
+    """Uma palheta por armadilha e ciclo: mantém a linha mais completa e desconsidera a linha sem valor."""
     unicos: dict[tuple[str, int, int], Registro] = {}
-    identicas, divergentes = 0, []
+    removidas, divergentes = 0, []
     for r in registros:
         chave = (r.codigo, r.ano, r.ciclo)
         atual = unicos.get(chave)
         if atual is None:
             unicos[chave] = r
-        elif atual.assinatura == r.assinatura:
-            identicas += 1
+        elif atual.assinatura == r.assinatura or _sem_valor(atual) or _sem_valor(r):
+            removidas += 1
+            if _sem_valor(atual) or (not _sem_valor(r) and _completude(r) > _completude(atual)):
+                unicos[chave] = r
         else:
             divergentes.append((atual, r))
-    return list(unicos.values()), identicas, divergentes
+    return list(unicos.values()), removidas, divergentes
 
 
 def periodos_responsavel(registros: list[Registro]) -> int:
