@@ -295,3 +295,11 @@ Um bairro está em **elevação sustentada** quando o IDO fica pelo menos 25% ac
 
 Os nomes seguem a apresentação “Estações Disseminadoras 2026” da GEVACZ: **Pontos Estratégicos, Unidades de Saúde (PA), demais Unidades de Saúde e Outros Equipamentos**. O nome “Unidades de saúde e apoio”, criado no painel, foi corrigido. O resumo da GEVACZ continua com pequenas diferenças de contagem, registradas no planejamento.
 
+## IDO não é percentual (22/11/2026, a confirmar com a GEVACZ)
+
+O slide de treinamento escreve IPO e IDO com “× 100”. O **IPO é percentual**. O **IDO é uma média de ovos por armadilha positiva**, como o próprio slide define, então o sistema não multiplica por 100 nem usa “%”. O mesmo vale para o IDV. Sem o “× 100”, o IDO recalculado fica igual ao consolidado da GEVACZ em 93,28% das células de bairro e ciclo, o que indica que o “× 100” do IDO é um erro do slide.
+
+## Cadastro sem tipo de imóvel (22/11/2026)
+
+A coluna “Tipo do imóvel” da Ficha OVT está vazia nas versões atuais de local. A ficha impressa sai com esse campo em branco até a fonte ser localizada.
+

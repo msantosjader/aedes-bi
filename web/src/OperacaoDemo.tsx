@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { dataBR, num } from "./api";
 
-type Ciclo = { id: number; ano: number; numero: number; instalacao: string; coleta: string; status: "aberto" | "fechado" | "descartado"; versao: number; palhetas: number; visitadas: number; lidas: number; completas: number; conflitos: number; devolvidas: number; resultado: { examinadas: number; positivas: number; ovos: number; ipo: number | null; ido: number | null; idv: number | null } | null };
+type Ciclo = { id: number; ano: number; numero: number; instalacao: string; coleta: string; status: "historico" | "planejado" | "aberto" | "fechado" | "descartado"; versao: number; observacao: string | null; palhetas: number; visitadas: number; lidas: number; completas: number; conflitos: number; devolvidas: number; resultado: { examinadas: number; positivas: number; ovos: number; ipo: number | null; ido: number | null; idv: number | null } | null };
 type Palheta = { id: number; codigo: string; ds: string; bairro: string; ordem: number; quarteirao: string | null; logradouro: string | null; numero: string | null; tipo_imovel: string | null; situacao: string | null; ovos: number | null; devolucao: string | null; conflito: boolean; completa: boolean; endereco_novo: string | null };
 export type TelaOperacao = "ciclos" | "laboratorio" | "conferencia" | "pendencias" | "manutencao";
 
@@ -20,21 +20,71 @@ const enviar = (eventos: { palheta_id: number; tipo: string; dados: Record<strin
     if (falha) throw new Error(falha.motivo ?? "Registro não aceito.");
   });
 
+const isoDe = (s: string) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s); if (!m) return null; const d = new Date(Date.UTC(+m[3], +m[2] - 1, +m[1])); return d.getUTCDate() === +m[1] && d.getUTCMonth() === +m[2] - 1 ? `${m[3]}-${m[2]}-${m[1]}` : null; };
+const mascara = (s: string) => { const d = s.replace(/\D/g, "").slice(0, 8); return d.length > 4 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d; };
+const NOME_STATUS: Record<Ciclo["status"], string> = { historico: "Com dados", planejado: "Planejado", aberto: "Aberto", fechado: "Fechado", descartado: "Cancelado" };
+async function metodo(url: string, method: "PUT" | "DELETE", corpo?: unknown) {
+  const r = await fetch(`/api/v1/demo${url}`, { method, headers: { "Content-Type": "application/json" }, body: corpo ? JSON.stringify(corpo) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro ?? "Não foi possível concluir.");
+}
+
+function CadastroLote({ agir, ciclos }: { agir: (f: () => Promise<unknown>) => void; ciclos: Ciclo[] }) {
+  const anoPadrao = Math.max(new Date().getFullYear(), ...ciclos.map((c) => c.ano));
+  const [ano, setAno] = useState(String(anoPadrao + 1)), [inicio, setInicio] = useState("1"), [texto, setTexto] = useState("");
+  const datas = texto.split(/[\s,;]+/).filter(Boolean);
+  return <details class="cartao op-lote"><summary>Cadastrar vários ciclos</summary>
+    <form onSubmit={(e) => { e.preventDefault(); agir(() => chamar("/ciclos/lote", { ano: Number(ano), inicio: Number(inicio), datas }).then(() => setTexto(""))); }}>
+      <p class="sub">Cole as datas do calendário, uma por ciclo, em dd/mm/aaaa. Cada data inicia um ciclo e encerra o anterior. O último fica com 14 dias, e você pode editar.</p>
+      <div class="op-lote-campos"><label>Ano<input inputMode="numeric" value={ano} onInput={(e) => setAno((e.target as HTMLInputElement).value)} /></label><label>Nº do primeiro ciclo<input inputMode="numeric" value={inicio} onInput={(e) => setInicio((e.target as HTMLInputElement).value)} /></label></div>
+      <label>Datas<textarea rows={6} placeholder={"14/01/2027\n28/01/2027\n11/02/2027"} value={texto} onInput={(e) => setTexto((e.target as HTMLTextAreaElement).value)} /></label>
+      <button type="submit" class="primario" disabled={!datas.length}>Cadastrar {datas.length || ""} ciclos</button>
+    </form></details>;
+}
+
+function LinhaCiclo({ c, temAberto, agir }: { c: Ciclo; temAberto: boolean; agir: (f: () => Promise<unknown>) => void }) {
+  const [editando, setEditando] = useState(false), [ini, setIni] = useState(dataBR(c.instalacao)), [fim, setFim] = useState(dataBR(c.coleta)), [motivo, setMotivo] = useState("");
+  const [msg, setMsg] = useState("");
+  const salvar = () => { const a = isoDe(ini), b = isoDe(fim); if (!a || !b) { setMsg("Use dd/mm/aaaa."); return; } setMsg(""); agir(() => metodo(`/ciclos/${c.id}`, "PUT", { instalacao: a, coleta: b }).then(() => setEditando(false))); };
+  return <tr class={c.status === "aberto" ? "op-aberto" : ""}><td><b>{c.numero}</b></td>
+    <td>{editando ? <input class="op-data" aria-label={`Instalação do ciclo ${c.numero}`} value={ini} onInput={(e) => setIni(mascara((e.target as HTMLInputElement).value))} /> : dataBR(c.instalacao)}</td>
+    <td>{editando ? <input class="op-data" aria-label={`Coleta do ciclo ${c.numero}`} value={fim} onInput={(e) => setFim(mascara((e.target as HTMLInputElement).value))} /> : dataBR(c.coleta)}{msg && <small class="op-atipico">{msg}</small>}</td>
+    <td><span class={`op-status ${c.status}`}>{NOME_STATUS[c.status]}</span>{c.versao > 1 ? <small> v{c.versao}</small> : null}{c.observacao && <small class="op-obs" title={c.observacao}>{c.observacao}</small>}</td>
+    <td class="n">{c.resultado ? `${num(c.resultado.ipo)}%` : "—"}</td><td class="n">{c.resultado ? num(c.resultado.ido) : "—"}</td><td class="n">{c.resultado ? num(c.resultado.idv) : "—"}</td>
+    <td><div class="op-acoes">
+      {editando ? <><button type="button" onClick={salvar}>Salvar</button><button type="button" onClick={() => { setEditando(false); setIni(dataBR(c.instalacao)); setFim(dataBR(c.coleta)); }}>Cancelar</button></> : <>
+        {(c.status === "planejado" || c.status === "aberto") && <button type="button" onClick={() => setEditando(true)}>Editar</button>}
+        {c.status === "planejado" && <button type="button" disabled={temAberto} title={temAberto ? "Feche ou cancele o ciclo aberto primeiro" : undefined} onClick={() => agir(() => chamar(`/ciclos/${c.id}/abrir`, {}))}>Abrir</button>}
+        {c.status === "planejado" && <button type="button" onClick={() => { if (confirm(`Excluir o ciclo ${c.numero} de ${c.ano}?`)) agir(() => metodo(`/ciclos/${c.id}`, "DELETE")); }}>Excluir</button>}
+        {c.status === "fechado" && <form class="op-linha" onSubmit={(e) => { e.preventDefault(); agir(() => chamar(`/ciclos/${c.id}/reabrir`, { motivo })); }}><input aria-label={`Motivo para reabrir o ciclo ${c.numero}`} placeholder="Motivo" required value={motivo} onInput={(e) => setMotivo((e.target as HTMLInputElement).value)} /><button type="submit" disabled={temAberto}>Reabrir</button></form>}
+      </>}
+    </div></td></tr>;
+}
+
 function Ciclos({ ciclos, onMudou, setErro }: { ciclos: Ciclo[]; onMudou: () => void; setErro: (s: string) => void }) {
   const [motivo, setMotivo] = useState("");
   const aberto = ciclos.find((c) => c.status === "aberto");
-  const agir = (f: () => Promise<unknown>) => f().then(() => { setErro(""); setMotivo(""); onMudou(); }).catch((e) => setErro(e.message));
+  const anos = [...new Set(ciclos.map((c) => c.ano))].sort((a, b) => b - a);
+  const [ano, setAno] = useState(aberto?.ano ?? anos[0]);
+  const anoAtivo = anos.includes(ano) ? ano : anos[0];
+  const lista = ciclos.filter((c) => c.ano === anoAtivo).sort((a, b) => a.numero - b.numero);
+  const agir = (f: () => Promise<unknown>) => { Promise.resolve().then(f).then(() => { setErro(""); setMotivo(""); onMudou(); }).catch((e) => setErro(e.message)); };
+  const faltam = aberto ? aberto.palhetas - aberto.completas : 0;
   return <>
-    <section class="cartao op-acao">
-      {aberto ? <><div><h2>Ciclo {aberto.numero} de {aberto.ano} aberto</h2><small>Instalação em {dataBR(aberto.instalacao)}, coleta prevista em {dataBR(aberto.coleta)}. Versão {aberto.versao}</small></div>
-        <div class="op-etapas">{[["Visitadas", aberto.visitadas], ["Lidas", aberto.lidas], ["Completas", aberto.completas]].map(([n, v]) => <div key={n as string}><span>{n}</span><b>{num(v as number, 0)} de {num(aberto.palhetas, 0)}</b><i><u style={{ width: `${((v as number) * 100) / Math.max(aberto.palhetas, 1)}%` }} /></i></div>)}</div>
-        <div class="op-botoes"><a class="botao" href="/campo">Abrir app de campo</a><a class="botao" href="#laboratorio">Laboratório</a><button type="button" class="primario" disabled={aberto.completas < aberto.palhetas} onClick={() => agir(() => chamar(`/ciclos/${aberto.id}/fechar`, {}))}>Fechar e processar</button></div>
-        {aberto.completas < aberto.palhetas && <p class="sub">Faltam {num(aberto.palhetas - aberto.completas, 0)} palhetas para fechar{aberto.conflitos ? `, com ${aberto.conflitos} em conflito` : ""}.</p>}</>
-        : <><div><h2>Nenhum ciclo aberto</h2><small>Abre o próximo ciclo do calendário oficial, com todas as armadilhas ativas do cadastro.</small></div><button type="button" class="primario" onClick={() => agir(() => chamar("/ciclos", {}))}>Abrir novo ciclo</button></>}
-    </section>
-    <section class="cartao"><h2>Ciclos</h2>{!ciclos.length ? <p class="vazio">Nenhum ciclo criado.</p> : <div class="rolavel" tabIndex={0} role="region" aria-label="Ciclos"><table><caption class="sr-only">Ciclos da demonstração</caption><thead><tr><th scope="col">Ciclo</th><th scope="col">Situação</th><th scope="col" class="n">Versão</th><th scope="col" class="n">Examinadas</th><th scope="col" class="n">IPO</th><th scope="col" class="n">IDO</th><th scope="col" class="n">IDV</th><th scope="col">Ação</th></tr></thead>
-      <tbody>{ciclos.map((c) => <tr key={c.id}><td>{c.numero}/{c.ano}</td><td>{c.status === "aberto" ? "Aberto" : c.status === "fechado" ? "Fechado" : "Teste descartado"}</td><td class="n">{c.versao}</td><td class="n">{c.resultado ? `${num(c.resultado.examinadas, 0)} de ${num(c.palhetas, 0)}` : "—"}</td><td class="n">{c.resultado ? `${num(c.resultado.ipo)}%` : "—"}</td><td class="n">{c.resultado ? num(c.resultado.ido) : "—"}</td><td class="n">{c.resultado ? num(c.resultado.idv) : "—"}</td>
-        <td>{c.status === "fechado" && !aberto && <form class="op-linha" onSubmit={(e) => { e.preventDefault(); agir(() => chamar(`/ciclos/${c.id}/reabrir`, { motivo })); }}><input aria-label={`Motivo para reabrir o ciclo ${c.numero}`} placeholder="Motivo" required value={motivo} onInput={(e) => setMotivo((e.target as HTMLInputElement).value)} /><button type="submit">Reabrir</button></form>}</td></tr>)}</tbody></table></div>}</section>
+    {aberto ? <section class="cartao op-acao"><div><h2>Ciclo {aberto.numero} de {aberto.ano} aberto</h2><small>Instalação em {dataBR(aberto.instalacao)}, coleta prevista em {dataBR(aberto.coleta)}. Versão {aberto.versao}</small></div>
+      <div class="op-etapas">{[["Visitadas", aberto.visitadas], ["Lidas", aberto.lidas], ["Completas", aberto.completas]].map(([n, v]) => <div key={n as string}><span>{n}</span><b>{num(v as number, 0)} de {num(aberto.palhetas, 0)}</b><i><u style={{ width: `${((v as number) * 100) / Math.max(aberto.palhetas, 1)}%` }} /></i></div>)}</div>
+      <div class="op-botoes"><a class="botao" href="/campo">Abrir app de campo</a><a class="botao" href="#laboratorio">Laboratório</a>
+        {!faltam && <button type="button" class="primario" onClick={() => agir(() => chamar(`/ciclos/${aberto.id}/fechar`, {}))}>Fechar e processar</button>}</div>
+      <form class="op-encerrar" onSubmit={(e) => e.preventDefault()}>
+        {faltam > 0 && <p class="sub">Faltam {num(faltam, 0)} palhetas{aberto.conflitos ? `, ${aberto.conflitos} em conflito` : ""}. Se fechar assim, elas ficam fora dos índices.</p>}
+        <input aria-label="Motivo para fechar com pendências ou cancelar" placeholder={aberto.visitadas || aberto.lidas ? "Motivo (obrigatório para fechar com pendências ou cancelar)" : "Motivo (obrigatório para fechar com pendências)"} value={motivo} onInput={(e) => setMotivo((e.target as HTMLInputElement).value)} />
+        <div class="op-botoes">{faltam > 0 && <button type="button" disabled={!motivo.trim()} onClick={() => { if (confirm(`Fechar o ciclo ${aberto.numero} com ${faltam} palhetas pendentes?`)) agir(() => chamar(`/ciclos/${aberto.id}/fechar`, { com_pendencias: true, motivo })); }}>Fechar com pendências</button>}
+          <button type="button" onClick={() => { if (confirm(`Cancelar a abertura do ciclo ${aberto.numero}?`)) agir(() => chamar(`/ciclos/${aberto.id}/cancelar`, { motivo })); }}>Cancelar abertura</button></div>
+      </form></section> : <section class="cartao op-acao"><h2>Nenhum ciclo aberto</h2><small>Escolha um ciclo planejado no calendário abaixo e clique em Abrir.</small></section>}
+    <section class="cartao"><div class="op-cab"><div><h2>Calendário de {anoAtivo}</h2><small>{lista.filter((c) => c.status === "historico").length} com dados, {lista.filter((c) => c.status === "planejado").length} planejados, {lista.filter((c) => c.status === "fechado").length} fechados. Editar aqui não altera o calendário oficial já importado</small></div>{anos.length > 1 && <label class="op-filtro">Ano <select value={anoAtivo} onChange={(e) => setAno(Number((e.target as HTMLSelectElement).value))}>{anos.map((a) => <option key={a}>{a}</option>)}</select></label>}</div>
+      {!lista.length ? <p class="vazio">Nenhum ciclo cadastrado.</p> : <div class="rolavel" tabIndex={0} role="region" aria-label="Calendário de ciclos"><table><caption class="sr-only">Calendário de ciclos de {anoAtivo}</caption><thead><tr><th scope="col">Ciclo</th><th scope="col">Instalação</th><th scope="col">Coleta</th><th scope="col">Situação</th><th scope="col" class="n">IPO</th><th scope="col" class="n">IDO</th><th scope="col" class="n">IDV</th><th scope="col">Ações</th></tr></thead>
+      <tbody>{lista.map((c) => <LinhaCiclo key={`${c.id}-${c.status}-${c.instalacao}-${c.coleta}`} c={c} temAberto={!!aberto} agir={agir} />)}</tbody></table></div>}</section>
+    <CadastroLote agir={agir} ciclos={ciclos} />
   </>;
 }
 
@@ -70,16 +120,26 @@ function Pendencias({ lista, onMudou, setErro }: { lista: Palheta[]; onMudou: ()
   </>;
 }
 
-/** Mesma estrutura da Ficha OVT, para o campo seguir em papel quando preciso. */
-function Fichas({ ciclo, lista, bairro }: { ciclo: Ciclo; lista: Palheta[]; bairro: string }) {
-  const bairros = [bairro].filter(Boolean);
-  return <div class="fichas">{bairros.map((b) => { const l = lista.filter((p) => p.bairro === b); return <section class="ficha" key={b}>
-    <header><div><b>Ficha de Monitoramento do Aedes spp. por Ovitrampas</b><small>Prefeitura do Recife · Programa de Saúde Ambiental</small></div><div><b>Ciclo {String(ciclo.numero).padStart(2, "0")} · {ciclo.ano}</b><small>{b} · {l[0].ds}</small></div></header>
-    <table><caption class="sr-only">Ficha de {b}</caption><thead><tr>{["Nº", "Data da visita", "Armadilha", "QT", "Logradouro", "Nº imóvel", "Tipo", "Vis.", "Fech.", "Rec.", "Obs.", "Ciclo rec.", "Ovos"].map((h) => <th scope="col" key={h}>{h}</th>)}</tr></thead>
-      <tbody>{l.map((p) => <tr key={p.id}><td>{p.ordem}</td><td /><td><b>{p.codigo}</b></td><td>{p.quarteirao}</td><td>{p.logradouro}</td><td>{p.numero}</td><td>{p.tipo_imovel}</td><td /><td /><td /><td /><td /><td /></tr>)}</tbody></table>
-    <p>Observações: 1-OVT seca · 2-OVT extraviada · 3-Palheta extraviada · 4-Palheta recuperada</p>
-    <p class="assina"><span>Matrícula: ____________</span><span>Agente: ______________________</span><span>Data da leitura: ___/___</span><span>Laboratorista: ______________</span></p>
-  </section>; })}</div>;
+const CAB_FICHA = <div class="ficha-org"><b>Prefeitura do Recife</b><span>Secretaria de Saúde</span><span>Secretaria Executiva de Vigilância à Saúde</span><span>Programa de Saúde Ambiental</span></div>;
+
+/** O cadastro costuma trazer o número junto do logradouro. Separa só para exibir na ficha. */
+const separarEndereco = (p: Palheta) => { if (p.numero) return [p.logradouro, p.numero]; const m = /^(.*?),\s*(S\/N|\d+[A-Za-z-]*)\s*$/i.exec(p.logradouro ?? ""); return m ? [m[1], m[2]] : [p.logradouro, ""]; };
+
+/** Mesma estrutura da Ficha OVT e da Ficha de Recuperação da GEVACZ. */
+function Fichas({ ciclo, lista, bairro, tipo }: { ciclo: Ciclo; lista: Palheta[]; bairro: string; tipo: "ovt" | "recuperacao" }) {
+  const l = lista.filter((p) => p.bairro === bairro);
+  if (!l.length) return null;
+  if (tipo === "recuperacao") return <div class="fichas"><section class="ficha"><header>{CAB_FICHA}<div class="ficha-id"><span>DS: <b>{l[0].ds}</b></span><span>Bairro: <b>{bairro}</b></span></div></header>
+    <h3>Ficha de Recuperação do Monitoramento do <i>Aedes spp.</i> por Ovitrampas</h3>
+    <table><caption class="sr-only">Ficha de recuperação de {bairro}</caption><thead><tr>{["Nº de ordem", "Data do recolhimento", "Identificador da armadilha", "Ciclo", "QT", "Logradouro", "Nº do imóvel", "Tipo do imóvel", "Visitado", "Nº ovos de Aedes"].map((h) => <th scope="col" key={h}>{h}</th>)}</tr></thead><tbody>{Array.from({ length: 9 }, (_, i) => <tr key={i}><td>{i + 1}</td>{Array.from({ length: 9 }, (_, k) => <td key={k} />)}</tr>)}<tr><td colSpan={9} class="dir">Total</td><td /></tr></tbody></table>
+    <table class="rodape"><tbody><tr><th scope="row">Matrícula</th><td /><th scope="row">Supervisor</th><td /><th scope="row">Data da leitura</th><td>___/___</td><th scope="row">Laboratorista</th><td /></tr></tbody></table><p class="centro"><b>Identificador = letras e números</b></p></section></div>;
+  return <div class="fichas"><section class="ficha"><header>{CAB_FICHA}<div class="ficha-id"><b>Ciclo {String(ciclo.numero).padStart(2, "0")}</b><span>Bairro: <b>{bairro} - {l[0].ds}</b></span><span>Supervisor: ______________ Mat.: _________ <b>{ciclo.ano}</b></span></div></header>
+    <h3>Ficha de Monitoramento do <i>Aedes spp.</i> por Ovitrampas</h3>
+    <table><caption class="sr-only">Ficha de {bairro}</caption><thead><tr>{["Nº de ordem", "Data da visita", "Identif. da armadilha", "QT", "Logradouro", "Número do imóvel", "Tipo do imóvel", "Visitado", "Fechado", "Recusado", "Observações", "Ciclo recuperado", "Nº de ovos de Aedes"].map((h) => <th scope="col" key={h}>{h}</th>)}</tr></thead>
+      <tbody>{l.map((p) => <tr key={p.id}><td>{p.ordem}</td><td /><td><b>{p.codigo}</b></td><td>{p.quarteirao}</td><td>{separarEndereco(p)[0]}</td><td>{separarEndereco(p)[1]}</td><td>{p.tipo_imovel}</td><td /><td /><td /><td /><td /><td /></tr>)}<tr><td colSpan={12} class="dir">Total</td><td /></tr></tbody></table>
+    <table class="alteracoes"><caption>Alterações de Endereços</caption><tbody>{[1, 2, 3, 4].map((i) => <tr key={i}><td>{i}</td>{Array.from({ length: 12 }, (_, k) => <td key={k} />)}</tr>)}</tbody></table>
+    <table class="rodape"><tbody><tr><th scope="row">DS</th><td>{l[0].ds}</td><th scope="row">Matrícula</th><td /><th scope="row">Nome do agente</th><td /><th scope="row">Data da leitura</th><td>___/___</td><th scope="row">Laboratorista</th><td /></tr></tbody></table>
+    <p class="centro">Observações: 1-OVT seca · 2-OVT extraviada · 3-Palheta extraviada · 4-Palheta recuperada</p></section></div>;
 }
 
 type LocalEdl = { id: number; categoria: string; tipo_local: string | null; bairro: string | null; ds: string; quantidade: number | null; endereco: string | null; numero: string | null; ultima_visita: string | null; agua: string | null; tela_trocada: boolean | null; ultima_tentativa: string | null; ultimo_resultado: string | null };
@@ -111,6 +171,7 @@ export default function OperacaoDemo({ tela }: { tela: TelaOperacao }) {
   const [erro, setErro] = useState("");
   const [versao, setVersao] = useState(0);
   const [bairroFicha, setBairroFicha] = useState("");
+  const [tipoFicha, setTipoFicha] = useState<"ovt" | "recuperacao">("ovt");
   const mudou = () => setVersao((v) => v + 1);
   useEffect(() => {
     let vivo = true;
@@ -127,7 +188,7 @@ export default function OperacaoDemo({ tela }: { tela: TelaOperacao }) {
     <p class="op-demo-aviso" role="note"><b>Uso local, sem login.</b> Mostra endereços reais. Os registros ficam à parte e não alteram o cadastro, os indicadores oficiais nem os painéis.</p>
     {erro && <p class="alerta" role="alert">{erro}</p>}
     {!estado ? <p class="vazio" role="status">Carregando…</p> : tela === "manutencao" ? <VisitasEdl setErro={setErro} /> : tela === "ciclos" ? <Ciclos ciclos={estado.ciclos} onMudou={mudou} setErro={setErro} /> : !aberto ? <section class="cartao"><p class="vazio">Nenhum ciclo aberto. <a href="#ciclos">Abrir um ciclo</a></p></section> : tela === "laboratorio" ? <Laboratorio lista={lista} atipico={estado.atipico} onMudou={mudou} setErro={setErro} /> : tela === "conferencia" ? <Conferencia lista={lista} atipico={estado.atipico} onMudou={mudou} setErro={setErro} /> : <Pendencias lista={lista} onMudou={mudou} setErro={setErro} />}
-    {tela === "ciclos" && cicloAberto && lista.length > 0 && <section class="cartao op-ficha-escolha"><label>Bairro da ficha <select value={bairroFicha} onChange={(e) => setBairroFicha((e.target as HTMLSelectElement).value)}><option value="">Escolher</option>{[...new Set(lista.map((p) => p.bairro))].sort((a, b) => a.localeCompare(b, "pt-BR")).map((b) => <option key={b}>{b}</option>)}</select></label><button type="button" class="botao" disabled={!bairroFicha} onClick={() => print()}>Imprimir ficha</button></section>}
-    {tela === "ciclos" && cicloAberto && <Fichas ciclo={cicloAberto} lista={lista} bairro={bairroFicha} />}
+    {tela === "ciclos" && cicloAberto && lista.length > 0 && <section class="cartao op-ficha-escolha"><label>Bairro da ficha <select value={bairroFicha} onChange={(e) => setBairroFicha((e.target as HTMLSelectElement).value)}><option value="">Escolher</option>{[...new Set(lista.map((p) => p.bairro))].sort((a, b) => a.localeCompare(b, "pt-BR")).map((b) => <option key={b}>{b}</option>)}</select></label><label>Ficha <select value={tipoFicha} onChange={(e) => setTipoFicha((e.target as HTMLSelectElement).value as "ovt" | "recuperacao")}><option value="ovt">Ficha OVT</option><option value="recuperacao">Ficha de Recuperação</option></select></label><button type="button" class="botao" disabled={!bairroFicha} onClick={() => print()}>Imprimir</button></section>}
+    {tela === "ciclos" && cicloAberto && <Fichas ciclo={cicloAberto} lista={lista} bairro={bairroFicha} tipo={tipoFicha} />}
   </div>;
 }
