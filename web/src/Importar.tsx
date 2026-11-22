@@ -152,7 +152,7 @@ export default function Importar() {
           const total = Number(f.concluidos) + Number(f.pendentes) + Number(f.rodando) + Number(f.falhas);
           const progresso = total ? Math.round(100 * Number(f.concluidos) / total) : 0;
           const ativo = Number(f.pendentes) + Number(f.rodando);
-          const status = f.rodando ? "Processando" : f.pendentes ? (f.diaria_hoje ? "Aguardando próxima rodada" : "Aguardando a diária") : f.falhas ? "Com falhas" : "Sem pendências";
+          const status = f.pausa ? "Pausada" : f.rodando ? "Processando" : f.pendentes ? (f.diaria_hoje ? "Aguardando próxima rodada" : "Aguardando a diária") : f.falhas ? "Com falhas" : "Sem pendências";
           const agir = async (acao: "cancelar" | "retomar") => {
             if (acao === "cancelar" && !confirm(`Cancelar os blocos pendentes de ${NOMES_FILA[f.fonte]}? O bloco em execução termina.`)) return;
             setErro("");
@@ -165,10 +165,11 @@ export default function Importar() {
             <p class="sub">{num(f.concluidos, 0)} concluídos · {num(f.pendentes, 0)} pendentes{f.rodando ? ` · ${num(f.rodando, 0)} em execução` : ""}{f.falhas ? ` · ${num(f.falhas, 0)} com falha` : ""}{f.cancelados ? ` · ${num(f.cancelados, 0)} cancelados` : ""} · {num(f.feitos_hoje, 0)} concluídos hoje</p>
             {f.fonte === "openmeteo" && filaClima ? <p class="sub">Hoje: {num(filaClima.consumo_hoje, 0)} de {num(filaClima.limite_dia, 0)} chamadas · cerca de {num(filaClima.chamadas_pendentes, 0)} chamadas pendentes e {num(filaClima.dias_estimados, 0)} dias estimados.</p>
               : ativo > 0 && <p class="sub">Até {num(f.por_rodada, 0)} {Number(f.por_rodada) === 1 ? "bloco" : "blocos"} por hora · pelo menos {Math.ceil(ativo / Number(f.por_rodada))} horas de processamento, após a diária.</p>}
+            {f.pausa && <p class="alerta" role="alert">A Compesa recusou uma consulta e a fila parou para evitar bloqueio. Confira o acesso antes de retomar. Motivo: {f.pausa}</p>}
             {f.fonte === "compesa" && ativo > 0 && <p class="sub">Os dados coletados entram no painel quando todos os blocos da mesma etapa terminarem.</p>}
             {f.aviso && <p class="sub">{f.aviso}</p>}
             {total > 0 && <BlocosFila fonte={f.fonte} versao={`${f.concluidos}-${f.pendentes}-${f.rodando}-${f.falhas}`} />}
-            <div class="acoes">{f.pendentes > 0 && <button onClick={() => agir("cancelar")}>Cancelar pendentes</button>}{(f.falhas > 0 || f.cancelados > 0) && <button onClick={() => agir("retomar")}>Tentar novamente</button>}</div>
+            <div class="acoes">{f.pendentes > 0 && <button onClick={() => agir("cancelar")}>Cancelar pendentes</button>}{(f.pausa || f.falhas > 0 || f.cancelados > 0) && <button onClick={() => agir("retomar")}>{f.pausa ? "Retomar" : "Tentar novamente"}</button>}</div>
           </section>;
         })}
         {lista.length > 0 && <details open><summary>Histórico</summary>

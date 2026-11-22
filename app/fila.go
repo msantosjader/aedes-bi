@@ -5,7 +5,7 @@ import "net/http"
 func (a *App) filasCarga(w http.ResponseWriter, r *http.Request) {
 	a.jsonSQL(w, r, `WITH fontes(fonte, chave, por_rodada) AS (VALUES
 	  ('apac', 'apac_diaria_ultima', 1), ('openmeteo', 'clima_diario_ultima', 0),
-	  ('compesa', 'compesa_diaria_ultima', 1), ('infodengue', 'infodengue_diaria_ultima', 10)),
+	  ('compesa', 'compesa_diaria_ultima', 4), ('infodengue', 'infodengue_diaria_ultima', 10)),
 	h AS (SELECT (now() AT TIME ZONE 'America/Recife')::date d),
 	f AS (SELECT fonte, count(*) FILTER (WHERE status='pendente') pendentes,
 	  count(*) FILTER (WHERE status='rodando') rodando, count(*) FILTER (WHERE status='concluido') concluidos,
@@ -18,6 +18,7 @@ func (a *App) filasCarga(w http.ResponseWriter, r *http.Request) {
 	  'concluidos', COALESCE(f.concluidos,0), 'falhas', COALESCE(f.falhas,0), 'cancelados', COALESCE(f.cancelados,0),
 	  'feitos_hoje', COALESCE(f.feitos_hoje,0), 'custo_pendente', COALESCE(f.custo_pendente,0),
 	  'por_rodada', x.por_rodada, 'diaria_hoje', COALESCE((SELECT valor=(SELECT d::text FROM h) FROM ops.configuracao WHERE chave=x.chave),false),
+	  'pausa', CASE WHEN x.fonte = 'compesa' THEN (SELECT valor FROM ops.configuracao WHERE chave = 'compesa_fila_pausa') END,
 	  'aviso', (SELECT mensagem FROM ops.fila_carga z WHERE z.fonte=x.fonte AND z.status IN ('pendente','falha') AND z.mensagem IS NOT NULL ORDER BY z.id DESC LIMIT 1)
 	) ORDER BY x.fonte), '[]')::text FROM fontes x LEFT JOIN f USING(fonte)`)
 }
@@ -43,6 +44,12 @@ func (a *App) acaoFilaCarga(w http.ResponseWriter, r *http.Request) {
 	if _, err := a.db.Exec(ctx, sql, fonte); err != nil {
 		erroDB(w, err)
 		return
+	}
+	if fonte == "compesa" && acao == "retomar" {
+		if _, err := a.db.Exec(ctx, `DELETE FROM ops.configuracao WHERE chave = 'compesa_fila_pausa'`); err != nil {
+			erroDB(w, err)
+			return
+		}
 	}
 	w.WriteHeader(204)
 }
