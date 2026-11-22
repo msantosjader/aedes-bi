@@ -175,6 +175,16 @@ def fluxo_diario_unico() -> dict:
     return r
 
 
+@flow(name="gevacz-etl")
+def fluxo_gevacz_etl(modo: str = "simulacao", autorizacao: str | None = None) -> dict:
+    """Por padrão ensaia e desfaz. A carga real exige autorização explícita."""
+    from . import gevacz_etl
+
+    r = gevacz_etl.executar(modo, autorizacao)
+    get_run_logger().info("ETL GEVACZ: %s", {k: v for k, v in r.items() if k != "tabelas"})
+    return r
+
+
 @flow(name="importacao-historica")
 def fluxo_importacao(importacao_id: int) -> dict:
     r = importacao.executar(importacao_id, str(contexto.id) if contexto.id else None)

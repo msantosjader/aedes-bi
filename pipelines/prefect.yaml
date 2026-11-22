@@ -102,3 +102,10 @@ deployments:
     entrypoint: aedes/flows.py:fluxo_importacao
     work_pool: *ingest
     concurrency_limit: 1
+
+  - name: manual
+    entrypoint: aedes/flows.py:fluxo_gevacz_etl
+    work_pool: { name: aedes, work_queue_name: transform }
+    concurrency_limit: 1
+    schedules: []
+    parameters: { modo: simulacao }

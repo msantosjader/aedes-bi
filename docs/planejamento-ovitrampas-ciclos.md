@@ -65,7 +65,7 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Nenhuma carga de Pernambuco ou de leituras de ovos deve começar sem pedido explícito.
 
-**Próximo passo:** O41, orquestrar o ETL completo no Prefect. As tarefas O01 a O14 e O38 a O40 estão concluídas.
+**Próximo passo:** O15, carregar as leituras, **somente com autorização explícita**. As tarefas O01 a O14 e O38 a O41 estão concluídas.
 
 ## 4. Regras de dados
 
@@ -388,7 +388,7 @@ AEDES_VERSAO=$(git rev-parse --short HEAD) docker compose run --rm --no-deps \
 | Sem causa identificada | 5 |
 
 - As causas são testes numéricos. Elas indicam a explicação provável, sem confirmar o que ocorreu na digitação.
-- Os consolidados usam vínculos externos para os rodapés das planilhas e guardam o último valor salvo. Em Ibura III, ciclo 1 de 2024, a célula `C80` aponta para `'[8]IBURA 3'!G43`, mas guarda 142,40, enquanto `G43` hoje vale 348,59. Ao abrir o arquivo, não atualize os vínculos se quiser ver o valor original.
+- Os consolidados usam vínculos externos para os rodapés das planilhas e guardam o último valor salvo. Em Ibura III, ciclo 1 de 2024, a célula `C80` aponta para `'[8]IBURA 3'!G43`, mas guarda 142,40, enquanto `G43` hoje vale 348,59. **Confirmado como erro do consolidado: vale 348,59.** Ao abrir o arquivo, não atualize os vínculos se quiser ver o valor original.
 - Os consolidados só cobrem até o ciclo 18 de 2024 e o ciclo 19 de 2025. Os ciclos seguintes são conferidos pelos rodapés.
 - A conciliação encontrou 16 abas com uma coluna a menos, que o leitor não lia. Após a correção, os totais passaram a 152.515 palhetas e 143.369 leituras válidas.
 
@@ -409,6 +409,19 @@ RustFS (originais) → leitura → normalização → regras e validação
 - **Decisões manuais ficam em `stg.decisao_manual`** e são reaplicadas em toda execução, para uma nova rodada não desfazer correções.
 - De-para de códigos, calendários e regras ficam versionados no projeto, não dentro de planilhas ou scripts avulsos.
 - A publicação só ocorre se os totais conciliarem.
+
+**Execução no Prefect:** o deployment `gevacz-etl/manual` não tem agendamento.
+
+| Modo | O que faz |
+|---|---|
+| `simulacao`, padrão | Grava tudo em uma transação, repete a gravação, confere que nada duplicou e **desfaz** |
+| `carga` | Confirma a gravação. Exige autorização explícita, `AEDES_VERSAO` e plano aprovado nas verificações |
+
+- O ensaio pelo Prefect levou cerca de 1 minuto e deixou as tabelas finais vazias.
+- Com os mesmos arquivos, regras e decisões, uma nova carga termina como `sem_mudancas`.
+- Uma leitura corrigida por uma pessoa nunca é sobrescrita pela fonte.
+- Posição já instalada não muda por carga. A alteração passa pelo fluxo de correção ou de mudança de local.
+- Decisões manuais aceitas: contagem e data da palheta, e posição da armadilha.
 
 ## 6. Fluxo do ciclo
 
@@ -489,7 +502,7 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 | O12 | Implementar o mapeamento de status | `feat/gevacz-status` | Concluída: 152.515 registros com destino, 143.369 leituras válidas e 15 pendências |
 | O13 | Criar a simulação de importação | `feat/gevacz-simulacao` | Concluída: relatório completo, 11 verificações aprovadas e nada gravado nas tabelas finais |
 | O14 | Conciliar com os consolidados | `analise/gevacz-conciliacao` | Concluída: 93,15% das células iguais e 203 das 208 diferenças com causa provável |
-| O41 | Orquestrar o ETL completo no Prefect | `feat/gevacz-etl` | Executa sozinho do RustFS às tabelas, com simulação, idempotência, pendências e decisões manuais preservadas |
+| O41 | Orquestrar o ETL completo no Prefect | `feat/gevacz-etl` | Concluída: `gevacz-etl/manual` ensaia e desfaz por padrão, repete sem duplicar e preserva decisões manuais |
 | O15 | **Carregar as leituras pelo ETL, com autorização** | `feat/gevacz-carga` | 143.369 leituras válidas e pendências com origem rastreável, em carga idempotente |
 | O16 | Importar as EDLs | `feat/gevacz-edls` | Detalhe conciliado com o resumo da planilha (379 locais e 1.431 unidades) por DS, sem inventar datas de instalação ou retirada |
 
