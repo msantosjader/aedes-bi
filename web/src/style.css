@@ -722,3 +722,4 @@ label.op-todas { display: inline-flex !important; flex-direction: row !important
 
 /* Autoria no recebimento. */
 .rc-resp { display: grid; gap: 3px; font-size: 12px; font-weight: 600; } .rc-quem { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-height: 38px; font-size: 13px; } .rc-quem select { min-width: 190px; } button.rc-link { min-height: 28px; padding: 2px 4px; border: 0; background: transparent; color: var(--destaque); font-size: 12.5px; font-weight: 600; text-decoration: underline; } .dg .op-campos label small { color: var(--texto2); font-weight: 400; }
+fieldset.dg-ficha { min-width: 0; margin: 0 0 10px; padding: 8px 12px 12px; border: 1px solid var(--borda); border-radius: 7px; background: color-mix(in srgb, var(--destaque) 4%, var(--superficie)); } fieldset.dg-ficha legend { padding: 0 5px; font-size: 13px; font-weight: 700; }
