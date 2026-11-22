@@ -35,6 +35,27 @@ class TestValidacao(unittest.TestCase):
             g.executar("carga")
 
 
+class TestFechamento(unittest.TestCase):
+    base = [("municipio", 1, 10, 8, 6, 100), ("bairro", 1, 10, 8, 6, 100), ("distrito", 1, 10, 8, 6, 100)]
+
+    def test_niveis_fecham(self):
+        self.assertEqual(g.fechamento(self.base + [("hexagono", 1, 10, 8, 6, 100)]), [])
+
+    def test_sem_hexagono_completa_o_total(self):
+        self.assertEqual(g.fechamento(self.base + [("hexagono", 1, 9, 7, 5, 90), ("sem_hexagono", 1, 1, 1, 1, 10)]), [])
+
+    def test_bairro_diferente_bloqueia(self):
+        linhas = [("municipio", 1, 10, 8, 6, 100), ("bairro", 1, 10, 8, 6, 99), ("distrito", 1, 10, 8, 6, 100),
+                  ("hexagono", 1, 10, 8, 6, 100)]
+        self.assertEqual(g.fechamento(linhas), ["bairro não fecha no ciclo 1"])
+
+    def test_hexagono_incompleto_bloqueia(self):
+        self.assertEqual(g.fechamento(self.base + [("hexagono", 1, 9, 7, 5, 90)]), ["hexágono não fecha no ciclo 1"])
+
+    def test_ciclo_sem_municipio_bloqueia(self):
+        self.assertTrue(g.fechamento(self.base + [("hexagono", 1, 10, 8, 6, 100), ("bairro", 2, 1, 1, 1, 1)]))
+
+
 @unittest.skipUnless(os.getenv("RUN_VIG_DB") == "1", "requer RUN_VIG_DB=1 e banco de desenvolvimento")
 class TestFormulas(unittest.TestCase):
     def setUp(self):

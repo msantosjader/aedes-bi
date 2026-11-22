@@ -259,3 +259,11 @@ As decisões de visualização, seus motivos e fontes ficam em [racional dos das
 - O prazo de manutenção de 30 dias é calculado por ponto a partir da última visita de manutenção realizada. Visita sem acesso não conta como manutenção.
 - Na carga, a aba distrital define identidade, categoria e quantidade. A posição vem do shapefile quando há ligação, e da aba quando não há. Linhas abaixo de `RETIRADO` não são pontos ativos.
 - `vig.edl_unidade` e `vig.edl_manutencao` ficam como estrutura legada por unidade; o fluxo operacional por ponto usa `vig.edl_visita` e `vig.edl_evento`.
+
+## D23. Agregação territorial das ovitrampas
+
+Cada nível soma as palhetas e recalcula IPO, IDO e IDV, sem média de médias. O distrito e o bairro vêm do cadastro, e o hexágono vem da posição vigente.
+
+- Ponto até 250 m fora da grade usa o hexágono mais próximo, porque a grade é recortada pelo limite municipal e pontos de borda são válidos.
+- Ponto além desse limite fica sem hexágono, mas continua em bairro, distrito e município.
+- A publicação é recusada se bairro, distrito e hexágono não fecharem com o município em cada ciclo.

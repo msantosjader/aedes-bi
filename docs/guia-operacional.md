@@ -161,7 +161,7 @@ O plano, as regras e as tarefas estão em [planejamento de ovitrampas](planejame
 | Ensaio do ETL | `python -m aedes.gevacz_etl` | Grava e desfaz |
 | Ensaio das EDLs, após a migração 048 | `python -m aedes.gevacz_edl --saida <pasta>` | Grava, desfaz e gera a lista de conferência |
 | Ensaio dos indicadores | `python -m aedes.ovt_gold` | Calcula, valida e desfaz |
-| Publicar indicadores | `python -m aedes.ovt_gold --modo reprocessamento` | `gold.ovt_palheta_ciclo`, depois de validar |
+| Publicar indicadores | `python -m aedes.ovt_gold --modo reprocessamento` | `gold.ovt_palheta_ciclo` e `gold.ovt_territorio_ciclo`, depois de validar |
 
 - Os deployments `gevacz-etl/manual` e `gevacz-edl/manual-edl` não têm agendamento e executam o ensaio por padrão.
 - A carga real exige autorização explícita, `AEDES_VERSAO` e todas as verificações aprovadas.
