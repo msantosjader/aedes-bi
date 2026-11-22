@@ -37,7 +37,7 @@ func TestValidarVisitaEdl(t *testing.T) {
 	if err := validarEvento(base, agora); err != nil {
 		t.Fatal(err)
 	}
-	for _, d := range []map[string]any{{"resultado": "x"}, {"resultado": "realizada", "agua": "muita"}, {"resultado": "realizada", "tela_trocada": "sim"}} {
+	for _, d := range []map[string]any{{"resultado": "x"}, {"resultado": "realizada", "agua": "muita"}, {"resultado": "realizada", "tela_trocada": "sim"}, {"resultado": "realizada", "quantidade": 1.5}, {"resultado": "realizada", "quantidade": -1.0}, {"resultado": "realizada", "quantidade": 1000.0}, {"resultado": "realizada", "quantidade": "6"}, {"resultado": "fechado", "quantidade": 6.0}} {
 		e := base
 		e.Dados = d
 		if validarEvento(e, agora) == nil {
