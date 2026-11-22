@@ -58,11 +58,11 @@ class TestRecuperada(unittest.TestCase):
     def test_com_ovos(self):
         s = t("REC-2026", 44.0)
         self.assertEqual((s.situacao, s.tipo_visita, s.recuperada, s.ano_recuperacao, s.n_ovos, s.examinada, s.destino),
-                         ("lida", "recuperacao", True, 2026, 44, True, "aceito"))
+                         ("lida", "recuperacao", True, 2026, 44, False, "aceito"))
 
     def test_com_zero(self):
         s = t("REC", 0.0)
-        self.assertEqual((s.situacao, s.recuperada, s.n_ovos, s.examinada, s.positiva), ("lida", True, 0, True, False))
+        self.assertEqual((s.situacao, s.recuperada, s.n_ovos, s.examinada, s.positiva), ("lida", True, 0, False, False))
 
     def test_sem_contagem_fica_fora_do_denominador(self):
         s = t("REC-2025", None)

@@ -11,7 +11,7 @@ from psycopg.types.json import Jsonb
 
 from .comum import conectar
 
-VERSAO_REGRAS = "3"
+VERSAO_REGRAS = "4"
 
 
 def versao_codigo() -> str:

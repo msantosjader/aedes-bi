@@ -30,7 +30,7 @@ UNIDADES = {
 CAUSAS = {
     "data_na_coluna_ovos": "Resumo somou uma data digitada na coluna de ovos",
     "linha_duplicada": "Resumo contou uma armadilha repetida",
-    "recuperadas_fora": "Consolidado não inclui leituras recuperadas presentes na planilha",
+    "recuperadas_incluidas": "Resumo inclui palhetas recuperadas, que ficam fora do nosso indicador por decisão do projeto",
     "rodape_incoerente": "IDO do rodapé não corresponde ao total da própria aba",
     "consolidado_zerado": "Consolidado com zero em ciclo que tem leituras",
     "consolidado_desatualizado": "Consolidado difere do rodapé, e o rodapé confere com as linhas",
@@ -91,8 +91,8 @@ def classificar(valor: float, itens: list[Item], rodape: Rodape | None = None) -
         return "igual"
     nossos = [i.status.n_ovos for i in unicos]
     com_recuperadas = ido(nossos)
-    if any(i.status.recuperada for i in unicos) and perto(valor, ido(i.status.n_ovos for i in unicos if not i.status.recuperada)):
-        return "recuperadas_fora"
+    if any(i.status.recuperada for i in unicos) and perto(valor, com_recuperadas):
+        return "recuperadas_incluidas"
     if any(i.data_deslocada for i in unicos):
         com_data = [serial_excel(i.data_deslocada) if i.data_deslocada else i.status.n_ovos for i in unicos]
         if perto(valor, ido(com_data)):
@@ -178,7 +178,7 @@ def itens_da_linha(linha: LinhaLarga) -> list[tuple[int, Item]]:
 def conciliar_dados(itens: dict, rodapes: dict, consolidado: dict, anual: dict) -> tuple[dict, list[dict]]:
     causas, por_ano = Counter(), defaultdict(Counter)
     diferencas: list[dict] = []
-    sem_linhas = 0
+    sem_linhas = iguais_com_recuperadas = 0
     for chave, valor in sorted(consolidado.items()):
         grupo = itens.get(chave)
         if not grupo or ido(i.status.n_ovos for i in sem_repetidas(grupo) if i.status.examinada) is None:
@@ -187,6 +187,7 @@ def conciliar_dados(itens: dict, rodapes: dict, consolidado: dict, anual: dict) 
         rodape = rodapes.get(chave)
         causa = classificar(valor, grupo, rodape)
         causas[causa] += 1
+        iguais_com_recuperadas += perto(valor, ido(i.status.n_ovos for i in sem_repetidas(grupo)))
         por_ano[str(chave[0])][causa] += 1
         if causa != "igual":
             calculado = ido(i.status.n_ovos for i in sem_repetidas(grupo) if i.status.examinada)
@@ -243,6 +244,7 @@ def conciliar_dados(itens: dict, rodapes: dict, consolidado: dict, anual: dict) 
         "celulas_comparadas": comparadas,
         "celulas_iguais": causas["igual"],
         "percentual_igual": round(causas["igual"] * 100 / comparadas, 2) if comparadas else None,
+        "celulas_iguais_se_incluir_recuperadas": iguais_com_recuperadas,
         "celulas_sem_leitura_positiva": sem_linhas,
         "causas": dict(causas.most_common()),
         "causas_por_ano": {a: dict(c.most_common()) for a, c in sorted(por_ano.items())},

@@ -86,15 +86,15 @@ def nome_contido(curto: str, completo: str) -> bool:
 
 
 def _nome_canonico(registros: list[Registro]) -> Registro:
-    """Parte da grafia mais frequente e prefere a versão mais completa desse mesmo nome."""
+    """Parte da primeira ocorrência e prefere a versão mais completa desse mesmo nome."""
     frequencia = Counter(r.nome_normalizado for r in registros)
-    base = min(registros, key=lambda r: (-frequencia[r.nome_normalizado], -len(r.nome_normalizado), r.nome_normalizado, r.texto_original))
+    base = registros[0]
     completos = [r for r in registros if nome_contido(base.nome_normalizado, r.nome_normalizado)]
     return min(completos, key=lambda r: (-len(r.nome_normalizado.split()), -frequencia[r.nome_normalizado], r.nome_normalizado, r.texto_original))
 
 
 def consolidar(textos) -> list[Pessoa]:
-    """Agrupa por matrícula válida. Sem matrícula, agrupa apenas nomes idênticos e pede revisão."""
+    """Agrupa por matrícula válida, com o nome da primeira ocorrência. Sem matrícula, agrupa nomes idênticos e pede revisão."""
     registros = [r for r in map(separar, textos) if r]
     grupos: dict[tuple[str, str], list[Registro]] = defaultdict(list)
     for r in registros:
@@ -113,9 +113,9 @@ def consolidar(textos) -> list[Pessoa]:
             elif nome_contido(r.nome_normalizado, canonico.nome_normalizado):
                 status, motivo = "automatico", "nome_abreviado"
             elif nomes_compativeis(r.nome_normalizado, canonico.nome_normalizado):
-                status, motivo = "revisar", "variacao_nome"
+                status, motivo = "automatico", "variacao_nome"
             else:
-                status, motivo = "revisar", "nome_divergente"
+                status, motivo = "automatico", "nome_divergente"
             aliases[r.texto_original] = Alias(r.texto_original, r.nome_normalizado, r.matricula_original, status, motivo)
         pessoas.append(Pessoa(canonico.matricula, canonico.nome, canonico.nome_normalizado,
                               tuple(aliases[k] for k in sorted(aliases))))

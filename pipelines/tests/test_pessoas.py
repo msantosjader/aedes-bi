@@ -48,15 +48,17 @@ class TestConsolidar(unittest.TestCase):
         alias = {a.nome_normalizado: a for a in p.aliases}["ANA"]
         self.assertEqual((alias.status, alias.motivo), ("automatico", "nome_abreviado"))
 
-    def test_variacao_vai_para_revisao(self):
+    def test_variacao_fica_na_matricula(self):
         p = pessoas.consolidar(["ANA SOUZA/12.345-6", "ANA SOUZA/12.345-6", "ANA SOUSA/12.345-6"])[0]
         self.assertEqual(p.nome_normalizado, "ANA SOUZA")
         alias = {a.nome_normalizado: a for a in p.aliases}["ANA SOUSA"]
-        self.assertEqual((alias.status, alias.motivo), ("revisar", "variacao_nome"))
+        self.assertEqual((alias.status, alias.motivo), ("automatico", "variacao_nome"))
 
-    def test_nome_divergente_vai_para_revisao(self):
-        p = pessoas.consolidar(["ANA SOUZA/12.345-6", "ANA SOUZA/12.345-6", "PEDRO LIMA/12.345-6"])[0]
-        self.assertEqual({a.nome_normalizado: a.motivo for a in p.aliases}["PEDRO LIMA"], "nome_divergente")
+    def test_nome_divergente_usa_matricula_e_primeira_ocorrencia(self):
+        p = pessoas.consolidar(["PEDRO LIMA/12.345-6", "ANA SOUZA/12.345-6", "ANA SOUZA/12.345-6"])[0]
+        self.assertEqual((p.matricula, p.nome_normalizado), ("123456", "PEDRO LIMA"))
+        alias = {a.nome_normalizado: a for a in p.aliases}["ANA SOUZA"]
+        self.assertEqual((alias.status, alias.motivo), ("automatico", "nome_divergente"))
 
     def test_nao_une_mesmo_nome_com_matriculas_diferentes(self):
         self.assertEqual(len(pessoas.consolidar(["ANA SOUZA/12.345-6", "ANA SOUZA/65.432-1"])), 2)

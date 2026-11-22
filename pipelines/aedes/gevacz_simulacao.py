@@ -112,6 +112,11 @@ def consolidar_registros(registros: list[Registro]) -> tuple[list[Registro], int
     return list(unicos.values()), removidas, divergentes
 
 
+def em_ordem(registros: list[Registro]) -> list[Registro]:
+    """Ordem cronológica usada para definir a primeira ocorrência de cada pessoa."""
+    return sorted(registros, key=lambda r: (r.ano, r.ciclo, r.arquivo, r.aba, r.linha))
+
+
 def periodos_responsavel(registros: list[Registro]) -> int:
     """Conta os períodos contínuos de cada agente por armadilha."""
     por_armadilha: dict[str, list[Registro]] = defaultdict(list)
@@ -285,8 +290,9 @@ def planejar(largas: list[LinhaLarga], longas: list[LinhaLonga], geo: list[Linha
     for atual, outro in divergentes:
         pendencia(outro, "registro_divergente", f"difere de {atual.arquivo}#{atual.aba}:{atual.linha}")
 
-    agentes = consolidar(r.agente for r in registros if r.agente)
-    tecnicos = consolidar(r.tecnico for r in registros if r.tecnico)
+    ordenados = em_ordem(registros)
+    agentes = consolidar(r.agente for r in ordenados if r.agente)
+    tecnicos = consolidar(r.tecnico for r in ordenados if r.tecnico)
     alias = [a for p in agentes + tecnicos for a in p.aliases]
     microareas = {(b, m) for _, b, m in cadastro.values() if m}
     linhas_stg = len(largas) + len(longas) + len(geo) + len(pontos)
