@@ -13,6 +13,7 @@ export const INDICADORES: Record<Indicador, { nome: string; explica: string; uni
   ipo: { nome: "IPO", explica: "% de armadilhas positivas", unidade: "%", escala: PALETAS.ipo, sufixo: "%" },
   cobertura: { nome: "Cobertura", explica: "% de palhetas examinadas", unidade: "%", escala: PALETAS.cobertura, sufixo: "%" },
 };
+export const ESCALA_EDL: Escala = PALETAS.edl;
 export const COR_SEM_DADO = PALETAS.semDado;
 export const COR_CONTORNO = PALETAS.contorno;
 /** Abaixo disso a taxa é instável: a unidade continua visível, com hachura. */

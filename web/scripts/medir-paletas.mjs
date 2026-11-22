@@ -34,7 +34,7 @@ function adjacentes(nome, cores, minimo) {
   }
 }
 
-for (const nome of ["ido", "idv", "ipo", "cobertura"]) {
+for (const nome of ["ido", "idv", "ipo", "cobertura", "edl"]) {
   const seq = P[nome].cores, R = nome.toUpperCase();
   regra(`${R}, quebras crescentes e 5 classes`, seq.length === 5 && P[nome].quebras.every((q, i, a) => !i || q > a[i - 1]), P[nome].quebras.join(" "));
   adjacentes(R, seq, 8);
