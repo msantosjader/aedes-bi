@@ -66,9 +66,8 @@ def executar_etapa(etapa: str, motor: str | None = None, municipio: str | None =
     if escolhido == "postgres":
         return {"motor": "postgres", **executar_local(etapa, "postgres", escopo, **parametros)}
     if "spark" not in ETAPAS[etapa]:
-        motivo = "etapa disponível só no motor padrão"
-        return {"motor": "postgres", "motor_solicitado": "spark", "motivo": motivo,
-                **executar_local(etapa, "postgres", escopo, solicitado="spark", mensagem=motivo, **parametros)}
+        # A etapa não usa PySpark por projeto. Não é uma falha do serviço.
+        return {"motor": "postgres", **executar_local(etapa, "postgres", escopo, **parametros)}
     motivo = "serviço do PySpark parado"
     if _spark_disponivel():
         from prefect.deployments import run_deployment

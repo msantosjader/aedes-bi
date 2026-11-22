@@ -164,10 +164,11 @@ O plano, as regras e as tarefas estão em [planejamento de ovitrampas](planejame
 | Ensaio das EDLs, após a migração 048 | `python -m aedes.gevacz_edl --saida <pasta>` | Grava, desfaz e gera a lista de conferência |
 | Ensaio dos indicadores | `python -m aedes.ovt_gold` | Calcula, valida e desfaz |
 | Ensaio do contexto | `python -m aedes.ovt_contexto` | Calcula, valida e desfaz |
-| Publicar o contexto, depois dos indicadores e de cada carga | `python -m aedes.ovt_contexto --modo reprocessamento` | `gold.ovt_contexto_ciclo` |
+| Publicar o contexto manualmente | `python -m aedes.ovt_contexto --modo reprocessamento` | `gold.ovt_contexto_ciclo` |
 | Publicar indicadores | `python -m aedes.ovt_gold --modo reprocessamento` | `gold.ovt_palheta_ciclo` e `gold.ovt_territorio_ciclo`, depois de validar |
 
 - Os deployments `gevacz-etl/manual` e `gevacz-edl/manual-edl` não têm agendamento e executam o ensaio por padrão.
+- `ovitrampas-gold/horaria-ovitrampas` roda no minuto 20 e republica indicadores e contexto só quando os dados mudam. Ao recriar os workers, defina `AEDES_VERSAO`, ou a publicação falhará mantendo os dados anteriores.
 - A carga real exige autorização explícita, `AEDES_VERSAO` e todas as verificações aprovadas.
 - Faça backup completo do banco antes da primeira carga, porque leituras e histórico não podem ser apagados.
 - Relatórios com dados operacionais ficam em `base/ovitrampas/`, fora do Git.
