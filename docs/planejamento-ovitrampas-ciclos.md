@@ -39,11 +39,11 @@ Plano de 21/11/2026. Ele organiza o histórico da GEVACZ e a passagem do trabalh
 | Item | Resultado |
 |---|---:|
 | Ovitrampas | 2.871 |
-| Leituras com ovos em 2024 | 50.301 |
-| Leituras com ovos em 2025 | 50.405 |
+| Leituras com ovos em 2024 | 56.943 |
+| Leituras com ovos em 2025 | 56.968 |
 | Leituras com ovos em 2026 | 29.462 |
 | Códigos históricos ligados ao código atual | 278 |
-| Ovitrampas novas em 2026 | 621 |
+| Ovitrampas novas em 2026 | 333 |
 | Posições pelo shapefile | 2.867 |
 | Posições pelo Excel, validadas por bairro e rua | 4 |
 | Ovitrampas sem posição | 0 |
@@ -123,19 +123,19 @@ Fora do shapefile, a posição é validada pela rua do endereço, pelo bairro e 
 - Situação inicial: 60 ciclos históricos, 9 aguardando dados (13 a 21 de 2026) e 3 planejados (22 a 24 de 2026).
 - Para cada data, testar o mesmo dia e mês no ano anterior, atual e seguinte, e escolher o mais próximo da referência.
 
-| Resultado em 131.178 datas de 2024 a 2026 | Quantidade | Tratamento |
+| Resultado em 144.385 datas de 2024 a 2026 | Quantidade | Tratamento |
 |---|---:|---|
-| Até 20 dias da referência | 129.882 | Aceita |
-| De 21 a 30 dias | 673 | Aceita com alerta |
-| Palheta recuperada, até 120 dias depois | 449 | Aceita com alerta |
-| Demais casos | 174 | Revisão humana, fora das análises |
+| Até 20 dias da referência | 142.986 | Aceita |
+| De 21 a 30 dias | 719 | Aceita com alerta |
+| Palheta recuperada, até 120 dias depois | 496 | Aceita com alerta |
+| Demais casos | 184 | Revisão humana, fora das análises |
 
-O ano foi corrigido em **11.029** datas: 4.015 em 2024 e 7.014 em 2025. Em 2026, nenhuma.
+O ano foi corrigido em **12.369** datas: 4.528 em 2024 e 7.841 em 2025. Em 2026, nenhuma.
 
 - Coletas de janeiro nos últimos ciclos pertencem legitimamente ao ano seguinte.
-- Recuperação tardia não é erro: das 590 datas a mais de 30 dias, 467 eram palhetas recuperadas.
+- Recuperação tardia não é erro: das 680 datas a mais de 30 dias, 496 são palhetas recuperadas dentro do limite.
 - **Mês errado e inversão de dia e mês não são corrigidos automaticamente**, porque quase qualquer data encontraria um ciclo compatível.
-- Texto só é aceito no formato dia/mês, como `16/;12`. Das 41 datas em texto, 8 foram aproveitadas.
+- Texto só é aceito no formato dia/mês, como `16/;12`. Das 46 datas em texto, 9 foram aproveitadas.
 - A data em revisão não entra nas análises, mas o original e a sugestão ficam guardados.
 - Em 2026, 819 etapas do fluxo estão fora de ordem. Elas geram alerta e não são alteradas.
 
@@ -151,21 +151,21 @@ O ano foi corrigido em **11.029** datas: 4.015 em 2024 e 7.014 em 2025. Em 2026,
 | Não aparece | OVT seca | `ovt_seca` |
 | REC, REC-2025, REC-2026 | Palheta recuperada | `recuperada`. Com ovos, a contagem fica no ciclo da linha da planilha |
 
-Resultado da simulação em **138.691 registros** de armadilha por ciclo:
+Resultado da simulação em **152.515 registros** de armadilha por ciclo:
 
 | Destino | Registros | Exemplo |
 |---|---:|---|
-| Aceito | 137.647 | Leitura, fechado, recusado, desocupado ou extraviada |
+| Aceito | 151.469 | Leitura, fechado, recusado, desocupado ou extraviada |
 | Aceito com alerta | 1.031 | Recuperada sem contagem, leitura sem data ou observação fora da legenda |
-| Pendência | 13 | Status contraditório ou registro sem contagem |
+| Pendência | 15 | Status contraditório ou registro sem contagem |
 
 | Ano | Examinadas | Positivas | IPO | IDO | IDV |
 |---|---:|---:|---:|---:|---:|
-| 2024 | 50.298 | 49.685 | 98,78% | 198,06 | 195,64 |
-| 2025 | 50.404 | 49.711 | 98,63% | 232,19 | 229,00 |
+| 2024 | 56.940 | 56.278 | 98,84% | 201,67 | 199,33 |
+| 2025 | 56.967 | 56.194 | 98,64% | 234,85 | 231,67 |
 | 2026, ciclos 1 a 12 | 29.462 | 28.966 | 98,32% | 203,96 | 200,52 |
 
-- São **130.164 leituras válidas**. As 130.168 contagens originais perdem 5 com status contraditório e ganham 1 gravada como texto (`646.`).
+- São **143.369 leituras válidas**. As 143.373 contagens originais perdem 5 com status contraditório e ganham 1 gravada como texto (`646.`).
 - Fechado ou extraviado **com ovos** vai para pendência. A contagem fica preservada, mas não entra nos indicadores até a revisão.
 - Observação fora da legenda, como `+` ou um número, **não invalida a contagem**. Ela segue com alerta.
 - As 1.009 recuperadas sem contagem ficam fora do denominador e aparecem em perdas.
@@ -250,7 +250,7 @@ Fórmulas das [Diretrizes Nacionais de 2025](https://bvsms.saude.gov.br/bvs/publ
 - Matrícula fora do padrão não é corrigida por suposição.
 - Toda grafia original fica em `org.pessoa_alias`.
 
-Na simulação com as planilhas, 896 das 1.055 grafias de agentes foram ligadas automaticamente, e 159 ficaram para revisão. Os 11 técnicos de laboratório aparecem sem matrícula. A lista está em `base/ovitrampas/pessoas_revisao.csv`, fora do Git, por conter dados pessoais.
+Na simulação com as planilhas, 957 das 1.122 grafias de agentes foram ligadas automaticamente, e 165 ficaram para revisão. Os 11 técnicos de laboratório aparecem sem matrícula. A lista está em `base/ovitrampas/pessoas_revisao.csv`, fora do Git, por conter dados pessoais.
 
 ### Endereços e coordenadas com histórico
 
@@ -325,13 +325,14 @@ AEDES_VERSAO=$(git rev-parse --short HEAD) docker compose run --rm --no-deps \
 |---|---:|
 | Armadilhas | 2.871 |
 | Códigos originais ligados | 3.149, sem código inválido |
-| Leituras 2024 / 2025 / 2026 | 50.301 / 50.405 / 29.462 |
+| Leituras 2024 / 2025 / 2026 | 56.943 / 56.968 / 29.462 |
 | Posições pelo shapefile | 2.867 |
 | Posições pelo Excel validado no bairro | 4 |
 | Sem posição | 0 |
 | Conflitos de posição no shapefile | 0 |
 
 - Pontos do shapefile podem ter altitude (`POINTZ`). A altitude é ignorada.
+- As colunas das planilhas são localizadas pelo cabeçalho, porque 16 abas de 2024 e 2025 têm uma coluna a menos. Uma aba com cabeçalho e sem armadilhas interrompe a leitura.
 - Duas células de 2024 têm data e ovos deslocados uma coluna (`VAR4122` no ciclo 14 e `BRT6021` no ciclo 13). A contagem é preservada, com alerta `colunas_deslocadas`, e as datas vão para revisão na O11.
 - Todos os nomes de bairro das fontes foram ligados aos 94 bairros oficiais.
 - **Oito bairros do DS IV não têm ovitrampa em 2026:** Caxangá, Cidade Universitária, Cordeiro, Iputinga, Madalena, Prado, Torre e Torrões. Isso é coerente com o treinamento, que não lista o DS IV entre os distritos 100% cobertos. Nos painéis, eles aparecem como “sem armadilha”.
@@ -344,23 +345,23 @@ AEDES_VERSAO=$(git rev-parse --short HEAD) docker compose run --rm --no-deps \
 |---|---:|
 | `vig.armadilha`, `vig.local`, `vig.local_versao` e `vig.armadilha_instalacao` | 2.871 cada |
 | `vig.armadilha_codigo` | 3.149 |
-| `vig.palheta` e `vig.visita` | 138.691 cada |
-| `vig.leitura` | 130.164 |
-| `vig.armadilha_responsavel` | 5.283 períodos |
-| `org.pessoa` / `org.pessoa_alias` | 710 / 1.066 |
+| `vig.palheta` e `vig.visita` | 152.515 cada |
+| `vig.leitura` | 143.369 |
+| `vig.armadilha_responsavel` | 5.398 períodos |
+| `org.pessoa` / `org.pessoa_alias` | 723 / 1.133 |
 | `ref.microarea` | 116 |
-| `stg.gevacz_linha` | 42.015 |
+| `stg.gevacz_linha` | 42.591 |
 
 | Destino da palheta | Registros |
 |---|---:|
-| Aceito | 135.606 |
-| Aceito com alerta | 2.899 |
-| Pendência | 186 |
+| Aceito | 149.325 |
+| Aceito com alerta | 2.992 |
+| Pendência | 198 |
 
 - As 11 verificações passaram: totais, posição, bairro, distrito, ciclo, conflitos e registros divergentes.
 - Linhas repetidas da mesma armadilha contam uma vez. O ETL mantém a linha mais completa e desconsidera a linha sem valor. Em `SJS1002` e `SJS1003` (2024), as linhas 41 e 42 têm agente e são as usadas; as linhas 23 e 24 têm os mesmos valores, sem agente.
-- Uma palheta pode ter pendência de data e de status. Por isso há 187 itens de pendência em 186 palhetas.
-- 172 grafias de pessoas ficam para revisão, sem impedir a carga das leituras.
+- Uma palheta pode ter pendência de data e de status. Por isso há 199 itens de pendência em 198 palhetas.
+- 178 grafias de pessoas ficam para revisão, sem impedir a carga das leituras.
 - O relatório não contém nomes nem matrículas.
 
 ### ETL automático
@@ -455,13 +456,13 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
 | O40 | **Subir os arquivos históricos da GEVACZ para o object storage** | `feat/gevacz-bronze` | Concluída: 961 arquivos e 709 conteúdos únicos, em área privada, com manifesto, hash e releitura |
-| O10 | Implementar leitores e normalização de IDs e coordenadas | `feat/gevacz-leitores` | Concluída: leem do RustFS e reproduzem 2.871 armadilhas, 3.149 códigos, 130.168 leituras e 2.871 posições em simulação |
-| O11 | Implementar a correção de datas | `feat/gevacz-datas` | Concluída: 131.178 datas tratadas em simulação, 99,87% utilizáveis e original preservado |
-| O12 | Implementar o mapeamento de status | `feat/gevacz-status` | Concluída: 138.691 registros com destino, 130.164 leituras válidas e 13 pendências |
+| O10 | Implementar leitores e normalização de IDs e coordenadas | `feat/gevacz-leitores` | Concluída: leem do RustFS e reproduzem 2.871 armadilhas, 3.149 códigos, 143.373 contagens e 2.871 posições em simulação |
+| O11 | Implementar a correção de datas | `feat/gevacz-datas` | Concluída: 144.385 datas tratadas em simulação, 99,87% utilizáveis e original preservado |
+| O12 | Implementar o mapeamento de status | `feat/gevacz-status` | Concluída: 152.515 registros com destino, 143.369 leituras válidas e 15 pendências |
 | O13 | Criar a simulação de importação | `feat/gevacz-simulacao` | Concluída: relatório completo, 11 verificações aprovadas e nada gravado nas tabelas finais |
 | O14 | Conciliar com os consolidados | `analise/gevacz-conciliacao` | Diferenças explicadas por bairro e ciclo |
 | O41 | Orquestrar o ETL completo no Prefect | `feat/gevacz-etl` | Executa sozinho do RustFS às tabelas, com simulação, idempotência, pendências e decisões manuais preservadas |
-| O15 | **Carregar as leituras pelo ETL, com autorização** | `feat/gevacz-carga` | 130.164 leituras válidas e pendências com origem rastreável, em carga idempotente |
+| O15 | **Carregar as leituras pelo ETL, com autorização** | `feat/gevacz-carga` | 143.369 leituras válidas e pendências com origem rastreável, em carga idempotente |
 | O16 | Importar as EDLs | `feat/gevacz-edls` | Detalhe conciliado com o resumo da planilha (379 locais e 1.431 unidades) por DS, sem inventar datas de instalação ou retirada |
 
 ### Fase 3. Processamento

@@ -15,7 +15,6 @@ from .comum import BUCKET, conectar, s3
 from .gevacz_normaliza import Codigo, codigo_de_campo_shapefile, normalizar_bairro, texto_chave
 
 CICLOS_LARGOS = 26
-COLUNA_INICIO_CICLOS = 6
 ID_LARGO = re.compile(r"^[A-Za-zÀ-ú]{2,4}\s*[-/.]?\s*\d{3,5}$")
 CAMPOS_ID_SHAPEFILE = ("ID_OVT", "OVITRAMPA", "Name", "FolderPath")
 TIPOS_PONTO = {shapefile.POINT, shapefile.POINTZ, shapefile.POINTM}
@@ -139,16 +138,21 @@ def linhas_largas(linhas: list[list], arquivo: str, aba: str, ano: int, distrito
                       if any("OVT" in str(v).upper() and "ID" in str(v).upper() for v in l)), None)
     if cabecalho is None:
         return []
+    nomes = [texto(v).upper() for v in linhas[cabecalho]]
+    coluna_id = next(i for i, n in enumerate(nomes) if "OVT" in n and "ID" in n)
+    coluna_agente = next(i for i, n in enumerate(nomes) if "AGENTE" in n)
+    coluna_qt = next(i for i, n in enumerate(nomes) if n == "QT")
+    coluna_ciclos = next(i for i, n in enumerate(nomes) if n.startswith("DATA") and i > coluna_id)
     saida, bairro_atual = [], texto(aba)
     for i in range(cabecalho + 1, len(linhas)):
-        valores = linhas[i] + [""] * (COLUNA_INICIO_CICLOS + CICLOS_LARGOS * 3)
-        identificador = texto(valores[4])
+        valores = linhas[i] + [""] * (coluna_ciclos + CICLOS_LARGOS * 3)
+        identificador = texto(valores[coluna_id])
         bairro_atual = texto(valores[0]) or bairro_atual
         if not ID_LARGO.match(identificador):
             continue
         ciclos = []
         for c in range(CICLOS_LARGOS):
-            inicio = COLUNA_INICIO_CICLOS + c * 3
+            inicio = coluna_ciclos + c * 3
             bruto_data, bruto_ovos, observacao = valores[inicio], valores[inicio + 1], texto(valores[inicio + 2])
             if bruto_data in ("", None) and bruto_ovos in ("", None) and not observacao:
                 continue
@@ -159,8 +163,8 @@ def linhas_largas(linhas: list[list], arquivo: str, aba: str, ano: int, distrito
                 valor, ovos, observacao, alerta = data_de(bruto_ovos), numero(valores[inicio + 2]), "", "colunas_deslocadas"
             ciclos.append(CelulaCiclo(c + 1, valor, None if valor else texto(bruto_data) or None, ovos,
                                       None if ovos is not None else texto(bruto_ovos) or None, observacao.upper(), alerta))
-        saida.append(LinhaLarga(arquivo, aba.strip(), i + 1, ano, distrito, bairro_atual, texto(valores[1]),
-                                texto(valores[3]), identificador, tuple(ciclos)))
+        saida.append(LinhaLarga(arquivo, aba.strip(), i + 1, ano, distrito, bairro_atual, texto(valores[coluna_agente]),
+                                texto(valores[coluna_qt]), identificador, tuple(ciclos)))
     return saida
 
 
@@ -171,7 +175,12 @@ def ler_largo(conteudo: bytes, arquivo: str, ano: int) -> list[LinhaLarga]:
     livro = xlrd.open_workbook(file_contents=conteudo)
     saida = []
     for aba in livro.sheets():
-        saida.extend(linhas_largas(_linhas_xls(aba), arquivo, aba.name, ano, achado.group(1).upper()))
+        linhas = _linhas_xls(aba)
+        lidas = linhas_largas(linhas, arquivo, aba.name, ano, achado.group(1).upper())
+        tem_cabecalho = any("OVT" in str(v).upper() and "ID" in str(v).upper() for l in linhas[:25] for v in l)
+        if tem_cabecalho and not lidas:
+            raise ValueError(f"Aba sem armadilhas lidas: {arquivo}#{aba.name}")
+        saida.extend(lidas)
     return saida
 
 

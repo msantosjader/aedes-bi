@@ -110,6 +110,14 @@ class TestLeitores(unittest.TestCase):
         self.assertEqual((c2.ciclo, c2.observacao, c2.ovos), (2, "F", None))
         self.assertEqual((saida[1].ciclos[0].data_texto, saida[1].ciclos[0].ovos_texto, saida[1].ciclos[0].observacao), ("17/140", "E", "E"))
 
+    def test_aba_com_uma_coluna_a_menos(self):
+        linhas = [["BAIRRO", "AGENTE", "QT", "ID. OVT", "", "DATA", "NÚMERO OVOS", "OBS", "DATA", "NÚMERO OVOS", "OBS"],
+                  ["BOA VISTA", "ANA/12.345-6", 5.0, "BVS1001", "", datetime(2024, 1, 16), 228.0, "", "", "", "F"]]
+        l = lei.linhas_largas(linhas, "a.xls", "BOA VISTA", 2024, "I")[0]
+        self.assertEqual((l.id_original, l.agente, l.quarteirao), ("BVS1001", "ANA/12.345-6", "5"))
+        self.assertEqual([(c.ciclo, c.data, c.ovos, c.observacao) for c in l.ciclos],
+                         [(1, date(2024, 1, 16), 228.0, ""), (2, None, None, "F")])
+
     def test_planilha_larga_com_colunas_deslocadas(self):
         linhas = [["BAIRRO", "AGENTE", "", "QT", "ID. OVT", "", "DATA", "NÚMERO OVOS", "OBS"],
                   ["CENTRO", "ANA", "", 7.0, "ABC1001", "", "", datetime(2024, 8, 29), 182.0]]

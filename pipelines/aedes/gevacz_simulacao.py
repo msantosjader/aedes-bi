@@ -19,7 +19,7 @@ from .pessoas import consolidar, separar
 from .procedencia import processamento
 
 ROMANOS = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII")
-ESPERADO = {"armadilhas": 2871, "codigos_originais": 3149, "leituras": 130164, "registros": 138691}
+ESPERADO = {"armadilhas": 2871, "codigos_originais": 3149, "leituras": 143369, "registros": 152515}
 
 
 @dataclass(frozen=True)
