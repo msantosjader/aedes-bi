@@ -1,0 +1,20 @@
+// Valores medidos por web/scripts/medir-paletas.mjs. Ao mudar uma cor, rode a medição de novo.
+export const PALETAS = {
+  // Quebras naturais (Fisher-Jenks), 5 classes, sobre IDO de hexágonos e bairros de 2024 a 2026 com n >= 3.
+  ido: {
+    quebras: [160, 240, 340, 540],
+    cores: ["#d9f0ea", "#8fd4c6", "#3fa698", "#10716d", "#06393f"],
+  },
+  // Classes de leitura, não são meta. O centro cobre oscilação comum entre ciclos.
+  variacao: {
+    quebras: [-50, -15, 15, 50],
+    cores: ["#1b5fa8", "#8dbbe6", "#e7e7e3", "#f0a468", "#b13f0c"],
+  },
+  semDado: "#acb0b6",
+  contorno: "#40505f",
+  superficies: { claro: "#ffffff", escuro: "#0e2038", mapa: "#f4f5f2" },
+  textos: {
+    claro: { texto: "#05234b", texto2: "#4a5f7a", fundo: "#f2f5f9", superficie: "#ffffff" },
+    escuro: { texto: "#eaf2fb", texto2: "#a6b7cc", fundo: "#071427", superficie: "#0e2038" },
+  },
+} as const;
