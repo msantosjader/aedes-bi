@@ -734,7 +734,7 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 | O60 | Validar a cobertura da rede com a GEVACZ | `analise/cobertura-rede` | Lacunas explicadas e avisadas no painel |
 | O61 | Revisar o critério de elevação sustentada | `fix/criterio-elevacao` | Picos não elevam a própria base, com efeito aceito pela GEVACZ |
 | O53 | Mostrar as três janelas de contexto em Ovitrampas e Visão geral | `feat/contexto-janelas` | Concluída: bloco lado a lado segue ciclo e território e não afirma causa. Comparação com o normal da época adiada, pois há só 3 anos de dados |
-| O49 | Criar o painel de relações | `feat/painel-relacoes` | Filtros de indicador, contexto, janela e território; dispersão, comparação das 3 defasagens descontando a sazonalidade e estratificação por distrito, identificadas como associação |
+| O49 | Criar o painel de relações | `feat/painel-relacoes` | Concluída como análise preliminar: filtros, dispersão, 3 defasagens sem sazonalidade e distritos. Em Recife, chuva 14 dias antes × IDO: r = 0,48 (n = 59). Associação a validar com a GEVACZ e após o fim da fila |
 | O50 | Fechar a auditoria de acessibilidade e o teste dos 5 segundos | `chore/auditoria-paineis` | Todos os painéis passam, com resultado registrado no racional |
 | O51 | Avaliar casos abertos por bairro | `analise/casos-bairro` | Uso agregado, sem dados pessoais, decidido e documentado |
 
@@ -743,6 +743,7 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
 | O62 | Conferir o modelo contra a Ficha OVT e a Ficha de Recuperação | `analise/modelo-fichas` | Concluída: mapa no guia operacional. Falta criar o nº de ordem da ficha |
+| O66 | Registrar os ciclos de manutenção das EDLs | `feat/edl-manutencao` | Rota de EDLs no app de campo, visita a cada 30 dias, nível de água, troca da tela com larvicida e painel de em dia, a vencer, atrasada e sem registro |
 | O65 | Criar o modo de demonstração da operação | `feat/operacao-demo` | Concluída como demonstração: ciclos, ficha impressa, campo offline, laboratório, conferência, pendências, fechamento e reabertura. A versão real das O28 a O34, O63 e O64 depende de login e LGPD |
 | O26 | (Adiada: perfis a definir) Implementar o acesso | `feat/acesso-operacional` | Área operacional com login, gestor abre e fecha ciclos, painéis sem dados pessoais. Outros perfis ficam para depois |
 | O27 | Criar a auditoria de eventos | `feat/auditoria-eventos` | Toda alteração registra autor, antes e depois |

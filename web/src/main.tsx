@@ -21,9 +21,10 @@ const Dados = lazy(() => import("./Dados"));
 const Arquivos = lazy(() => import("./Arquivos"));
 const Processamento = lazy(() => import("./Processamento"));
 const Qualidade = lazy(() => import("./Qualidade"));
+const Relacoes = lazy(() => import("./Relacoes"));
 const OperacaoDemo = lazy(() => import("./OperacaoDemo"));
 
-const ANALISE = [["visao", "Visão geral"], ["ovitrampas", "Ovitrampas"], ["edls", "EDLs"], ["operacao", "Fluxo do ciclo"], ["chuva", "Chuva"], ["temperatura", "Temperatura"], ["abastecimento", "Abastecimento"], ["infodengue", "InfoDengue"]] as const;
+const ANALISE = [["visao", "Visão geral"], ["ovitrampas", "Ovitrampas"], ["edls", "EDLs"], ["operacao", "Fluxo do ciclo"], ["chuva", "Chuva"], ["temperatura", "Temperatura"], ["abastecimento", "Abastecimento"], ["infodengue", "InfoDengue"], ["relacoes", "Relações"]] as const;
 const PAINEIS = ANALISE.slice(1);
 const GRUPOS_MENU = [["Vigilância", PAINEIS.slice(0, 3)], ["Contexto", PAINEIS.slice(3)]] as const;
 const ADMIN = [["importar", "Importar", Importar], ["dados", "Dados", Dados], ["arquivos", "Arquivos", Arquivos], ["processamento", "Processamento", Processamento], ["qualidade", "Qualidade", Qualidade]] as const;
@@ -48,6 +49,7 @@ function BotaoTema() {
 }
 
 const ICONES: Record<string, string> = {
+  relacoes: "M5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM19 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6.5 15.5l4-2.5M13.5 11l4-3.5",
   ciclos: "M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5",
   laboratorio: "M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8",
   conferencia: "M9 11l2 2 4-4M6 3h12v18H6z",
@@ -98,7 +100,7 @@ function App() {
   });
   const secaoAdmin = ADMIN.find((a) => a[0] === aba);
   const emPainel = PAINEIS.some((a) => a[0] === aba);
-  const comLinhaTempo = emPainel && aba !== "ovitrampas" && aba !== "operacao" && aba !== "edls";
+  const comLinhaTempo = emPainel && aba !== "ovitrampas" && aba !== "operacao" && aba !== "edls" && aba !== "relacoes";
   const infodengue = aba === "infodengue";
   const compesa = aba === "abastecimento";
   const [territorio, setTerritorio] = useTerritorio();
@@ -165,7 +167,7 @@ function App() {
             antes={<SeletorTerritorio valor={territorio} onChange={setTerritorio} municipios={municipios} cobertura={cobertura[aba]} />} />}
           {comLinhaTempo && !meta && erroMeta && <p class="alerta" role="alert">{erroMeta}</p>}
           <Suspense fallback={<p class="vazio">Carregando…</p>}>
-            {CAMADAS.includes(aba) ? <Mapa camada={aba as any} meta={meta} /> : aba === "visao" ? <VisaoGeral /> : aba === "ovitrampas" ? <Ovitrampas /> : aba === "operacao" ? <Operacao /> : aba === "edls" ? <Edls /> : TRABALHO.some((t) => t[0] === aba) ? (temDemo ? <OperacaoDemo tela={aba as any} /> : <p class="vazio">A operação está desligada. Ela só funciona no modo de demonstração local.</p>) : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses meta={meta} /> : <Tela />}
+            {CAMADAS.includes(aba) ? <Mapa camada={aba as any} meta={meta} /> : aba === "visao" ? <VisaoGeral /> : aba === "ovitrampas" ? <Ovitrampas /> : aba === "operacao" ? <Operacao /> : aba === "edls" ? <Edls /> : aba === "relacoes" ? <Relacoes /> : TRABALHO.some((t) => t[0] === aba) ? (temDemo ? <OperacaoDemo tela={aba as any} /> : <p class="vazio">A operação está desligada. Ela só funciona no modo de demonstração local.</p>) : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses meta={meta} /> : <Tela />}
           </Suspense>
         </main>
       </div>

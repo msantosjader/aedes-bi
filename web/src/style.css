@@ -592,3 +592,13 @@ table.calor { table-layout: fixed; width: 100%; min-width: calc(310px + var(--ci
 
 .op-ficha-escolha { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; } .op-ficha-escolha label { display: grid; gap: 3px; min-width: 240px; } .op-ficha-escolha select { min-height: 38px; }
 @media print { .op-ficha-escolha { display: none !important; } }
+
+/* Relações */
+.rel-filtros { display: flex; flex-wrap: wrap; gap: 10px 22px; } .rel-filtro { display: grid; gap: 3px; } .rel-filtro > span { color: var(--texto2); font-size: 12px; font-weight: 600; } .rel-filtro select { min-height: 36px; min-width: 150px; }
+.rel-corpo { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: 14px; } .rel-dispersao { display: block; width: 100%; height: auto; margin-top: 6px; } .rel-dispersao text { fill: var(--texto2); font-size: 11px; } .rel-dispersao .zero { stroke: var(--borda); } .rel-dispersao circle { fill: color-mix(in srgb, var(--destaque) 62%, transparent); stroke: var(--superficie); }
+.rel-int { display: grid; gap: 10px; margin: 12px 0; padding: 0; list-style: none; } .rel-int li { display: grid; grid-template-columns: 124px minmax(90px, 1fr) 48px; gap: 2px 8px; align-items: center; padding: 6px; border-radius: 6px; } .rel-int li.ativa { background: color-mix(in srgb, var(--destaque) 10%, transparent); } .rel-int small { grid-column: 2 / -1; color: var(--texto2); font-size: 12px; } .rel-int strong { text-align: right; font-variant-numeric: tabular-nums; }
+.rel-int .eixo { position: relative; height: 16px; border-radius: 3px; background: color-mix(in srgb, var(--borda) 40%, transparent); } .rel-int .zero { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--texto); } .rel-int u { position: absolute; top: 6px; height: 4px; background: var(--texto2); } .rel-int b { position: absolute; top: 2px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--texto2); border: 2px solid var(--superficie); } .rel-int u.sinal, .rel-int b.sinal { background: var(--destaque); }
+@media (max-width: 1000px) { .rel-corpo { grid-template-columns: minmax(0, 1fr); } }
+
+.cartao.rel-filtros { flex-direction: row; align-items: end; } .rel-filtro .janelas { width: max-content; max-width: 100%; }
+@media (max-width: 640px) { .rel-filtro, .rel-filtro .janelas { width: 100%; } .rel-filtro .janelas { flex-wrap: wrap; } }

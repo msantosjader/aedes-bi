@@ -49,6 +49,14 @@ assert.match(tituloJanelas("Recife", null, 99), /não tem chuva completa/);
 assert.equal(tituloProximidade(12, 2026, 200, 180.4, 150), "No ciclo 12 de 2026, a mediana foi de 180 ovos até 200 m de uma EDL e 150 além disso.");
 assert.match(tituloProximidade(1, 2026, 200, 10, 10), /foi igual/);
 assert.match(tituloProximidade(1, 2026, 200, null, 10), /não tem ovitrampas/);
+{ const { spearman, semSazonalidade, tituloRelacao, temSinal } = await import("../src/relacoes.ts");
+  const x = Array.from({ length: 20 }, (_, i) => i), a = spearman(x, x.map((v) => v * 2)), b = spearman(x, x.map((v) => -v));
+  assert.ok(Math.abs(a.r - 1) < 1e-9 && temSinal(a)); assert.ok(Math.abs(b.r + 1) < 1e-9); assert.equal(spearman([1, 2], [1, 2]), null);
+  const s = semSazonalidade([{ numero: 1, x: 10, y: 100 }, { numero: 1, x: 20, y: 200 }, { numero: 2, x: 5, y: 7 }, { numero: 3, x: null, y: 1 }]);
+  assert.deepEqual(s, [{ x: -5, y: -50 }, { x: 5, y: 50 }]);
+  assert.match(tituloRelacao("Recife", "IDO", "chuva", [{ nome: "14 dias antes", a: { r: 0.05, inf: -0.2, sup: 0.3, n: 40 } }]), /nenhuma janela/);
+  assert.match(tituloRelacao("Recife", "IDO", "chuva", [{ nome: "14 dias antes", a: { r: 0.45, inf: 0.2, sup: 0.65, n: 40 } }]), /moderada e positiva/);
+  assert.match(tituloRelacao("Recife", "IDO", "chuva", [{ nome: "x", a: null }]), /ainda não tem/); }
 const fluxo = (o = {}) => ({ palhetas: 100, examinadas: 90, lidas: 90, coletas: 90, apoio: 95, laboratorio: 95, leitura: 90, digitacao: 90, envio: 100, sem_acesso: 5, extraviadas: 3, recuperadas: 2, sem_informacao: 0, fora_de_ordem: 0, d_coleta_apoio: 2, d_apoio_laboratorio: 6, d_laboratorio_leitura: 5, d_leitura_digitacao: 2, d_digitacao_envio: 4, d_coleta_leitura: 13, d_coleta_envio: 18, p90_coleta_envio: 23, p90_coleta_leitura: 20, ...o });
 const op = (o = {}) => ({ ciclo: { id: 60, ano: 2026, numero: 12 }, ciclos: [], municipio: fluxo(), distritos: [{ id: 1, nome: "DS IV", v: fluxo({ d_coleta_envio: 23, examinadas: 80 }) }, { id: 2, nome: "DS VII", v: fluxo({ d_coleta_envio: 23 }) }, { id: 3, nome: "DS I", v: fluxo({ d_coleta_envio: 18, examinadas: 97 }) }], serie: [], sem_dados: [], ...o });
 assert.equal(tituloOperacao(op()), "Apoio até o laboratório é o maior gargalo do ciclo 12 de 2026: mediana de 6 dias em um fluxo de 18 dias.");
