@@ -65,7 +65,7 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Nenhuma carga de Pernambuco ou de leituras de ovos deve começar sem pedido explícito.
 
-**Próximo passo:** O13, criar a simulação completa de importação. As tarefas O01 a O12 e O38 a O40 estão concluídas.
+**Próximo passo:** O14, conciliar a simulação com os consolidados da GEVACZ. As tarefas O01 a O13 e O38 a O40 estão concluídas.
 
 ## 4. Regras de dados
 
@@ -336,6 +336,33 @@ AEDES_VERSAO=$(git rev-parse --short HEAD) docker compose run --rm --no-deps \
 - Todos os nomes de bairro das fontes foram ligados aos 94 bairros oficiais.
 - **Oito bairros do DS IV não têm ovitrampa em 2026:** Caxangá, Cidade Universitária, Cordeiro, Iputinga, Madalena, Prado, Torre e Torrões. Isso é coerente com o treinamento, que não lista o DS IV entre os distritos 100% cobertos. Nos painéis, eles aparecem como “sem armadilha”.
 
+### Simulação da importação
+
+`python -m aedes.gevacz_simulacao --saida <pasta>` combina código, posição, data, status e pessoa, e informa o que entraria em cada tabela. O relatório e a lista de pendências ficam em `base/ovitrampas/simulacao/`, fora do Git.
+
+| Tabela | Registros previstos |
+|---|---:|
+| `vig.armadilha`, `vig.local`, `vig.local_versao` e `vig.armadilha_instalacao` | 2.871 cada |
+| `vig.armadilha_codigo` | 3.149 |
+| `vig.palheta` e `vig.visita` | 138.691 cada |
+| `vig.leitura` | 130.164 |
+| `vig.armadilha_responsavel` | 5.283 períodos |
+| `org.pessoa` / `org.pessoa_alias` | 710 / 1.066 |
+| `ref.microarea` | 116 |
+| `stg.gevacz_linha` | 42.015 |
+
+| Destino da palheta | Registros |
+|---|---:|
+| Aceito | 135.606 |
+| Aceito com alerta | 2.899 |
+| Pendência | 186 |
+
+- As 11 verificações passaram: totais, posição, bairro, distrito, ciclo, conflitos e registros divergentes.
+- 14 células de cópias idênticas (`SJS1002` e `SJS1003` em 2024) contam uma vez.
+- Uma palheta pode ter pendência de data e de status. Por isso há 187 itens de pendência em 186 palhetas.
+- 172 grafias de pessoas ficam para revisão, sem impedir a carga das leituras.
+- O relatório não contém nomes nem matrículas.
+
 ### ETL automático
 
 O pipeline decide sozinho o destino de cada registro, sem script manual:
@@ -431,7 +458,7 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 | O10 | Implementar leitores e normalização de IDs e coordenadas | `feat/gevacz-leitores` | Concluída: leem do RustFS e reproduzem 2.871 armadilhas, 3.149 códigos, 130.168 leituras e 2.871 posições em simulação |
 | O11 | Implementar a correção de datas | `feat/gevacz-datas` | Concluída: 131.178 datas tratadas em simulação, 99,87% utilizáveis e original preservado |
 | O12 | Implementar o mapeamento de status | `feat/gevacz-status` | Concluída: 138.691 registros com destino, 130.164 leituras válidas e 13 pendências |
-| O13 | Criar a simulação de importação | `feat/gevacz-simulacao` | Relatório completo sem gravar em tabelas finais |
+| O13 | Criar a simulação de importação | `feat/gevacz-simulacao` | Concluída: relatório completo, 11 verificações aprovadas e nada gravado nas tabelas finais |
 | O14 | Conciliar com os consolidados | `analise/gevacz-conciliacao` | Diferenças explicadas por bairro e ciclo |
 | O41 | Orquestrar o ETL completo no Prefect | `feat/gevacz-etl` | Executa sozinho do RustFS às tabelas, com simulação, idempotência, pendências e decisões manuais preservadas |
 | O15 | **Carregar as leituras pelo ETL, com autorização** | `feat/gevacz-carga` | 130.164 leituras válidas e pendências com origem rastreável, em carga idempotente |
