@@ -102,6 +102,29 @@ def resumir(linhas: list[tuple]) -> dict:
     return saida
 
 
+def publicar(cur, processamento_id: int) -> dict:
+    """Publica palhetas e territórios na transação recebida. Quem chama confirma ou desfaz."""
+    cur.execute("TRUNCATE gold.ovt_palheta_ciclo_carga")
+    cur.execute(f"""INSERT INTO gold.ovt_palheta_ciclo_carga ({COLUNAS}, processamento_id)
+                    SELECT {COLUNAS}, %s FROM gold.v_ovt_palheta_origem""", (processamento_id,))
+    calculado = cur.execute(TOTAIS.format(tabela="gold.ovt_palheta_ciclo_carga")).fetchall()
+    esperado = cur.execute(ESPERADO).fetchall()
+    publicadas = cur.execute("SELECT count(*) FROM gold.ovt_palheta_ciclo").fetchone()[0]
+    erros = divergencias(calculado, esperado, publicadas)
+    if erros:
+        raise ValueError(f"Publicação rejeitada: {erros}")
+    motivos = dict(cur.execute("""SELECT COALESCE(motivo_fora, 'examinada'), count(*)
+                                  FROM gold.ovt_palheta_ciclo_carga GROUP BY 1""").fetchall())
+    cur.execute("DELETE FROM gold.ovt_palheta_ciclo")
+    cur.execute(f"""INSERT INTO gold.ovt_palheta_ciclo ({COLUNAS}, processamento_id)
+                    SELECT {COLUNAS}, processamento_id FROM gold.ovt_palheta_ciclo_carga""")
+    cur.execute("TRUNCATE gold.ovt_palheta_ciclo_carga")
+    territorios = publicar_territorio(cur, processamento_id)
+    hexagono = dict(cur.execute("SELECT origem_hexagono, count(*) FROM gold.ovt_palheta_ciclo GROUP BY 1").fetchall())
+    return {"palhetas": sum(l[1] for l in calculado), "por_ano": resumir(calculado), "motivos": motivos,
+            "linhas_por_nivel": territorios, "palhetas_por_origem_hexagono": hexagono}
+
+
 def executar(modo: str = "simulacao") -> dict:
     """Em simulação calcula, valida e desfaz. Em reprocessamento, publica."""
     if modo not in ("simulacao", "reprocessamento"):
@@ -111,23 +134,7 @@ def executar(modo: str = "simulacao") -> dict:
         try:
             cur = conexao.cursor()
             cur.execute("SELECT pg_advisory_xact_lock(%s)", (TRAVA_PUBLICACAO,))
-            cur.execute("TRUNCATE gold.ovt_palheta_ciclo_carga")
-            cur.execute(f"""INSERT INTO gold.ovt_palheta_ciclo_carga ({COLUNAS}, processamento_id)
-                            SELECT {COLUNAS}, %s FROM gold.v_ovt_palheta_origem""", (p.id,))
-            calculado = cur.execute(TOTAIS.format(tabela="gold.ovt_palheta_ciclo_carga")).fetchall()
-            esperado = cur.execute(ESPERADO).fetchall()
-            publicadas = cur.execute("SELECT count(*) FROM gold.ovt_palheta_ciclo").fetchone()[0]
-            erros = divergencias(calculado, esperado, publicadas)
-            if erros:
-                raise ValueError(f"Publicação rejeitada: {erros}")
-            motivos = dict(cur.execute("""SELECT COALESCE(motivo_fora, 'examinada'), count(*)
-                                          FROM gold.ovt_palheta_ciclo_carga GROUP BY 1""").fetchall())
-            cur.execute("DELETE FROM gold.ovt_palheta_ciclo")
-            cur.execute(f"""INSERT INTO gold.ovt_palheta_ciclo ({COLUNAS}, processamento_id)
-                            SELECT {COLUNAS}, processamento_id FROM gold.ovt_palheta_ciclo_carga""")
-            cur.execute("TRUNCATE gold.ovt_palheta_ciclo_carga")
-            territorios = publicar_territorio(cur, p.id)
-            hexagono = dict(cur.execute("SELECT origem_hexagono, count(*) FROM gold.ovt_palheta_ciclo GROUP BY 1").fetchall())
+            resultado = publicar(cur, p.id)
             if modo == "simulacao":
                 conexao.rollback()
             else:
@@ -137,8 +144,6 @@ def executar(modo: str = "simulacao") -> dict:
             raise
         finally:
             conexao.close()
-        resultado = {"palhetas": sum(l[1] for l in calculado), "por_ano": resumir(calculado), "motivos": motivos,
-                     "linhas_por_nivel": territorios, "palhetas_por_origem_hexagono": hexagono}
         p.totais.update(resultado)
     return {"status": "ensaio_desfeito" if modo == "simulacao" else "publicado", "processamento": p.id, **resultado}
 

@@ -195,6 +195,16 @@ def fluxo_gevacz_edl(modo: str = "simulacao", autorizacao: str | None = None) ->
     return r
 
 
+@flow(name="ovitrampas-gold")
+def fluxo_ovitrampas_gold(forcar: bool = False) -> dict:
+    """Republica indicadores e contexto somente se leituras, locais ou fontes mudaram."""
+    from . import ovt_publicacao
+
+    r = ovt_publicacao.atualizar(forcar)
+    get_run_logger().info("Ovitrampas: %s", r)
+    return r
+
+
 @flow(name="importacao-historica")
 def fluxo_importacao(importacao_id: int) -> dict:
     r = importacao.executar(importacao_id, str(contexto.id) if contexto.id else None)
