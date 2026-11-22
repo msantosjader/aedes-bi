@@ -54,6 +54,7 @@ const gravarEvento = (e: Evento) => banco("fila", "readwrite", (s) => s.put(e));
 const tirarEvento = (id: string) => banco("fila", "readwrite", (s) => s.delete(id));
 
 let rota: Rota | undefined, fila: Evento[] = [], tela: "rota" | "mapa" | "edls" | "envio" = "rota", enviando = false, avisoEnvio = "", bairros: Bairro[] = [], cicloAberto: Rota["ciclo"] | null = null, minhaPos: [number, number] | null = null, avisoGps = "", vista: { x: number; y: number; z: number } = { x: 0, y: 0, z: 1 }, baixando = false;
+let incluirEdls = false;
 
 async function pedir<T>(url: string, init?: RequestInit): Promise<T> {
   const c = new AbortController(), t = setTimeout(() => c.abort(), ESPERA);
@@ -176,7 +177,12 @@ function pintar() {
   }
   if (tela === "mapa") { m.innerHTML = `<h1 id="mapa-t">Ciclo ${rota.ciclo.numero}: ${feitas} de ${rota.palhetas.length}</h1>${seletorBairro()}<div class="camadas" role="group" aria-label="Camadas do mapa"><label><input type="checkbox" id="ver-ovt" ${ver.ovt ? "checked" : ""}>Ovitrampas</label><label><input type="checkbox" id="ver-edl" ${ver.edl ? "checked" : ""}>EDLs</label></div><div id="mapa-slot"><div class="gl-box"><div id="mapa-gl"></div><p id="mapa-msg" role="status">Carregando o mapa…</p></div><p class="leg"><span><i class="a"></i>A visitar</span><span><i class="s"></i>Falta enviar</span><span><i class="e"></i>Enviado</span><span><i class="v"></i>Você</span></p>${legendaTipos}</div>${gps}`; montarGl(); return; }
   const lista = ordenar(rota.palhetas), aRecuperar = lista.filter((p) => anteriorDe(p) || ["fechado", "recusado"].includes(estado(p).sit)).length;
-  m.innerHTML = `<h1>Ciclo ${rota.ciclo.numero}: ${feitas} de ${rota.palhetas.length}</h1><p class="sub">${minhaPos ? "Mais próximas primeiro." : "Toque na armadilha para registrar."}${aRecuperar ? ` ${aRecuperar} com recuperação.` : ""}</p>${seletorBairro()}${gps}${lista.map(item).join("")}`;
+  const edls = rota.edls ?? [];
+  const itens = incluirEdls && minhaPos ? [
+    ...lista.map((p) => ({ distancia: metros(minhaPos!, [p.lat, p.lon]), html: item(p) })),
+    ...edls.map((x) => ({ distancia: x.lat !== null && x.lon !== null ? metros(minhaPos!, [x.lat, x.lon]) : Infinity, html: itemEdl(x) })),
+  ].sort((a, b) => a.distancia - b.distancia).map((x) => x.html).join("") : lista.map(item).join("") + (incluirEdls ? `<h2 class="sec-t">EDLs (${edls.length})</h2>${edls.map(itemEdl).join("") || '<p class="sub">Nenhuma EDL neste bairro.</p>'}` : "");
+  m.innerHTML = `<h1>Ciclo ${rota.ciclo.numero}: ${feitas} de ${rota.palhetas.length}</h1><p class="sub">${minhaPos ? "Locais mais próximos primeiro; os sem posição ficam ao final." : incluirEdls ? "Ovitrampas na ordem da ficha; EDLs ao final. Use a localização para ordenar por distância." : "Toque na armadilha para registrar."}${aRecuperar ? ` ${aRecuperar} com recuperação.` : ""}</p>${seletorBairro()}<label class="rota-edls"><span><b>Exibir EDLs na rota</b><small>Incluir ${edls.length} locais deste bairro</small></span><input type="checkbox" role="switch" id="rota-edls" ${incluirEdls ? "checked" : ""}></label>${gps}${itens}`;
 }
 let gl: Awaited<ReturnType<typeof import("./mapa").criarMapa>> | null = null, glBairro = 0, glAbrindo = false, ver = { ovt: true, edl: true };
 function dadosMapa(): DadosMapa {
@@ -330,6 +336,7 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("change", async (e) => {
   const t = e.target as HTMLSelectElement;
+  if (t.id === "rota-edls") { incluirEdls = (t as unknown as HTMLInputElement).checked; pintar(); return; }
   if (t.id === "ver-ovt" || t.id === "ver-edl") { ver = { ...ver, [t.id.slice(4)]: (t as unknown as HTMLInputElement).checked }; gl?.filtrar(ver); return; }
   if (t.id === "bairro" && t.value && cicloAberto) { await baixarBairro(cicloAberto, Number(t.value)); pintar(); }
 });
