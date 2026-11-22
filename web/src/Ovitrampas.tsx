@@ -1,7 +1,8 @@
 import { Fragment } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { api, num } from "./api";
-import { useRaioProximidade, useVisual } from "./estado";
+import BarraCiclo from "./BarraCiclo";
+import { useCiclo, useRaioProximidade, useVisual } from "./estado";
 import ContextoJanelas from "./ContextoJanelas";
 import GraficoLinhas from "./GraficoLinhas";
 import { carregarNomesHexagono, nomeHexagono } from "./hexagonos";
@@ -139,7 +140,7 @@ function MapaCalor({ recuperadas, indicador, cicloId, distrito, naMalha }: { rec
 /** Painel tático: onde está mais alto, como evoluiu e quais bairros repetem o padrão. */
 export default function Ovitrampas() {
   const [raioAcao] = useRaioProximidade();
-  const [cicloId, setCicloId] = useState<number | null>(null);
+  const [cicloId, setCicloId] = useCiclo();
   const [r, setR] = useState<ResumoVigilancia | null>(null);
   const [erro, setErro] = useState("");
   const [indicador, setIndicador] = useState<Indicador>("ido");
@@ -157,7 +158,6 @@ export default function Ovitrampas() {
   }, [cicloId]);
   if (erro && !r) return <div class="pagina vigilancia"><p class="alerta" role="alert">{erro}</p></div>;
   if (!r) return <div class="pagina vigilancia"><p class="vazio" role="status">Carregando as ovitrampas…</p></div>;
-  const i = r.ciclos.findIndex((c) => c.id === r.ciclo.id), anterior = r.ciclos[i - 1], proximo = r.ciclos[i + 1];
   const nivelRanking = visual === "hexagonos" ? "hexagono" : visual === "bairros" || distrito ? "bairro" : "distrito";
   const oficial = r.municipio[indicador] === null || r.municipio[indicador] === undefined ? null : Number(r.municipio[indicador]);
   const noCenario = recuperadas ? cenario.find((p) => p.id === r.ciclo.id) : undefined;
@@ -165,17 +165,14 @@ export default function Ovitrampas() {
   const ind = INDICADORES[indicador];
   const escolher = (u: UnidadeSelecionada) => { setSel(u); if (u.nivel === "distrito" && visual === "distritos") setDistrito({ id: u.id, nome: u.nome }); };
   return (
+    <>
+    <BarraCiclo ciclo={r.ciclo} ciclos={r.ciclos} onMudar={setCicloId} />
     <div class="pagina vigilancia">
       <header class="vig-topo ovt-topo">
         <div><p class="vig-sobre">Ovitrampas em Recife · ciclo {r.ciclo.numero} de {r.ciclo.ano} · {num(r.municipio.examinadas, 0)} de {num(r.municipio.palhetas, 0)} palhetas examinadas</p><h1>Ovitrampas por território</h1></div>
         <div class="ovt-controles">
           <div class="janelas" role="group" aria-label="Indicador">{LISTA.map((k) => <button key={k} class={k === indicador ? "ativo" : ""} aria-pressed={k === indicador} title={INDICADORES[k].explica} onClick={() => setIndicador(k)}>{INDICADORES[k].nome}</button>)}</div>
           <label class="check-recuperadas"><input type="checkbox" checked={recuperadas} onChange={(e) => setRecuperadas((e.target as HTMLInputElement).checked)} />Incluir recuperadas</label>
-          <div class="vig-ciclo" role="group" aria-label="Escolher ciclo">
-            <button type="button" disabled={!anterior} aria-label="Ciclo anterior" onClick={() => setCicloId(anterior.id)}>‹</button>
-            <select aria-label="Ciclo" value={r.ciclo.id} onChange={(e) => setCicloId(Number((e.target as HTMLSelectElement).value))}>{[...r.ciclos].reverse().map((c) => <option key={c.id} value={c.id}>Ciclo {c.numero} de {c.ano}</option>)}</select>
-            <button type="button" disabled={!proximo} aria-label="Próximo ciclo" onClick={() => setCicloId(proximo.id)}>›</button>
-          </div>
         </div>
       </header>
       {recuperadas && <p class="aviso-recuperadas" role="status"><b>Cenário com recuperadas.</b> {num(r.municipio.recuperadas_com_contagem, 0)} palhetas contadas neste ciclo entram no cálculo{oficial !== null && recife !== null ? `: ${ind.nome} de ${fx(oficial)}${ind.sufixo} oficial para ${fx(recife)}${ind.sufixo}` : ""}. A classificação de prioridade continua a oficial.</p>}
@@ -192,5 +189,6 @@ export default function Ovitrampas() {
       <MapaCalor recuperadas={recuperadas} indicador={indicador} cicloId={r.ciclo.id} distrito={distrito} naMalha={visual === "hexagonos"} />
       <p class="fonte">Fonte: planilhas da GEVACZ · ciclo na versão {r.ciclo.versao} · cada nível recalcula o indicador a partir das palhetas, sem média de médias. Palhetas recuperadas ficam fora do cálculo.</p>
     </div>
+    </>
   );
 }

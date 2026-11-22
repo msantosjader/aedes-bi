@@ -1,5 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, dataBR, num } from "./api";
+import BarraCiclo from "./BarraCiclo";
+import { useCiclo } from "./estado";
 import GraficoLinhas from "./GraficoLinhas";
 import Kpi from "./Kpi";
 import { tituloLeituras, type LeituraCiclo, ETAPAS, etapaMaisLenta, pendenciasOperacao, subtituloOperacao, tituloOperacao, type FluxoOvt, type ResumoOperacao } from "./narrativa";
@@ -82,7 +84,7 @@ function Leituras() {
 
 /** Painel operacional: o que falta, onde demora e onde se perde. */
 export default function Operacao() {
-  const [cicloId, setCicloId] = useState<number | null>(null);
+  const [cicloId, setCicloId] = useCiclo();
   const [r, setR] = useState<ResumoOperacao | null>(null);
   const [erro, setErro] = useState("");
   useEffect(() => {
@@ -92,23 +94,20 @@ export default function Operacao() {
   }, [cicloId]);
   if (erro && !r) return <div class="pagina vigilancia"><p class="alerta" role="alert">{erro}</p></div>;
   if (!r) return <div class="pagina vigilancia"><p class="vazio" role="status">Carregando a operação do ciclo…</p></div>;
-  const m = r.municipio, i = r.ciclos.findIndex((c) => c.id === r.ciclo.id), anterior = r.ciclos[i - 1], proximo = r.ciclos[i + 1];
+  const m = r.municipio;
   const temFluxo = m.d_coleta_leitura !== null || m.d_coleta_envio !== null;
   const usaEnvio = m.d_coleta_envio !== null;
   const pos = r.serie.findIndex((p) => p.ciclo_id === r.ciclo.id), previo = pos > 0 ? r.serie[pos - 1] : null;
   const pendencias = pendenciasOperacao(r), perdidas = m.palhetas - m.examinadas;
   return (
+    <>
+    <BarraCiclo ciclo={r.ciclo} ciclos={r.ciclos} onMudar={setCicloId} />
     <div class="pagina vigilancia">
       <header class="vig-topo">
         <div>
-          <p class="vig-sobre">Fluxo do ciclo em Recife · instalação em {dataBR(r.ciclo.instalacao)}, coleta prevista em {dataBR(r.ciclo.coleta)}</p>
+          <p class="vig-sobre">Fluxo do ciclo em Recife</p>
           <h1 aria-live="polite">{tituloOperacao(r)}</h1>
           {temFluxo && <p class="vig-sub">{subtituloOperacao(r)}</p>}
-        </div>
-        <div class="vig-ciclo" role="group" aria-label="Escolher ciclo">
-          <button type="button" disabled={!anterior} aria-label="Ciclo anterior" onClick={() => setCicloId(anterior.id)}>‹</button>
-          <select aria-label="Ciclo" value={r.ciclo.id} onChange={(e) => setCicloId(Number((e.target as HTMLSelectElement).value))}>{[...r.ciclos].reverse().map((c) => <option key={c.id} value={c.id}>Ciclo {c.numero} de {c.ano}</option>)}</select>
-          <button type="button" disabled={!proximo} aria-label="Próximo ciclo" onClick={() => setCicloId(proximo.id)}>›</button>
         </div>
       </header>
       {pendencias.map((p) => <p class="op-alerta" role="status" key={p}><i aria-hidden="true">!</i><span>{p}</span></p>)}
@@ -129,5 +128,6 @@ export default function Operacao() {
       </ul></section>
       <p class="fonte">Fonte: planilhas da GEVACZ · datas de fluxo disponíveis só em 2026 · ciclo na versão {r.ciclo.versao}. Datas ausentes indicam falta de registro.</p>
     </div>
+    </>
   );
 }

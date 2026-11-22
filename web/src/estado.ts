@@ -113,6 +113,26 @@ export function useVisual(): { visual: Visual; distrito: DistritoAberto; setVisu
   return { visual, distrito: distritoAberto, setVisual: definirVisual, setDistrito: definirDistrito };
 }
 
+let cicloSelecionado: number | null = null;
+const ouvintesCiclo = new Set<(id: number | null) => void>();
+
+function definirCiclo(id: number | null) {
+  if (id === cicloSelecionado) return;
+  cicloSelecionado = id;
+  ouvintesCiclo.forEach((f) => f(id));
+}
+
+/** Ciclo escolhido, mantido ao trocar de aba. Ao recarregar, volta ao último publicado. */
+export function useCiclo(): [number | null, (id: number | null) => void] {
+  const [v, setV] = useState(cicloSelecionado);
+  useEffect(() => {
+    ouvintesCiclo.add(setV);
+    setV(cicloSelecionado);
+    return () => { ouvintesCiclo.delete(setV); };
+  }, []);
+  return [v, definirCiclo];
+}
+
 const CHAVE_RAIO_EDL = "aedes.raio-edl";
 const raioValido = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 50 && v <= 1000 && v % 50 === 0;
 let raioProximidade = (() => { try { const v = Number(localStorage.getItem(CHAVE_RAIO_EDL)); return raioValido(v) ? v : 200; } catch { return 200; } })();
