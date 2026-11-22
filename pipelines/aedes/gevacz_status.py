@@ -45,8 +45,8 @@ def codigo_legenda(texto: str | None) -> tuple[str, int | None]:
 
 def _resultado(codigo: str, n_ovos, original, tem_data: bool, ano_rec, regras: list[str], alerta: str | None) -> StatusTratado:
     def criar(situacao, resultado, destino, motivo, ovos=None, tipo="coleta", recuperada=False):
-        return StatusTratado(situacao, resultado, tipo, recuperada, ano_rec, ovos, original, ovos is not None and not recuperada,
-                             bool(ovos) and not recuperada, destino, motivo, tuple(dict.fromkeys(regras)))
+        return StatusTratado(situacao, resultado, tipo, recuperada, ano_rec, ovos, original, ovos is not None,
+                             bool(ovos), destino, motivo, tuple(dict.fromkeys(regras)))
 
     if codigo in SEM_ACESSO or codigo == "E":
         situacao = "ovt_extraviada" if codigo == "E" else "sem_acesso"

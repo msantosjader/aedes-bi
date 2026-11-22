@@ -30,7 +30,7 @@ UNIDADES = {
 CAUSAS = {
     "data_na_coluna_ovos": "Resumo somou uma data digitada na coluna de ovos",
     "linha_duplicada": "Resumo contou uma armadilha repetida",
-    "recuperadas_incluidas": "Resumo inclui palhetas recuperadas, que ficam fora do nosso indicador",
+    "recuperadas_fora": "Consolidado não inclui leituras recuperadas presentes na planilha",
     "rodape_incoerente": "IDO do rodapé não corresponde ao total da própria aba",
     "consolidado_zerado": "Consolidado com zero em ciclo que tem leituras",
     "consolidado_desatualizado": "Consolidado difere do rodapé, e o rodapé confere com as linhas",
@@ -91,8 +91,8 @@ def classificar(valor: float, itens: list[Item], rodape: Rodape | None = None) -
         return "igual"
     nossos = [i.status.n_ovos for i in unicos]
     com_recuperadas = ido(nossos)
-    if any(i.status.recuperada for i in unicos) and perto(valor, com_recuperadas):
-        return "recuperadas_incluidas"
+    if any(i.status.recuperada for i in unicos) and perto(valor, ido(i.status.n_ovos for i in unicos if not i.status.recuperada)):
+        return "recuperadas_fora"
     if any(i.data_deslocada for i in unicos):
         com_data = [serial_excel(i.data_deslocada) if i.data_deslocada else i.status.n_ovos for i in unicos]
         if perto(valor, ido(com_data)):

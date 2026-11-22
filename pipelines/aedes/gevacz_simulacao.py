@@ -260,7 +260,7 @@ def planejar(largas: list[LinhaLarga], longas: list[LinhaLonga], geo: list[Linha
 
     destinos, situacoes, visitas, classes, regras, alertas = Counter(), Counter(), Counter(), Counter(), Counter(), Counter()
     leituras_ano, palhetas_ano = Counter(), Counter()
-    sem_ciclo = no_indicador = 0
+    sem_ciclo = no_indicador = recuperadas_lidas = 0
     for r in registros:
         palhetas_ano[r.ano] += 1
         destino = "pendencia" if r.status.destino == "pendencia" or r.data.classe == "revisar" else (
@@ -277,6 +277,7 @@ def planejar(largas: list[LinhaLarga], longas: list[LinhaLonga], geo: list[Linha
         if r.status.n_ovos is not None:
             leituras_ano[r.ano] += 1
         no_indicador += r.status.examinada
+        recuperadas_lidas += r.status.recuperada and r.status.n_ovos is not None
         if r.status.destino == "pendencia":
             pendencia(r, r.status.motivo or "status", f"valor original: {r.status.ovos_original or ''}")
         if r.data.classe == "revisar":
@@ -325,7 +326,7 @@ def planejar(largas: list[LinhaLarga], longas: list[LinhaLonga], geo: list[Linha
         "palhetas_por_ano": {str(a): n for a, n in sorted(palhetas_ano.items())},
         "leituras_por_ano": {str(a): n for a, n in sorted(leituras_ano.items())},
         "leituras_nos_indicadores": no_indicador,
-        "leituras_recuperadas_fora": n_leituras - no_indicador,
+        "leituras_recuperadas": recuperadas_lidas,
         "destinos": dict(sorted(destinos.items())),
         "situacoes": dict(sorted(situacoes.items())),
         "classes_de_data": dict(sorted(classes.items())),

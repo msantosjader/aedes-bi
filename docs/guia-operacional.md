@@ -145,3 +145,23 @@ Os horários e filas estão em [../pipelines/prefect.yaml](../pipelines/prefect.
 ## Trabalho pendente
 
 A expansão para Pernambuco ainda exige validar a rede de referência do QC e a cobertura no Sertão. Permanecem a validação da hipótese de armazenamento com ovitrampas, a avaliação da temperatura com INMET e a identificação de rodada e resolução da previsão quando a fonte as fornecer. EDLs e ovitrampas ainda não têm integração implementada neste plano.
+
+## Ovitrampas e EDLs (GEVACZ)
+
+O plano, as regras e as tarefas estão em [planejamento de ovitrampas](planejamento-ovitrampas-ciclos.md). As decisões de visualização estão no [racional dos dashboards](racional-dashboards.md).
+
+| Etapa | Comando dentro do worker | Grava |
+|---|---|---|
+| Distritos e bairros | `python -m aedes.territorio /dados` | Referências territoriais |
+| Calendário | `python -m aedes.ciclos` | `vig.ciclo` |
+| Originais | `python -m aedes.gevacz_bronze /dados --enviar` | Object storage e catálogo |
+| Cadastro simulado | `python -m aedes.gevacz_cadastro` | Só o registro da execução |
+| Simulação completa | `python -m aedes.gevacz_simulacao --saida <pasta>` | Relatórios locais |
+| Conciliação | `python -m aedes.gevacz_conciliacao --saida <pasta>` | Relatórios locais |
+| Ensaio do ETL | `python -m aedes.gevacz_etl` | Grava e desfaz |
+
+- O deployment `gevacz-etl/manual` não tem agendamento e executa o ensaio por padrão.
+- A carga real exige autorização explícita, `AEDES_VERSAO` e todas as verificações aprovadas.
+- Faça backup completo do banco antes da primeira carga, porque leituras e histórico não podem ser apagados.
+- Relatórios com dados operacionais ficam em `base/ovitrampas/`, fora do Git.
+- Os schemas `stg`, `org` e `vig` podem conter dados pessoais e não devem ser expostos em painéis abertos.

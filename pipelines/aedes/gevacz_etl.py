@@ -78,7 +78,7 @@ def aplicar_decisoes(registros: list[Registro], posicoes: dict[str, Posicao], de
         if decisao:
             if "n_ovos" in decisao:
                 n = int(decisao["n_ovos"])
-                r = replace(r, status=replace(r.status, situacao="lida", resultado="realizada", n_ovos=n, examinada=not r.status.recuperada, positiva=n > 0 and not r.status.recuperada,
+                r = replace(r, status=replace(r.status, situacao="lida", resultado="realizada", n_ovos=n, examinada=True, positiva=n > 0,
                                               destino="aceito", motivo=None, regras=r.status.regras + ("decisao_manual",)))
             if "data_coleta" in decisao:
                 valor = date.fromisoformat(str(decisao["data_coleta"]))
