@@ -145,7 +145,7 @@ A tarefa do leitor define o gráfico (Munzner; AVD, aula 5).
 
 - **Taxa com amostra visível:** o número de armadilhas (n) aparece junto do valor.
 - **Amostra baixa:** unidades com menos de 3 armadilhas recebem hachura, sem serem escondidas.
-- **Sem armadilha não é zero.** Na medição atual, cerca de 158 dos 401 hexágonos não têm ovitrampa.
+- **Sem armadilha não é zero.** Na medição atual, cerca de 158 dos 401 hexágonos não têm ovitrampa, e 8 bairros do DS IV estão sem cobertura em 2026. O DS IV deve ser lido com esse aviso.
 - **Correlação não é causa.** Relações com chuva, água ou EDLs são chamadas de associação, e proximidade de EDL não prova eficácia.
 - **Paradoxo de Simpson:** toda relação no painel analítico pode ser estratificada por distrito (apostila, 2.7.2).
 - **Procedência visível:** cada painel informa fonte, atualização e versão do ciclo.

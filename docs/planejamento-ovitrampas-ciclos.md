@@ -65,7 +65,7 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Nenhuma carga de Pernambuco ou de leituras de ovos deve começar sem pedido explícito.
 
-**Próximo passo:** O10, implementar os leitores e a normalização de IDs e coordenadas a partir do RustFS. A estrutura e os originais (O04 a O09 e O38 a O40) estão concluídos.
+**Próximo passo:** O11, implementar a correção de datas. As tarefas O01 a O10 e O38 a O40 estão concluídas.
 
 ## 4. Regras de dados
 
@@ -290,6 +290,25 @@ AEDES_VERSAO=$(git rev-parse --short HEAD) docker compose run --rm --no-deps \
   -v "$PWD/base/gevacz:/dados:ro" worker-ingest python -m aedes.gevacz_bronze /dados --enviar
 ```
 
+### Leitores e normalização
+
+`python -m aedes.gevacz_cadastro` lê os originais do RustFS e devolve só totais, sem gravar nas tabelas finais.
+
+| Conferência | Resultado |
+|---|---:|
+| Armadilhas | 2.871 |
+| Códigos originais ligados | 3.149, sem código inválido |
+| Leituras 2024 / 2025 / 2026 | 50.301 / 50.405 / 29.462 |
+| Posições pelo shapefile | 2.867 |
+| Posições pelo Excel validado no bairro | 4 |
+| Sem posição | 0 |
+| Conflitos de posição no shapefile | 0 |
+
+- Pontos do shapefile podem ter altitude (`POINTZ`). A altitude é ignorada.
+- Duas células de 2024 têm data e ovos deslocados uma coluna (`VAR4122` no ciclo 14 e `BRT6021` no ciclo 13). A contagem é preservada, com alerta `colunas_deslocadas`, e as datas vão para revisão na O11.
+- Todos os nomes de bairro das fontes foram ligados aos 94 bairros oficiais.
+- **Oito bairros do DS IV não têm ovitrampa em 2026:** Caxangá, Cidade Universitária, Cordeiro, Iputinga, Madalena, Prado, Torre e Torrões. Isso é coerente com o treinamento, que não lista o DS IV entre os distritos 100% cobertos. Nos painéis, eles aparecem como “sem armadilha”.
+
 ### ETL automático
 
 O pipeline decide sozinho o destino de cada registro, sem script manual:
@@ -382,7 +401,7 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
 | O40 | **Subir os arquivos históricos da GEVACZ para o object storage** | `feat/gevacz-bronze` | Concluída: 961 arquivos e 709 conteúdos únicos, em área privada, com manifesto, hash e releitura |
-| O10 | Implementar leitores e normalização de IDs e coordenadas | `feat/gevacz-leitores` | Leem do RustFS, com testes de formatos, graus e de-para |
+| O10 | Implementar leitores e normalização de IDs e coordenadas | `feat/gevacz-leitores` | Concluída: leem do RustFS e reproduzem 2.871 armadilhas, 3.149 códigos, 130.168 leituras e 2.871 posições em simulação |
 | O11 | Implementar a correção de datas | `feat/gevacz-datas` | Resultado confere com a seção 4, com original preservado |
 | O12 | Implementar o mapeamento de status | `feat/gevacz-status` | Todo status tem destino ou pendência |
 | O13 | Criar a simulação de importação | `feat/gevacz-simulacao` | Relatório completo sem gravar em tabelas finais |
