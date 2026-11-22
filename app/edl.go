@@ -34,7 +34,7 @@ func (a *App) edlResumo(w http.ResponseWriter, r *http.Request) {
 		erro(w, 400, err.Error())
 		return
 	}
-	w.Header().Set("Cache-Control", "private, max-age=60")
+	w.Header().Set("Cache-Control", "no-store") // O prazo de manutenção pode mudar em Configurações.
 	a.jsonSQL(w, r, `WITH `+pontosEdl+`,
 	  o AS (
 	    SELECT x.armadilha_id, x.geom, COALESCE(u.distrito_id, x.distrito_id) distrito_id, COALESCE(u.bairro_id, x.bairro_id) bairro_id
@@ -72,8 +72,11 @@ func (a *App) edlResumo(w http.ResponseWriter, r *http.Request) {
 	    'area_km2', (SELECT sum(area_km2) FROM ds), 'ovt', (SELECT count(*) FROM perto), 'ovt_perto', (SELECT count(*) FROM perto WHERE perto),
 	    'bairros', (SELECT count(*) FROM ref.bairro WHERE municipio_ibge = '2611606'),
 	    'bairros_sem_edl', (SELECT count(*) FROM ref.bairro b WHERE b.municipio_ibge = '2611606' AND NOT EXISTS (SELECT 1 FROM p WHERE p.bairro_id = b.id)),
-	    'manutencao', (SELECT json_build_object('sem_registro', count(*) FILTER (WHERE situacao_manutencao = 'sem_registro'),
-	       'em_dia', count(*) FILTER (WHERE situacao_manutencao = 'em_dia'), 'atrasada', count(*) FILTER (WHERE situacao_manutencao = 'atrasada')) FROM vig.edl_ponto_operacao),
+	    'manutencao', (SELECT json_build_object('prazo_dias', c.prazo,
+	       'sem_registro', count(*) FILTER (WHERE o.edl_ponto_id IS NOT NULL AND o.ultima_manutencao IS NULL), 'com_registro', count(o.ultima_manutencao),
+	       'em_dia', CASE WHEN c.prazo IS NOT NULL THEN count(*) FILTER (WHERE o.ultima_manutencao + c.prazo >= current_date) END,
+	       'atrasada', CASE WHEN c.prazo IS NOT NULL THEN count(*) FILTER (WHERE o.ultima_manutencao + c.prazo < current_date) END)
+	       FROM (SELECT `+sqlPrazoEdlAtivo+` prazo) c LEFT JOIN vig.edl_ponto_operacao o ON true GROUP BY c.prazo),
 	    'categorias', (SELECT json_agg(x ORDER BY x.edls DESC) FROM (SELECT categoria, count(*) pontos, sum(q) edls FROM p GROUP BY 1) x),
 	    'distritos', (SELECT json_agg(json_build_object('id', id, 'nome', nome, 'area_km2', round(area_km2::numeric, 2), 'pontos', pontos, 'edls', edls, 'sem_posicao', sem_posicao,
 	       'densidade', round((edls / NULLIF(area_km2, 0))::numeric, 1), 'ovt', ovt, 'ovt_perto', ovt_perto) ORDER BY edls / NULLIF(area_km2, 0) DESC) FROM ds),

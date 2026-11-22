@@ -358,6 +358,7 @@ Um painel só é concluído quando:
 | V38 | Visão geral mostra sinais de chuva e temperatura na janela anterior ao ciclo com associação mais clara com o IDO, comparados ao mesmo ciclo dos outros anos. É aviso de contexto: não prevê nem afirma causa. Abastecimento entra quando houver mais de um ano | Análise de 22/11/2026: chuva r = 0,48 em 14 e 30 dias, temperatura r = −0,48 em 30 dias, sem sinal de 31 a 60 dias |
 | V39 | Visão geral traz o preparo da equipe: previsão de 7 dias e onde está sem água programada hoje. Substitui os sinais da V38. Relações mostra só “em estudo”, substituindo a tela da V37, e o método fica em `metodologia-relacoes.md` | Decisão de 22/11/2026 |
 | V40 | O seletor se chama **Malha, Distritos e Bairros**, porque a malha depende da fonte: hexágonos em chuva e ovitrampas, áreas da Compesa em abastecimento. Substitui o nome “Malha hexagonal” da V30 | Decisão de 22/11/2026 |
+| V41 | Manutenção EDL não classifica atraso enquanto não houver prazo definido | Sem visitas oficiais, “0 atrasados” sugeria que tudo estava em dia |
 | V29 | Título afirma o achado sem causa não comprovada. A ação fica em recomendação separada, pois a Big Idea completa exige uma causa que os dados não sustentam | Knaflic (2015), apostila 5.3 e ED2 aula 2 |
 | V21 | Prioridade por dois ciclos 25% acima da própria média recente | Marca 6,7% dos bairros, e 51,9% seguem altos, contra 29,4% sem filtro |
 | V22 | Visão Geral em quatro atos: conclusão, evidência, objeção e ação | Apostila 5.3.1 |

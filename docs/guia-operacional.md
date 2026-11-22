@@ -193,7 +193,7 @@ Sem essa variável, a API responde 404 e a seção Operação some do menu. **N�
 
 Ciclos importados mostram examinadas, IPO, IDO e IDV publicados no gold. As planilhas não informam data real de abertura e fechamento, por isso esses campos ficam vazios.
 
-**Visitas às EDLs:** não há prazo obrigatório. A visita é registrada quando ocorrer, no app de campo, e cada local mostra a última visita. Locais há mais tempo sem visita aparecem primeiro.
+**Manutenção EDL:** o prazo começa desligado e é definido na própria tela. Desligado, nenhum local é classificado como atrasado. A visita é registrada quando ocorrer, no app de campo, e cada local mostra a última visita. Locais há mais tempo sem visita aparecem primeiro.
 
 **Painel do ciclo e auditoria:** cada palheta passa por visita, ponto de apoio, laboratório e leitura. O painel mostra o funil, as perdas, o mapa e o andamento por DS e bairro. Clicar em uma palheta abre todo o histórico, com o momento em que ocorreu e em que foi registrado. Nada é sobrescrito.
 

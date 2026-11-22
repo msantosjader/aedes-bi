@@ -5,7 +5,7 @@ import { useCiclo, useRaioProximidade, useVisual } from "./estado";
 import GraficoLinhas from "./GraficoLinhas";
 import Preparo from "./Preparo";
 import Kpi from "./Kpi";
-import { ressalvas, subtitulo, titulo, type Prioridade, type ResumoVigilancia } from "./narrativa";
+import { ressalvas, subtitulo, titulo, type Prioridade, type ResumoEdl, type ResumoVigilancia } from "./narrativa";
 import MapaOvt, { SITUACAO } from "./MapaOvt";
 import { formatarVariacao } from "./visual";
 
@@ -29,10 +29,10 @@ export default function VisaoGeral() {
   const [erro, setErro] = useState("");
   const [foco, setFoco] = useState<Prioridade | null>(null);
   const cicloAbertoDemo = useCicloAbertoDemo();
-  const [manutencao, setManutencao] = useState<{ sem_registro: number; atrasada: number; em_dia: number } | null>(null);
+  const [manutencao, setManutencao] = useState<ResumoEdl["manutencao"] | null>(null);
   const [raioAcao] = useRaioProximidade();
   const { setVisual, setDistrito } = useVisual();
-  useEffect(() => { api<{ manutencao: { sem_registro: number; atrasada: number; em_dia: number } }>("/api/v1/edl/resumo").then((x) => setManutencao(x.manutencao)).catch(() => setManutencao(null)); }, []);
+  useEffect(() => { api<ResumoEdl>("/api/v1/edl/resumo").then((x) => setManutencao(x.manutencao)).catch(() => setManutencao(null)); }, []);
   useEffect(() => {
     let vivo = true;
     api<ResumoVigilancia>(`/api/v1/vigilancia/resumo${cicloId ? `?ciclo=${cicloId}` : ""}`).then((x) => { if (vivo) { setR(x); setErro(""); setFoco(null); } }).catch((e) => { if (vivo) setErro(e.message); });
@@ -64,7 +64,7 @@ export default function VisaoGeral() {
         <Kpi rotulo="Cobertura do ciclo" valor={Number(m.cobertura)} unidade="%" anterior={r.cobertura_anterior === null ? null : Number(r.cobertura_anterior)} comparacao="contra o ciclo anterior" subirE="melhor" emPontos={3} n={m.palhetas} nome_n="palhetas previstas" />
       </div>
       <Preparo />
-      <section class="cartao preparo-operacao"><h2>Pontos de atenção para a equipe</h2><div class="preparo-operacao-grade"><div><h3>Leituras do ciclo {r.ciclo.numero} de {r.ciclo.ano}</h3>{r.dificuldades?.length ? <><p>Mais registros de sem acesso ou extravio:</p><ul>{r.dificuldades.map((d) => <li key={d.nome}><b>{d.nome}</b> · {d.distrito}: {num(d.sem_acesso, 0)} sem acesso, {num(d.extraviadas, 0)} extraviadas <small>de {num(d.palhetas, 0)} palhetas</small></li>)}</ul><small>Ordenado pela quantidade; não inclui recuperadas ou registros sem informação.</small></> : <p>Não há registros de sem acesso ou extravio neste ciclo.</p>}<a href="#operacao">Ver fluxo do ciclo →</a></div><div><h3>Manutenção das EDLs</h3>{manutencao ? <><p><b>{num(manutencao.atrasada, 0)}</b> pontos com manutenção atrasada · <b>{num(manutencao.sem_registro, 0)}</b> sem registro de visita.</p><small>Dados oficiais disponíveis; sem registro não significa que a visita não ocorreu.</small></> : <p>Dados de manutenção indisponíveis.</p>}<a href="#edls">Ver painel de EDLs →</a>{cicloAbertoDemo && <> · <a href="#manutencao">Visitas no modo de demonstração →</a></>}</div></div></section>
+      <section class="cartao preparo-operacao"><h2>Pontos de atenção para a equipe</h2><div class="preparo-operacao-grade"><div><h3>Leituras do ciclo {r.ciclo.numero} de {r.ciclo.ano}</h3>{r.dificuldades?.length ? <><p>Mais registros de sem acesso ou extravio:</p><ul>{r.dificuldades.map((d) => <li key={d.nome}><b>{d.nome}</b> · {d.distrito}: {num(d.sem_acesso, 0)} sem acesso, {num(d.extraviadas, 0)} extraviadas <small>de {num(d.palhetas, 0)} palhetas</small></li>)}</ul><small>Ordenado pela quantidade; não inclui recuperadas ou registros sem informação.</small></> : <p>Não há registros de sem acesso ou extravio neste ciclo.</p>}<a href="#operacao">Ver fluxo do ciclo →</a></div><div><h3>Manutenção EDL</h3>{manutencao ? <><p>{manutencao.prazo_dias !== null && <><b>{num(manutencao.atrasada ?? 0, 0)}</b> acima do prazo de {manutencao.prazo_dias} dias · </>}<b>{num(manutencao.com_registro, 0)}</b> com visita registrada · <b>{num(manutencao.sem_registro, 0)}</b> sem registro.</p><small>Dados oficiais disponíveis; sem registro não significa que a visita não ocorreu.</small></> : <p>Dados de manutenção indisponíveis.</p>}<a href="#edls">Ver painel de EDLs →</a>{cicloAbertoDemo && <> · <a href="#manutencao">Manutenção EDL (demonstração) →</a></>}</div></div></section>
       <div class="vig-corpo">
         <MapaOvt cicloId={r.ciclo.id} raioAcao={raioAcao} titulo={`Onde o IDO está mais alto · ciclo ${r.ciclo.numero} de ${r.ciclo.ano}`} foco={foco} onLimparFoco={() => setFoco(null)} />
         <section class="cartao vig-prioridades" aria-label="Bairros prioritários">

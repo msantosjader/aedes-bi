@@ -204,7 +204,7 @@ export function tituloLeituras(s: LeituraCiclo[]) {
 
 export type ResumoEdl = {
   raio: number; pontos: number; edls: number; sem_posicao: number; baixa_confianca: number; area_km2: number; ovt: number; ovt_perto: number; bairros: number; bairros_sem_edl: number;
-  manutencao: { sem_registro: number; em_dia: number; atrasada: number };
+  manutencao: { prazo_dias: number | null; sem_registro: number; com_registro: number; em_dia: number | null; atrasada: number | null };
   categorias: { categoria: string; pontos: number; edls: number }[];
   distritos: { id: number; nome: string; area_km2: number; pontos: number; edls: number; sem_posicao: number; densidade: number; ovt: number; ovt_perto: number }[];
   ciclo: { ano: number; numero: number };

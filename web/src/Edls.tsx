@@ -105,7 +105,7 @@ export default function Edls() {
   if (erro && !r) return <div class="pagina vigilancia"><p class="alerta" role="alert">{erro}</p></div>;
   if (!r) return <div class="pagina vigilancia"><p class="vazio" role="status">Carregando as EDLs…</p></div>;
   const avisos = avisosEdl(r), ovtPri = r.prioridades.reduce((t, p) => t + Number(p.ovt), 0), pertoPri = r.prioridades.reduce((t, p) => t + Number(p.ovt_perto), 0), pior = r.prioridades.find((p) => Number(p.ovt) > 0);
-  const registrados = r.manutencao.em_dia + r.manutencao.atrasada;
+  const registrados = r.manutencao.com_registro;
   return (
     <div class="pagina vigilancia">
       <header class="vig-topo"><div>
@@ -117,7 +117,7 @@ export default function Edls() {
         <Kpi principal rotulo="EDLs cadastradas" valor={r.edls} casas={0} n={r.pontos} nome_n="pontos" nota={`${fx(r.edls / r.area_km2)} por km² em Recife`} />
         <Kpi rotulo={`Ovitrampas a até ${num(r.raio, 0)} m de um ponto`} valor={pct(r.ovt_perto, r.ovt)} unidade="%" n={r.ovt} nome_n="ovitrampas" />
         <Kpi rotulo="Ovitrampas de bairros prioritários no raio" valor={pct(pertoPri, ovtPri)} unidade="%" n={ovtPri} nome_n="ovitrampas" nota={`${r.prioridades.length} bairros prioritários`} />
-        <Kpi rotulo="Pontos com manutenção registrada" valor={registrados} casas={0} unidade={`de ${num(r.pontos, 0)}`} nota="Registrada quando a visita ocorre" />
+        <Kpi rotulo="Pontos com manutenção registrada" valor={registrados} casas={0} unidade={`de ${num(r.pontos, 0)}`} nota={r.manutencao.prazo_dias === null ? "Registrada quando a visita ocorre" : `${num(r.manutencao.atrasada ?? 0, 0)} acima do prazo de ${r.manutencao.prazo_dias} dias`} />
       </div>
       <div class="vig-corpo">
         <div class="edl-mapa-coluna">
