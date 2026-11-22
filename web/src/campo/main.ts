@@ -20,6 +20,22 @@ const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.ch
 const iso = (d = new Date()) => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
 const br = (s: string) => s.slice(0, 10).split("-").reverse().join("/");
 const uuid = () => crypto.randomUUID?.() ?? "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))).toString(16));
+const mascara = (s: string) => { const d = s.replace(/\D/g, "").slice(0, 8); return [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join("/"); };
+function lerData(s: string) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s);
+  if (!m) return null;
+  const x = new Date(Date.UTC(+m[3], +m[2] - 1, +m[1]));
+  return x.getUTCDate() === +m[1] && x.getUTCMonth() === +m[2] - 1 ? `${m[3]}-${m[2]}-${m[1]}` : null;
+}
+/** Data sempre em dd/mm/aaaa, com o calendário do aparelho no botão ao lado. */
+const campoData = (rotulo: string) => `<label for="data">${esc(rotulo)}</label><div class="data-br"><input id="data" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" value="${br(iso())}"><button type="button" id="data-abrir" aria-label="Abrir calendário"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M2 3.5h12v10.5H2zM2 7h12M5 1.5v3M11 1.5v3"/></svg></button><input id="data-nativa" type="date" tabindex="-1" aria-hidden="true" max="${iso()}" value="${iso()}"></div>`;
+function ligarData() {
+  const texto = $("#data") as HTMLInputElement, nativa = $("#data-nativa") as HTMLInputElement;
+  texto.oninput = () => { texto.value = mascara(texto.value); const d = lerData(texto.value); if (d) nativa.value = d; };
+  nativa.onchange = () => { if (nativa.value) texto.value = br(nativa.value); };
+  $("#data-abrir").onclick = () => { try { nativa.showPicker(); } catch { nativa.focus(); } };
+  return () => lerData(texto.value);
+}
 function metros(a: [number, number], b: [number, number]) {
   const r = Math.PI / 180, x = (b[1] - a[1]) * r * Math.cos(((a[0] + b[0]) / 2) * r), y = (b[0] - a[0]) * r;
   return Math.round(Math.hypot(x, y) * 6371000);
@@ -103,9 +119,9 @@ function formEdl(x: Edl) {
   let res = "realizada", agua = "", tela_ = "";
   const grupo = (id: string, ops: [string, string][], v: string) => `<div role="group" aria-label="${id}" class="ops" data-g="${id}">${ops.map(([k, n]) => `<button type="button" data-v="${k}" aria-pressed="${k === v}">${esc(n)}</button>`).join("")}</div>`;
   const pos = x.lat !== null ? `<br>Local exato: ${x.lat.toFixed(6)}, ${x.lon!.toFixed(6)}` : "<br>Sem posição no cadastro";
-  $("#tela").innerHTML = `<h1>${esc(CAT[x.categoria] ?? x.categoria)}</h1><p class="sub">${esc(x.endereco ?? "Sem endereço")}${x.numero ? `, ${esc(x.numero)}` : ""}<br>${x.quantidade ?? 0} EDLs no local${pos}<br><b>${esc(textoVisita(ultimaEdl(x)))}</b></p>${x.lat !== null ? `<a class="sec lnk" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lon}">Abrir no mapa do celular</a>` : ""}<form id="f" novalidate><label>Data da visita<input id="data" type="date" max="${iso()}" value="${iso()}" required></label><label>Resultado</label>${grupo("Resultado", RES_EDL, res)}<div id="det"><label for="qtd">Quantidade de EDLs</label><div class="passo"><button type="button" id="qtd-menos" aria-label="Diminuir quantidade">−</button><input id="qtd" type="number" inputmode="numeric" min="0" max="999" step="1" value="${x.quantidade ?? 0}"><button type="button" id="qtd-mais" aria-label="Aumentar quantidade">+</button></div><p class="sub" id="qtd-nota" hidden></p><label>Nível da água</label>${grupo("Água", [["ok", "Ok"], ["baixa", "Baixa"], ["seca", "Seca"]], agua)}<label>Tela com larvicida</label>${grupo("Tela", [["sim", "Trocada"], ["nao", "Mantida"]], tela_)}</div><label>Observação<input id="obs" maxlength="200" autocomplete="off"></label><p class="err" id="msg" role="alert"></p><button class="pri">Salvar no aparelho</button><button type="button" class="sec" id="voltar">Voltar</button></form>`;
+  $("#tela").innerHTML = `<h1>${esc(CAT[x.categoria] ?? x.categoria)}</h1><p class="sub">${esc(x.endereco ?? "Sem endereço")}${x.numero ? `, ${esc(x.numero)}` : ""}<br>${x.quantidade ?? 0} EDLs no local${pos}<br><b>${esc(textoVisita(ultimaEdl(x)))}</b></p>${x.lat !== null ? `<a class="sec lnk" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lon}">Abrir no mapa do celular</a>` : ""}<form id="f" novalidate>${campoData("Data da visita")}<label>Resultado</label>${grupo("Resultado", RES_EDL, res)}<div id="det"><label for="qtd">Quantidade de EDLs</label><div class="passo"><button type="button" id="qtd-menos" aria-label="Diminuir quantidade">−</button><input id="qtd" type="number" inputmode="numeric" min="0" max="999" step="1" value="${x.quantidade ?? 0}"><button type="button" id="qtd-mais" aria-label="Aumentar quantidade">+</button></div><p class="sub" id="qtd-nota" hidden></p><label>Nível da água</label>${grupo("Água", [["ok", "Ok"], ["baixa", "Baixa"], ["seca", "Seca"]], agua)}<label>Tela com larvicida</label>${grupo("Tela", [["sim", "Trocada"], ["nao", "Mantida"]], tela_)}</div><label>Observação<input id="obs" maxlength="200" autocomplete="off"></label><p class="err" id="msg" role="alert"></p><button class="pri">Salvar no aparelho</button><button type="button" class="sec" id="voltar">Voltar</button></form>`;
   scrollTo(0, 0);
-  const campo = $("#data") as HTMLInputElement, qtd = $("#qtd") as HTMLInputElement, qtdInicial = x.quantidade ?? 0;
+  const lerCampoData = ligarData(), qtd = $("#qtd") as HTMLInputElement, qtdInicial = x.quantidade ?? 0;
   const notaQtd = () => { const n = Number(qtd.value), nota = $("#qtd-nota"); nota.hidden = n === qtdInicial; nota.textContent = `Antes: ${qtdInicial}. A mudança será registrada nesta visita.`; };
   const passo = (d: number) => { qtd.value = String(Math.min(999, Math.max(0, (Math.trunc(Number(qtd.value)) || 0) + d))); notaQtd(); };
   $("#qtd-menos").onclick = () => passo(-1); $("#qtd-mais").onclick = () => passo(1); qtd.oninput = notaQtd;
@@ -117,8 +133,8 @@ function formEdl(x: Edl) {
   $("#voltar").onclick = pintar;
   ($("#f") as HTMLFormElement).onsubmit = async (ev) => {
     ev.preventDefault();
-    const d = campo.value, obs = ($("#obs") as HTMLInputElement).value.trim(), q = Number(qtd.value);
-    if (!d) { $("#msg").textContent = "Informe a data da visita."; return; }
+    const d = lerCampoData(), obs = ($("#obs") as HTMLInputElement).value.trim(), q = Number(qtd.value);
+    if (!d) { $("#msg").textContent = "Informe uma data válida em dd/mm/aaaa."; return; }
     if (res === "realizada" && (qtd.value.trim() === "" || !Number.isInteger(q) || q < 0 || q > 999)) { $("#msg").textContent = "Informe uma quantidade de 0 a 999."; return; }
     if (d > iso()) { $("#msg").textContent = "A data não pode ser futura."; return; }
     const dados: Record<string, unknown> = { resultado: res, ...(obs ? { observacao: obs } : {}) };
@@ -269,20 +285,20 @@ function formulario(p: Palheta, soVisita = false) {
   let sit = recuperar ? "recuperada" : atual, contar = false;
   const dist = minhaPos ? `<br>A ${metros(minhaPos, [p.lat, p.lon])} m de você` : "";
   const hist = blocoHistorico(p);
-  $("#tela").innerHTML = `${recuperar ? '<p class="ficha-rec">Ficha de Recuperação</p>' : ""}<h1>${esc(p.codigo)}</h1>${p.ciclo_origem ? `<p class="demo">Palheta do ciclo ${p.ciclo_origem} de ${p.ano_origem}, não recolhida. Fica fora dos índices.</p>` : ""}<p class="sub">${esc(endereco(p))}${p.quarteirao ? ` · QT ${esc(p.quarteirao)}` : ""}${p.tipo_imovel ? ` · Tipo ${esc(p.tipo_imovel)}` : ""}<br>${esc(p.bairro)} · ${esc(p.ds)}<br>Local exato: ${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}${p.confianca === "baixa" ? " (posição a conferir)" : ""}${dist}</p><a class="sec lnk" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}">Abrir no mapa do celular</a>${hist}<form id="f" novalidate><label>${recuperar ? "Data do recolhimento" : "Data da visita"}<input id="data" type="date" max="${iso()}" value="${iso()}" required></label>${recuperar ? `<p><b>Palheta recuperada</b></p><div role="group" aria-label="Destino da palheta" class="ops"><button type="button" data-c="0" aria-pressed="true">Substituída, sem contagem</button><button type="button" data-c="1" aria-pressed="false">Enviar para contagem</button></div><p class="sub">Recomendado: substituir. A contagem é opcional e fica fora dos índices.</p>` : `<div role="group" aria-label="Situação" class="ops">${SIT.map(([k, n]) => `<button type="button" data-s="${k}" aria-pressed="${k === sit}">${esc(n)}</button>`).join("")}</div>`}<label>Novo endereço (se mudou)<input id="end" maxlength="120" autocomplete="off"></label><p class="err" id="msg" role="alert"></p><button class="pri">Salvar no aparelho</button>${recuperar && doCiclo ? '<button type="button" class="sec" id="so-visita">Não é recuperação: registrar visita</button>' : ""}<button type="button" class="sec" id="voltar">Voltar</button></form>`;
+  $("#tela").innerHTML = `${recuperar ? '<p class="ficha-rec">Ficha de Recuperação</p>' : ""}<h1>${esc(p.codigo)}</h1>${p.ciclo_origem ? `<p class="demo">Palheta do ciclo ${p.ciclo_origem} de ${p.ano_origem}, não recolhida. Fica fora dos índices.</p>` : ""}<p class="sub">${esc(endereco(p))}${p.quarteirao ? ` · QT ${esc(p.quarteirao)}` : ""}${p.tipo_imovel ? ` · Tipo ${esc(p.tipo_imovel)}` : ""}<br>${esc(p.bairro)} · ${esc(p.ds)}<br>Local exato: ${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}${p.confianca === "baixa" ? " (posição a conferir)" : ""}${dist}</p><a class="sec lnk" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}">Abrir no mapa do celular</a>${hist}<form id="f" novalidate>${campoData(recuperar ? "Data do recolhimento" : "Data da visita")}${recuperar ? `<p><b>Palheta recuperada</b></p><div role="group" aria-label="Destino da palheta" class="ops"><button type="button" data-c="0" aria-pressed="true">Substituída, sem contagem</button><button type="button" data-c="1" aria-pressed="false">Enviar para contagem</button></div><p class="sub">Recomendado: substituir. A contagem é opcional e fica fora dos índices.</p>` : `<div role="group" aria-label="Situação" class="ops">${SIT.map(([k, n]) => `<button type="button" data-s="${k}" aria-pressed="${k === sit}">${esc(n)}</button>`).join("")}</div>`}<label>Novo endereço (se mudou)<input id="end" maxlength="120" autocomplete="off"></label><p class="err" id="msg" role="alert"></p><button class="pri">Salvar no aparelho</button>${recuperar && doCiclo ? '<button type="button" class="sec" id="so-visita">Não é recuperação: registrar visita</button>' : ""}<button type="button" class="sec" id="voltar">Voltar</button></form>`;
   scrollTo(0, 0);
   const soV = document.querySelector("#so-visita") as HTMLButtonElement | null;
   if (soV && doCiclo) soV.onclick = () => formulario(doCiclo, true);
   ligarHistorico();
-  const campo = $("#data") as HTMLInputElement;
+  const lerCampoData = ligarData();
   $("#tela").querySelectorAll<HTMLButtonElement>("[data-s]").forEach((b) => { b.onclick = () => { sit = b.dataset.s!; $("#tela").querySelectorAll("[data-s]").forEach((x) => x.setAttribute("aria-pressed", String((x as HTMLElement).dataset.s === sit))); }; });
   $("#tela").querySelectorAll<HTMLButtonElement>("[data-c]").forEach((b) => { b.onclick = () => { contar = b.dataset.c === "1"; $("#tela").querySelectorAll("[data-c]").forEach((x) => x.setAttribute("aria-pressed", String(((x as HTMLElement).dataset.c === "1") === contar))); }; });
   $("#voltar").onclick = pintar;
   ($("#f") as HTMLFormElement).onsubmit = async (ev) => {
     ev.preventDefault();
     if (!sit) { $("#msg").textContent = "Escolha a situação."; return; }
-    const d = campo.value, end = ($("#end") as HTMLInputElement).value.trim();
-    if (!d) { $("#msg").textContent = "Informe a data."; return; }
+    const d = lerCampoData(), end = ($("#end") as HTMLInputElement).value.trim();
+    if (!d) { $("#msg").textContent = "Informe uma data válida em dd/mm/aaaa."; return; }
     if (d > iso()) { $("#msg").textContent = "A data não pode ser futura."; return; }
     const ocorrido = d === iso() ? new Date().toISOString() : `${d}T12:00:00-03:00`;
     const e: Evento = { id: uuid(), palheta_id: p.id, tipo: "visita", ocorrido_em: ocorrido, codigo: p.codigo, dados: { situacao: sit, ...(sit === "recuperada" ? { contar } : {}), ...(end ? { endereco_novo: end } : {}) }, estado: "fila" };
