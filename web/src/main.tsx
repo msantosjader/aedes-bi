@@ -24,13 +24,14 @@ const Dados = lazy(() => import("./Dados"));
 const Arquivos = lazy(() => import("./Arquivos"));
 const Processamento = lazy(() => import("./Processamento"));
 const Qualidade = lazy(() => import("./Qualidade"));
+const Pessoas = lazy(() => import("./Pessoas"));
 const Relacoes = lazy(() => import("./Relacoes"));
 const OperacaoDemo = lazy(() => import("./OperacaoDemo"));
 
 const ANALISE = [["visao", "Visão geral"], ["ovitrampas", "Ovitrampas"], ["edls", "EDLs"], ["operacao", "Fluxo do ciclo"], ["clima", "Clima"], ["abastecimento", "Abastecimento"], ["infodengue", "InfoDengue"], ["relacoes", "Relações"]] as const;
 const PAINEIS = ANALISE.slice(1);
 const GRUPOS_MENU = [["Vigilância", PAINEIS.slice(0, 3)], ["Contexto", PAINEIS.slice(3)]] as const;
-const ADMIN = [["importar", "Importar", Importar], ["dados", "Dados", Dados], ["arquivos", "Arquivos", Arquivos], ["processamento", "Processamento", Processamento], ["qualidade", "Qualidade", Qualidade]] as const;
+const ADMIN = [["importar", "Importar", Importar], ["dados", "Dados", Dados], ["arquivos", "Arquivos", Arquivos], ["processamento", "Processamento", Processamento], ["qualidade", "Qualidade", Qualidade], ["pessoas", "Pessoas", Pessoas]] as const;
 const TRABALHO = [["painel", "Painel do ciclo"], ["ciclos", "Ciclos"], ["digitar", "Digitar fichas"], ["recebimento", "Recebimento"], ["laboratorio", "Laboratório"], ["conferencia", "Conferência"], ["pendencias", "Pendências"], ["manutencao", "Manutenção EDL"]] as const;
 const CAMADAS = ["chuva", "temperatura", "abastecimento"];
 const VALIDAS: string[] = [...ANALISE.map((a) => a[0]), "chuva", "temperatura", ...TRABALHO.map((a) => a[0]), "administracao", ...ADMIN.map((a) => a[0])];
@@ -39,7 +40,7 @@ const lerAba = () => {
   return VALIDAS.includes(h) ? h : "visao";
 };
 
-const CAP_TELA: Record<string, string[]> = { painel: ["operacao_ver"], ciclos: ["ciclos"], digitar: ["digitar"], recebimento: ["laboratorio"], laboratorio: ["laboratorio"], conferencia: ["conferencia", "conferencia_ver"], pendencias: ["pendencias", "pendencias_ver"], manutencao: ["edl", "edl_ver"], administracao: ["sistema_ver"], importar: ["sistema_ver"], dados: ["sistema_real"], arquivos: ["sistema_real"], processamento: ["sistema_ver"], qualidade: ["sistema_ver"] };
+const CAP_TELA: Record<string, string[]> = { painel: ["operacao_ver"], ciclos: ["ciclos"], digitar: ["digitar"], recebimento: ["laboratorio"], laboratorio: ["laboratorio", "conferencia", "conferencia_ver"], conferencia: ["conferencia", "conferencia_ver"], pendencias: ["pendencias", "pendencias_ver"], manutencao: ["edl", "edl_ver"], administracao: ["sistema_ver", "pessoas"], pessoas: ["pessoas"], importar: ["sistema_ver"], dados: ["sistema_real"], arquivos: ["sistema_real"], processamento: ["sistema_ver"], qualidade: ["sistema_ver"] };
 const podeTela = (k: string) => pode(...(CAP_TELA[k] ?? ["paineis"]));
 const primeiraTela = () => VALIDAS.find(podeTela) ?? "visao";
 
@@ -79,6 +80,7 @@ const ICONES: Record<string, string> = {
   dados: "M4 5h16v14H4zM4 10h16M10 10v9",
   arquivos: "M3 7h6l2 2h10v10H3z",
   processamento: "M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4",
+  pessoas: "M16 20v-2a4 4 0 0 0-8 0v2M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 20v-1a3 3 0 0 0-3-3M4 20v-1a3 3 0 0 1 3-3",
   qualidade: "M12 3l8 3v6c0 4.5-3.2 7.5-8 9-4.8-1.5-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5",
 };
 const CHAVE_MENU = "aedes.menu";
@@ -86,7 +88,7 @@ const Icone = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" width="19" heig
 
 function App({ s }: { s: Sessao }) {
   const [abaPedida, setAba] = useState(lerAba);
-  const aba = podeTela(abaPedida) ? abaPedida : primeiraTela();
+  const aba = abaPedida === "laboratorio" && !pode("laboratorio") && pode("conferencia", "conferencia_ver") ? "conferencia" : podeTela(abaPedida) ? abaPedida : primeiraTela();
   const [meta, setMeta] = useState<MetaAnalise | null>(null);
   const [erroMeta, setErroMeta] = useState("");
   const [recolhido, setRecolhido] = useState(() => { try { return localStorage.getItem(CHAVE_MENU) === "recolhido"; } catch { return false; } });
@@ -152,7 +154,7 @@ function App({ s }: { s: Sessao }) {
         <nav class="lateral-itens" aria-label="Análises">
           {podeTela("visao") && item("visao", "Visão geral")}
           {GRUPOS_MENU.map(([nome, itens]) => { const visiveis = itens.filter(([k]) => podeTela(k)); return visiveis.length ? <div class="menu-secao" role="group" aria-label={nome} key={nome}><p class="lateral-secao rotulo">{nome}</p>{visiveis.map(([k, n]) => item(k, n, "", k === "clima" ? emClima : k === aba))}</div> : null; })}
-          {temDemo && (TRABALHO.some(([k]) => podeTela(k)) || pode("campo")) && <div class="menu-secao" role="group" aria-label="Operação"><p class="lateral-secao rotulo">Operação</p>{TRABALHO.filter(([k]) => podeTela(k)).map(([k, n]) => item(k, n))}{pode("campo") && <a href="/campo" title={recolhido ? "App de campo" : undefined}><Icone d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2" /><span class="rotulo">App de campo</span></a>}</div>}
+          {temDemo && (TRABALHO.some(([k]) => podeTela(k)) || pode("campo")) && <div class="menu-secao" role="group" aria-label="Operação"><p class="lateral-secao rotulo">Operação</p>{TRABALHO.filter(([k]) => podeTela(k) && k !== "recebimento" && k !== "conferencia").map(([k, n]) => item(k, n, "", k === "laboratorio" ? ["recebimento", "laboratorio", "conferencia"].includes(aba) : k === aba))}{pode("campo") && <a href="/campo" title={recolhido ? "App de campo" : undefined}><Icone d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2" /><span class="rotulo">App de campo</span></a>}</div>}
         </nav>
         {podeTela("administracao") && <nav class="lateral-admin" aria-label="Administração">{item("administracao", "Administração", "", aba === "administracao" || !!secaoAdmin)}</nav>}
         {!s.sem_login && <div class="lateral-perfil"><label>Perfil · demonstração<select value={s.perfil} onChange={async (e) => { try { await escolherPerfil((e.target as HTMLSelectElement).value); location.reload(); } catch { location.reload(); } }}>{s.perfis.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label><div><small title={s.email}>{s.email}</small><button type="button" onClick={async () => { try { await sair(); } finally { location.assign("/"); } }}>Sair</button></div></div>}
@@ -182,7 +184,7 @@ function App({ s }: { s: Sessao }) {
             antes={<SeletorTerritorio valor={territorio} onChange={setTerritorio} municipios={municipios} cobertura={cobertura[aba]} />} />}
           {comLinhaTempo && !meta && erroMeta && <p class="alerta" role="alert">{erroMeta}</p>}
           <Suspense fallback={<p class="vazio">Carregando…</p>}>
-            {emClima ? <div class="clima-shell"><nav class="clima-abas" aria-label="Seções de clima">{([["clima", "Resumo"], ["chuva", "Chuva"], ["temperatura", "Temperatura"]] as const).map(([k, n]) => <a href={`#${k}`} aria-current={aba === k ? "page" : undefined} class={aba === k ? "ativa" : ""}>{n}</a>)}</nav>{aba === "clima" ? <Clima /> : <Mapa key={aba} camada={aba as "chuva" | "temperatura"} meta={meta} />}</div> : CAMADAS.includes(aba) ? <Mapa camada={aba as any} meta={meta} /> : aba === "visao" ? <VisaoGeral /> : aba === "ovitrampas" ? <Ovitrampas /> : aba === "operacao" ? <Operacao /> : aba === "edls" ? <Edls /> : aba === "relacoes" ? <Relacoes /> : TRABALHO.some((t) => t[0] === aba) ? (temDemo ? <OperacaoDemo tela={aba as any} /> : <p class="vazio">A operação está desligada. Ela só funciona no modo de demonstração local.</p>) : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses meta={meta} /> : <fieldset class="op-leitura" disabled={!pode("sistema_real")}>{!pode("sistema_real") && <p class="op-so-leitura" role="note">Somente visualização nesta demonstração.</p>}<Tela /></fieldset>}
+            {emClima ? <div class="clima-shell"><nav class="clima-abas" aria-label="Seções de clima">{([["clima", "Resumo"], ["chuva", "Chuva"], ["temperatura", "Temperatura"]] as const).map(([k, n]) => <a href={`#${k}`} aria-current={aba === k ? "page" : undefined} class={aba === k ? "ativa" : ""}>{n}</a>)}</nav>{aba === "clima" ? <Clima /> : <Mapa key={aba} camada={aba as "chuva" | "temperatura"} meta={meta} />}</div> : CAMADAS.includes(aba) ? <Mapa camada={aba as any} meta={meta} /> : aba === "visao" ? <VisaoGeral /> : aba === "ovitrampas" ? <Ovitrampas /> : aba === "operacao" ? <Operacao /> : aba === "edls" ? <Edls /> : aba === "relacoes" ? <Relacoes /> : TRABALHO.some((t) => t[0] === aba) ? (temDemo ? <OperacaoDemo tela={aba as any} /> : <p class="vazio">A operação está desligada. Ela só funciona no modo de demonstração local.</p>) : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses meta={meta} /> : <fieldset class="op-leitura" disabled={!pode("sistema_real") && aba !== "pessoas"}>{!pode("sistema_real") && aba !== "pessoas" && <p class="op-so-leitura" role="note">Somente visualização nesta demonstração.</p>}<Tela /></fieldset>}
           </Suspense>
         </main>
       </div>

@@ -1,6 +1,6 @@
 # Proposta de login e perfis (O26)
 
-Criada em 22/11/2026. **A fase de demonstração está implementada** e fica desligada até `AUTH_ATIVO=1`. A gestão de usuários, os perfis fixos e o filtro por distrito ficam para o staging.
+Criada em 22/11/2026. **A fase de demonstração está implementada** e fica desligada até `AUTH_ATIVO=1`. O cadastro de pessoas já existe. Os perfis fixos e o filtro por distrito ficam para o staging.
 
 ## 1. Resumo
 
@@ -109,15 +109,17 @@ Hoje a API não tem autenticação. Em um endereço público, qualquer pessoa po
 | Pendências | Sim | Sim | Leitura | Seu DS | Não | Não | Não |
 | Manutenção EDL | Sim | Sim | Leitura | Seu DS | Não | Registra visita | Não |
 | App de campo | Sim | Sim | Não | Sim | Não | Sim | Não |
-| Digitar fichas em papel | Sim | Sim | Sim | Sim | Não | Sem contagem | Não |
+| Digitar fichas em papel, sem contagem | Sim | Sim | Sim | Sim | Não | Sim | Não |
 | Usuários | Todos | Exceto Admin | Não | Não | Não | Não | Não |
 | Dados, importação e processamento | Sim | Não | Não | Não | Não | Não | Não |
 
 ### Gestão de usuários
 
 - **Administrador** cria e atualiza usuários de todos os perfis.
-- **Gestor** cria e atualiza todos, **exceto Administradores**. Não pode promover ninguém a Administrador nem alterar o próprio perfil.
-- O sistema nunca permite ficar sem um Administrador ativo.
+- **Gestor** cria e atualiza todos, **exceto o Administrador**. Não pode promover ninguém a Administrador nem alterar o próprio perfil.
+- O sistema tem **um único Administrador**, cujo perfil, email e situação não mudam pela tela.
+- Na demonstração, gerenciar pessoas depende do **perfil cadastrado**, e não do perfil escolhido no menu.
+- O cadastro inicial tem pessoas fictícias: 1 Gestor e 3 de cada um dos demais perfis.
 - Usuário é **desativado, e não apagado**, para preservar a autoria do histórico.
 - Toda alteração fica na auditoria, com autor, antes e depois.
 - Essas regras são conferidas no backend.
