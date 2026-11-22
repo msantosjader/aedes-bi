@@ -32,6 +32,17 @@ function Estado({ item }: { item: any }) {
 
 const hojeLocal = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
+const NOME_BLOCO: Record<string, string> = { concluido: "Concluído", pendente: "Na fila", rodando: "Em execução", falha: "Falha", cancelado: "Cancelado" };
+
+/** Mostra o que já foi coletado, bloco a bloco. Só busca os dados quando o usuário abre. */
+function BlocosFila({ fonte, versao }: { fonte: string; versao: string }) {
+  const [aberto, setAberto] = useState(false), [l, setL] = useState<any[] | null>(null), [falhou, setFalhou] = useState(false);
+  useEffect(() => { if (!aberto) return; let vivo = true; fetch(`/api/v1/filas/${fonte}/blocos`).then((r) => { if (!r.ok) throw new Error(); return r.json(); }).then((x) => { if (vivo) { setL(x); setFalhou(false); } }).catch(() => { if (vivo) setFalhou(true); }); return () => { vivo = false; }; }, [aberto, fonte, versao]);
+  return <details class="blocos-fila" onToggle={(e) => setAberto((e.target as HTMLDetailsElement).open)}><summary>Ver o que já foi processado</summary>
+    {falhou ? <p class="alerta" role="alert">Não foi possível carregar os blocos.</p> : !l ? <p class="sub" role="status">Carregando…</p> : <div class="rolavel" tabIndex={0} role="region" aria-label={`Blocos de ${fonte}`}><table><caption class="sr-only">Blocos da fila</caption><thead><tr><th scope="col">Etapa</th><th scope="col">Período</th><th scope="col">Situação</th><th scope="col" class="n">Linhas</th><th scope="col">Concluído em</th></tr></thead><tbody>{l.map((b) => <tr key={b.id} title={b.mensagem ?? ""}><td>{b.etapa}{Number(b.areas) ? <small class="aviso-linha">{num(b.areas, 0)} áreas</small> : null}</td><td>{dataBR(b.inicio)} a {dataBR(b.fim)}</td><td>{NOME_BLOCO[b.status] ?? b.status}</td><td class="n">{b.status === "concluido" ? num(b.linhas, 0) : "—"}</td><td>{b.finalizado_em ? dataHora(b.finalizado_em) : "—"}</td></tr>)}</tbody></table></div>}
+  </details>;
+}
+
 export default function Importar() {
   const hoje = hojeLocal();
   const municipios = useMunicipios();
@@ -131,8 +142,8 @@ export default function Importar() {
             {["na_fila", "rodando"].includes(det.status) && <button onClick={() => acao("cancelar")}>Cancelar</button>}
             {["falha", "concluida_com_erros", "cancelada"].includes(det.status) && <button onClick={() => acao("retomar")}>Tentar novamente</button>}
           </div>
-          <div class="rolavel" tabIndex={0} role="region" aria-label="Etapas da importação"><table><thead><tr><th>Etapa</th><th>Status</th><th class="n">Lidas</th><th class="n">Novas</th></tr></thead>
-            <tbody>{etapas.map((x) => <tr key={x.id} title={x.mensagem ?? ""}><td>{x.descricao}{Number(x.fila?.total) ? <small class="aviso-linha">{num(x.fila.concluidos, 0)} de {num(x.fila.total, 0)} lotes</small> : x.mensagem && <small class={x.status === "sucesso" ? "aviso-linha" : "erro-linha"}>{x.mensagem}</small>}</td><td><Estado item={x} /></td><td class="n">{num(x.linhas_lidas, 0)}</td><td class="n">{num(x.linhas_gravadas, 0)}</td></tr>)}</tbody>
+          <div class="rolavel" tabIndex={0} role="region" aria-label="Etapas da importação"><table><thead><tr><th>Etapa</th><th>Status</th><th class="n">Coletadas</th><th class="n">Novas</th></tr></thead>
+            <tbody>{etapas.map((x) => <tr key={x.id} title={x.mensagem ?? ""}><td>{x.descricao}{Number(x.fila?.total) ? <small class="aviso-linha">{num(x.fila.concluidos, 0)} de {num(x.fila.total, 0)} lotes</small> : x.mensagem && <small class={x.status === "sucesso" ? "aviso-linha" : "erro-linha"}>{x.mensagem}</small>}</td><td><Estado item={x} /></td><td class="n">{num(Number(x.fila?.total) ? x.fila.linhas : x.linhas_lidas, 0)}</td><td class="n" title={Number(x.fila?.total) ? "A fila conta as linhas coletadas. A publicação pode inserir ou só confirmar dados que já existiam." : undefined}>{Number(x.fila?.total) ? "—" : num(x.linhas_gravadas, 0)}</td></tr>)}</tbody>
           </table></div>
           {det.motor_atual && <ProgressoMotor exec={det.motor_atual} />}
           <details><summary>Log da importação</summary><ul class="log">{det.eventos?.map((v: any) => <li key={v.id} class={v.nivel}><time>{dataHora(v.criado_em)}</time> {v.mensagem}</li>)}</ul></details>
@@ -154,7 +165,9 @@ export default function Importar() {
             <p class="sub">{num(f.concluidos, 0)} concluídos · {num(f.pendentes, 0)} pendentes{f.rodando ? ` · ${num(f.rodando, 0)} em execução` : ""}{f.falhas ? ` · ${num(f.falhas, 0)} com falha` : ""}{f.cancelados ? ` · ${num(f.cancelados, 0)} cancelados` : ""} · {num(f.feitos_hoje, 0)} concluídos hoje</p>
             {f.fonte === "openmeteo" && filaClima ? <p class="sub">Hoje: {num(filaClima.consumo_hoje, 0)} de {num(filaClima.limite_dia, 0)} chamadas · cerca de {num(filaClima.chamadas_pendentes, 0)} chamadas pendentes e {num(filaClima.dias_estimados, 0)} dias estimados.</p>
               : ativo > 0 && <p class="sub">Até {num(f.por_rodada, 0)} {Number(f.por_rodada) === 1 ? "bloco" : "blocos"} por hora · pelo menos {Math.ceil(ativo / Number(f.por_rodada))} horas de processamento, após a diária.</p>}
+            {f.fonte === "compesa" && ativo > 0 && <p class="sub">Os dados coletados entram no painel quando todos os blocos da mesma etapa terminarem.</p>}
             {f.aviso && <p class="sub">{f.aviso}</p>}
+            {total > 0 && <BlocosFila fonte={f.fonte} versao={`${f.concluidos}-${f.pendentes}-${f.rodando}-${f.falhas}`} />}
             <div class="acoes">{f.pendentes > 0 && <button onClick={() => agir("cancelar")}>Cancelar pendentes</button>}{(f.falhas > 0 || f.cancelados > 0) && <button onClick={() => agir("retomar")}>Tentar novamente</button>}</div>
           </section>;
         })}
