@@ -60,6 +60,12 @@ func validarEvento(e eventoDemo, agora time.Time) error {
 				return errors.New("troca da tela inválida")
 			}
 		}
+		if v, ok := e.Dados["quantidade"]; ok {
+			q, numero := v.(float64)
+			if !numero || r != "realizada" || q != float64(int(q)) || q < 0 || q > 999 {
+				return errors.New("quantidade de EDLs inválida")
+			}
+		}
 		return nil
 	}
 	if e.PalhetaID <= 0 {
@@ -711,14 +717,18 @@ func (a *App) gravarVisitaEdl(r *http.Request, e eventoDemo) resultadoEvento {
 	if v, ok := e.Dados["tela_trocada"].(bool); ok {
 		tela = v
 	}
+	var quantidade any
+	if v, ok := e.Dados["quantidade"].(float64); ok {
+		quantidade = int(v)
+	}
 	var status string
 	err := a.db.QueryRow(ctx, `WITH alvo AS (SELECT id FROM vig.edl_ponto WHERE id = $2 AND ativa), novo AS (
-	    INSERT INTO demo.edl_visita (id, edl_ponto_id, ocorrido_em, resultado, agua, tela_trocada, observacao)
-	    SELECT $1::uuid, id, $3::timestamptz, $4, $5, $6::boolean, $7 FROM alvo
+	    INSERT INTO demo.edl_visita (id, edl_ponto_id, ocorrido_em, resultado, agua, tela_trocada, observacao, quantidade_encontrada)
+	    SELECT $1::uuid, id, $3::timestamptz, $4, $5, $6::boolean, $7, $8::int FROM alvo
 	    ON CONFLICT (id) DO NOTHING RETURNING id)
 	  SELECT CASE WHEN EXISTS (SELECT 1 FROM novo) THEN 'gravado'
 	              WHEN EXISTS (SELECT 1 FROM demo.edl_visita WHERE id = $1::uuid) THEN 'duplicado'
-	              ELSE 'sem_edl' END`, e.ID, e.EdlPontoID, e.OcorridoEm, e.Dados["resultado"], texto("agua"), tela, texto("observacao")).Scan(&status)
+	              ELSE 'sem_edl' END`, e.ID, e.EdlPontoID, e.OcorridoEm, e.Dados["resultado"], texto("agua"), tela, texto("observacao"), quantidade).Scan(&status)
 	switch {
 	case err != nil:
 		return resultadoEvento{e.ID, "erro", "falha ao gravar"}
