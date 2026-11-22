@@ -15,13 +15,18 @@ Atualizado em 22/11/2026, ao fim da execução autônoma.
 | EDLs | **Concluído:** raio, filtro por tipo de local e comparação perto × longe |
 | Fluxo do ciclo | **Concluído:** perda de amostra por ciclo |
 | Operação do ciclo | **Concluída como demonstração:** ciclos, ficha impressa, campo offline, laboratório, conferência, pendências, fechamento e reabertura, com dados fictícios |
+| Seletor de ciclo | **Concluído:** barra fixa única em Visão geral, Ovitrampas e Fluxo do ciclo. O ciclo acompanha a troca de aba |
+| Manutenção EDL | **Concluída:** prazo opcional na própria tela, com 0 = sem prazo (padrão). Sem prazo, nenhum local é classificado como atrasado |
+| Painel do ciclo | **Concluído:** EDLs no mapa, filtro de reincidentes, detalhe das fases e atualização a cada 30 segundos |
+| Ocorrências | **Concluída em modo local:** Ovitrampas > Ocorrências, por malha, distrito e bairro, com os tipos da ficha, ordenação e CSV. Padrão: 3 ou mais em 12 ciclos. Contém endereços |
+| App de campo | **Concluído em demonstração:** quantidade de EDLs, data em dd/mm/aaaa, contagens em gráfico com data da leitura e estados claros da rota |
 | Operação com dados reais | **Não iniciada.** Depende de login, perfis e LGPD |
 
 ### O que falta, e por quê
 
 | Tarefa | Bloqueio |
 |---|---|
-| O59, 12 locais de EDL | Autorização para gravar, com backup |
+| O59, 12 locais de EDL | Os 12 já estão no cadastro e ficam como estão. Falta a posição dos 12, o endereço de 8 e o bairro de 2. Completar quando houver a informação |
 | O60, cobertura da rede | Resposta da GEVACZ. O aviso no painel já existe |
 | O61, critério de elevação | Muda a priorização e depende da GEVACZ |
 | O49, Relações | **Estudo interno** em `metodologia-relacoes.md`. Fila concluída e análise repetida em 22/11/2026. O app mostra só “em estudo”; falta validar prazos com a GEVACZ |
@@ -55,15 +60,15 @@ Atualizado em 22/11/2026, ao fim da execução autônoma.
 | O54 | Separar as visões em **Malha hexagonal, Distritos e Bairros** | Vale em todas as telas com mapa. Clicar em distrito abre seus bairros, e Bairros mostra os 94 sem filtro. Preferência antiga abre em Distritos |
 | O55 | Abrir o detalhe do bairro na própria linha do mapa de calor | Clicar na tabela não altera a parte de cima da tela |
 | O56 | Revisar todos os títulos e textos | Cada título afirma um achado, sem causa não comprovada. Ação fica em recomendação. Critério: apostila 5.3, ED2 aula 2 e Knaflic (2015) |
-| O48 | Concluir a revisão dos painéis de Contexto | Escalas fracas de InfoDengue e Abastecimento corrigidas e medidas |
+| O48 | **Concluída:** revisão dos painéis de Contexto | Escalas de InfoDengue e Abastecimento corrigidas e medidas com `medir-paletas` |
 | O50 | Fechar acessibilidade e teste dos 5 segundos | Decisão sobre usar `axe-core` tomada e teste feito com pessoas que não construíram o painel |
 
 ### Etapa 2. Fechar pendências de dados
 
 | ID | Tarefa | Pronto quando |
 |---|---|---|
-| — | Conferir o histórico após a fila | Compesa, chuva e clima completos, com contexto republicado |
-| O59 | Localizar os 12 pontos de EDL sem posição | Candidatos aprovados e gravados com backup testado, autor, fonte e motivo |
+| — | **Concluído:** conferir o histórico após a fila | Compesa, chuva e clima completos, com contexto republicado (confirmado pelo responsável em 22/11/2026) |
+| O59 | Completar os 12 pontos de EDL sem posição, quando houver informação | Dados confirmados e gravados com backup testado, autor, fonte e motivo. Decisão de 22/11/2026: manter o cadastro atual até lá |
 | O60 | Validar a cobertura da rede com a GEVACZ | Resposta sobre os 8 bairros do DS IV sem leitura e os bairros que só têm dados a partir do ciclo 10 de 2026. Painel avisa quando um distrito cobre só parte dos bairros |
 | O61 | Revisar o critério de elevação sustentada (D26) | Picos anteriores não elevam a própria base, com efeito medido e aceito pela GEVACZ |
 
@@ -187,7 +192,7 @@ A seção só aparece após o login. **O agente de campo não usa este menu:** e
 
 | Decisão | Responsável | Antes de |
 |---|---|---|
-| Aprovar a gravação dos locais confirmados | Responsável pelo projeto | O59 |
+| Confirmar posição, endereço e bairro dos 12 locais | GEVACZ ou campo | O59 |
 | Usar ou não `axe-core` na auditoria | Responsável pelo projeto | O50 |
 | Cobertura da rede no DS IV e novos bairros | GEVACZ | O60 |
 | Critério de elevação sustentada | GEVACZ | O61 |
