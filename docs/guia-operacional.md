@@ -2,6 +2,8 @@
 
 Referência do código em 21/11/2026. O estado efetivo dos serviços, dos dados e do motor selecionado pode mudar. Consulte também o [planejamento completo](planejamento-pernambuco-fila-redis.md) e o [histórico das decisões de dados](decisoes-dados.md).
 
+Na Visão geral, a condição diária da previsão vem de `weather_code` da Open-Meteo. Para Recife, usa-se o código mais frequente entre os pontos disponíveis na coleta mais recente de cada ponto; em empate, prevalece o maior código. O código representa a condição mais intensa prevista no dia, não necessariamente o dia inteiro. Condições com mais de 48 horas não são exibidas. A coleta registra os códigos em `silver.clima_previsao_condicao`.
+
 ## Escopo e arquitetura
 
 Os painéis e a importação aceitam Recife, um ou vários municípios ou Pernambuco inteiro, com Recife como padrão e sempre destacado. A carga completa do estado ainda não foi executada. Veja a decisão D16 em [decisões de dados](decisoes-dados.md). A grade de referência de Recife tem 401 hexágonos de 500 m de lado, compartilhados por chuva e temperatura e escolhidos para futuros cruzamentos com EDLs e ovitrampas. A grade não aumenta a resolução original das medições nem das previsões.
