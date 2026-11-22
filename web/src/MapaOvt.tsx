@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { api, num } from "./api";
 import { abrirGrupo, adicionarPontos, CATEGORIA, comDistanciaEdl, desenharAcao, mostrarModoRaio, mostrarPontos, pintarRaio, pontoEm, SITUACAO as SITUACAO_PONTO, type TipoPonto } from "./camadasPontos";
 import { adicionarDestaqueDistrito, atualizarDestaqueDistrito } from "./camadasDistrito";
-import { grupoEdl } from "./categoriasEdl";
+import LegendaEdl from "./LegendaEdl";
 import { useVisual } from "./estado";
 import { ControleEnquadrar } from "./mapaBase";
 import { carregarNomesHexagono, nomeHexagono } from "./hexagonos";
@@ -80,7 +80,7 @@ export default function MapaOvt({ categoriaEdl = null, raio, externo, pontosInic
   const raioAtual = useRef(raio);
   raioAtual.current = raio;
   const [dadosPontos, setDadosPontos] = useState(0);
-  const edlVisiveis = () => { const e = brutos.current.edl; return e && categoriaEdl ? { ...e, features: e.features.filter((f: any) => grupoEdl(f.properties.categoria) === categoriaEdl) } : e; };
+  const edlVisiveis = () => { const e = brutos.current.edl; return e && categoriaEdl ? { ...e, features: e.features.filter((f: any) => f.properties.categoria === categoriaEdl) } : e; };
 
   function fecharPopup() {
     popup.current?.remove();
@@ -272,7 +272,7 @@ export default function MapaOvt({ categoriaEdl = null, raio, externo, pontosInic
     <div class="vig-mapa-corpo">
       <div ref={alvo} class="mapa" role="application" aria-label={`Mapa de ${ind.nome}. Os valores estão no ranking e nas tabelas desta página.`} />
       {distrito && <button type="button" class="mapa-voltar" aria-label="Voltar para todos os distritos" onClick={() => { onLimparFoco?.(); setDistrito(null); }}><span aria-hidden="true">‹</span> Todos os distritos <b>· {distrito.nome}</b></button>}
-      <div class="vig-legenda"><b>{ind.nome}</b><ul class="legenda-classes">{[...rotulosEscala(ind.escala, ind.sufixo)].reverse().map((c) => <li key={c.nome}><i style={{ background: c.cor }} />{c.nome}</li>)}{externo ? <li><i class="sem-dado" />{externo.rotuloHachura}</li> : <><li><i style={{ background: COR_SEM_DADO }} />sem armadilha ou leitura</li>{nivel !== "distrito" && <li><i class="sem-dado" />menos de {AMOSTRA_MINIMA} palhetas</li>}</>}</ul>{raio !== undefined && pontos.ovt && pontos.edl && <span class="forma-legenda"><span><i class="forma-ovt" />ovitrampa até {num(raio, 0)} m</span><span><i class="forma-ovt vazada" />ovitrampa mais distante</span></span>}<small>Quebras naturais, classes fixas</small></div>
+      <div class="vig-legenda"><b>{ind.nome}</b><ul class="legenda-classes">{[...rotulosEscala(ind.escala, ind.sufixo)].reverse().map((c) => <li key={c.nome}><i style={{ background: c.cor }} />{c.nome}</li>)}{externo ? <li><i class="sem-dado" />{externo.rotuloHachura}</li> : <><li><i style={{ background: COR_SEM_DADO }} />sem armadilha ou leitura</li>{nivel !== "distrito" && <li><i class="sem-dado" />menos de {AMOSTRA_MINIMA} palhetas</li>}</>}</ul>{raio !== undefined && pontos.ovt && pontos.edl && <span class="forma-legenda"><span><i class="forma-ovt" />ovitrampa até {num(raio, 0)} m</span><span><i class="forma-ovt vazada" />ovitrampa mais distante</span></span>}{comPontos && pontos.edl && <LegendaEdl />}<small>Quebras naturais, classes fixas</small></div>
     </div>
   </section>;
 }
