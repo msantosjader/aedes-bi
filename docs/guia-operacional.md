@@ -239,5 +239,7 @@ As tabelas de remessa e aprovação (O30, O31) também só existem na demonstra�
 
 Em Administração, Importar, cada fonte tem **Ver o que já foi processado**, com etapa, período, situação, linhas e horário de cada bloco. Na tabela da importação, **Coletadas** soma as linhas dos blocos concluídos. **Novas** aparece vazia em etapas de fila, porque a coleta não informa quantas linhas eram inéditas.
 
+Os painéis usam só o **calendário** da Compesa. Os 15 blocos históricos do relatório mensal da importação #15 foram cancelados em 22/11/2026. Não use “Tentar novamente” na fila da Compesa sem necessidade, porque ele reativa blocos cancelados. A rotina diária do relatório não mudou.
+
 A Compesa publica só quando todos os blocos da mesma etapa terminam, para o painel não mostrar uma área parcial. Desde 22/11/2026 a fila roda **4 blocos por hora**, nos minutos 10, 25, 40 e 55, um de cada vez. Na importação #15, cada bloco levou cerca de 3 segundos. Se uma coleta falhar depois das novas tentativas, a fila **para sozinha**, para não insistir contra o WAF. A tela mostra “Pausada” e o motivo, e o botão **Retomar** libera a fila.
 

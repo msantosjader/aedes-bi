@@ -3,6 +3,7 @@ import { api, dataBR, num } from "./api";
 import { useVisual } from "./estado";
 import GraficoLinhas from "./GraficoLinhas";
 import ContextoJanelas from "./ContextoJanelas";
+import SinaisContexto from "./SinaisContexto";
 import Kpi from "./Kpi";
 import { ressalvas, subtitulo, titulo, type Prioridade, type ResumoVigilancia } from "./narrativa";
 import MapaOvt, { SITUACAO } from "./MapaOvt";
@@ -81,6 +82,7 @@ export default function VisaoGeral() {
             <tbody>{r.distritos.map((d) => <tr key={d.id}><th scope="row">{d.nome}</th><td class="n">{fx(d.ido)}</td><td class="n">{formatarVariacao(d.variacao_pct === null ? null : Number(d.variacao_pct))}</td><td class="n">{fx(d.cobertura)}%</td></tr>)}</tbody></table></div>
         </section>
       </div>
+      <SinaisContexto cicloId={r.ciclo.id} />
       <ContextoJanelas instalacao={r.ciclo.instalacao} coleta={r.ciclo.coleta} unidade={{ nivel: "municipio", id: 2611606, nome: "Recife" }} />
       <div class="vig-duas iguais">
         <section class="cartao" aria-label="O que considerar"><h2>Antes de concluir</h2><ul class="vig-lista">{avisos.map((a) => <li key={a}>{a}</li>)}<li>Palhetas recuperadas ficam fora do cálculo, por isso o IDO pode diferir dos resumos da GEVACZ.</li></ul></section>

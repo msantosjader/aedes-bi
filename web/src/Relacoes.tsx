@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { api, num } from "./api";
 import { forca, semSazonalidade, spearman, temSinal, tituloRelacao, type Associacao, type Ponto } from "./relacoes";
 
-type Janela = "anterior" | "recente" | "exposicao";
+type Janela = "anterior" | "recente" | "trinta" | "exposicao";
 type Dados = {
   ciclos: { id: number; ano: number; ciclo: number; janelas: Record<Janela, { chuva: number | null; tmed: number | null }> }[];
   territorios: { id: number; nome: string; valores: Record<string, { ido: number | null; idv: number | null; n: number }> }[];
 };
-const JANELAS: [Janela, string][] = [["anterior", "15 a 28 dias antes"], ["recente", "14 dias antes"], ["exposicao", "na exposição"]];
+const JANELAS: [Janela, string][] = [["anterior", "15 a 28 dias antes"], ["recente", "14 dias antes"], ["trinta", "30 dias antes"], ["exposicao", "na exposição"]];
 const r2 = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function Grupo<T extends string>({ nome, opcoes, valor, onChange }: { nome: string; opcoes: [T, string][]; valor: T; onChange: (v: T) => void }) {
@@ -66,7 +66,7 @@ export default function Relacoes() {
       <section class="cartao" aria-label="Dispersão"><h2>{nomeCtx[0].toUpperCase() + nomeCtx.slice(1)} {atual} × {nomeInd}</h2><small>Cada ponto é um ciclo. Os eixos mostram a diferença para o esperado naquele ciclo do ano</small>
         {calc.pontos.length ? <Dispersao pontos={calc.pontos} rotuloX={`${nomeCtx} acima ou abaixo do esperado (${unidade})`} rotuloY={`${nomeInd} acima ou abaixo`} descricao={`Dispersão de ${nomeCtx} e ${nomeInd} em ${calc.sel.nome}`} /> : <p class="vazio">Sem ciclos suficientes.</p>}</section>
       <section class="cartao" aria-label="Comparação das janelas"><h2>Qual janela anda mais junto?</h2><small>Correlação de Spearman (r), de −1 a +1, com intervalo de 95%. Intervalo que cruza o zero não mostra sinal claro</small><Intervalos linhas={calc.por.map((p) => ({ nome: p.nome, a: p.a, ativa: p.chave === janela }))} />
-        <p class="fonte">Foram testadas 3 janelas por contexto, então um sinal isolado pode surgir por acaso. Ciclos vizinhos também se parecem, o que torna o intervalo otimista.</p></section>
+        <p class="fonte">Foram testadas 4 janelas por contexto, então um sinal isolado pode surgir por acaso. Ciclos vizinhos também se parecem, o que torna o intervalo otimista.</p></section>
     </div>
     <section class="cartao" aria-label="Por distrito"><h2>O padrão se repete nos distritos?</h2><small>r de {nomeCtx} e {nomeInd}, sem sazonalidade. Em negrito, intervalo sem cruzar o zero. O contexto usado é o de Recife em todos os distritos</small>
       <div class="rolavel" tabIndex={0} role="region" aria-label="Associação por distrito"><table><caption class="sr-only">Correlação por distrito e janela</caption><thead><tr><th scope="col">Distrito</th>{JANELAS.map(([k, n]) => <th scope="col" class="n" key={k}>{n}</th>)}</tr></thead><tbody>{calc.distritos.map(({ t, v }) => <tr key={t.id}><th scope="row">{t.nome}</th>{v.map((a, i) => <td class="n" key={i}>{!a ? "—" : temSinal(a) ? <b>{r2(a.r)}</b> : r2(a.r)}</td>)}</tr>)}</tbody></table></div></section>
