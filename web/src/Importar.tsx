@@ -14,6 +14,22 @@ const FONTES = [
 const NOMES_FILA: Record<string, string> = { apac: "APAC", openmeteo: "Open-Meteo", compesa: "Compesa", infodengue: "InfoDengue" };
 const ROTULO: Record<string, string> = { na_fila: "Na fila", rodando: "Rodando", concluida: "Concluída", concluida_com_erros: "Concluída com erros", falha: "Falha", cancelando: "Cancelando", cancelada: "Cancelada", pendente: "Pendente", sucesso: "Concluída", ignorada: "Ignorada" };
 const ATIVOS = ["na_fila", "rodando", "cancelando"];
+const filaAtiva = (x: any) => Number(x?.fila?.pendentes ?? 0) + Number(x?.fila?.rodando ?? 0) > 0;
+const encerrada = (s: string) => ["concluida", "concluida_com_erros", "sucesso"].includes(s);
+
+// A importação termina ao enfileirar. Enquanto a fila não acabar, os dados ainda não chegaram.
+function situacao(x: any): { classe: string; rotulo: string } {
+  if (encerrada(x.status) && filaAtiva(x)) return Number(x.fila.rodando) ? { classe: "rodando", rotulo: "Processando fila" } : { classe: "na_fila", rotulo: "Na fila" };
+  if (encerrada(x.status) && Number(x.fila?.falhas)) return { classe: "concluida_com_erros", rotulo: "Fila com falhas" };
+  if (encerrada(x.status) && Number(x.fila?.cancelados)) return { classe: "concluida_com_erros", rotulo: "Fila cancelada" };
+  return { classe: x.status, rotulo: ROTULO[x.status] };
+}
+
+function Estado({ item }: { item: any }) {
+  const s = situacao(item);
+  return <span class={`estado ${s.classe}`}>{s.rotulo}</span>;
+}
+
 const hojeLocal = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 export default function Importar() {
@@ -43,7 +59,9 @@ export default function Importar() {
         const d = await api(`/api/v1/importacoes/${sel}`);
         if (!vivo) return;
         setDet(d);
-        if (ATIVOS.includes(d.status)) t = window.setTimeout(ciclo, 1500); else { atualizarMunicipios(); carregar(); }
+        if (ATIVOS.includes(d.status)) t = window.setTimeout(ciclo, 1500);
+        else if (filaAtiva(d)) { carregar(); t = window.setTimeout(ciclo, 5000); }
+        else { atualizarMunicipios(); carregar(); }
       } catch (e: any) { if (vivo) setErro(e.message); }
     };
     ciclo();
@@ -65,7 +83,9 @@ export default function Importar() {
 
   const etapas: any[] = det?.lista ?? [];
   const feitas = etapas.filter((x) => ["sucesso", "falha", "ignorada"].includes(x.status)).length;
-  const pct = etapas.length ? Math.round((feitas / etapas.length) * 100) : 0;
+  const lotes = Number(det?.fila?.total ?? 0);
+  const lotesFeitos = Number(det?.fila?.concluidos ?? 0);
+  const pct = lotes ? Math.round((lotesFeitos / lotes) * 100) : etapas.length ? Math.round((feitas / etapas.length) * 100) : 0;
   const avisos = [
     fontes.includes("infodengue") && ini >= "2024-03-01" ? "Zika não tem dados de Recife após a semana 7 de 2024." : null,
     territorio.modo === "pe" ? "Pernambuco inteiro é uma carga longa. Comece por um período curto." : null,
@@ -102,16 +122,17 @@ export default function Importar() {
         {!det ? <p class="vazio">Nenhuma importação selecionada.</p> : <>
           <div class="cab">
             <div><h2>Importação #{det.id}</h2><small title={det.municipios?.join(", ")}>{det.municipio} · {dataBR(det.data_inicial)} a {dataBR(det.data_final)}</small></div>
-            <span class={`estado ${det.status}`}>{ROTULO[det.status]}</span>
+            <Estado item={det} />
           </div>
           <div class="progresso" role="progressbar" aria-label="Progresso da importação" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
-          <p class="sub">{feitas} de {etapas.length} etapas · {num(det.gravadas, 0)} linhas novas ou alteradas</p>
+          <p class="sub">{lotes ? `${num(lotesFeitos, 0)} de ${num(lotes, 0)} lotes processados · ${num(det.fila.linhas, 0)} linhas coletadas` : `${feitas} de ${etapas.length} etapas · ${num(det.gravadas, 0)} linhas novas ou alteradas`}</p>
+          {filaAtiva(det) && <p class="sub" role="status">Importação registrada. Os dados entram nos painéis quando a fila concluir cada etapa. Acompanhe o ritmo em “Histórico” de cada fonte, logo abaixo.</p>}
           <div class="acoes">
             {["na_fila", "rodando"].includes(det.status) && <button onClick={() => acao("cancelar")}>Cancelar</button>}
             {["falha", "concluida_com_erros", "cancelada"].includes(det.status) && <button onClick={() => acao("retomar")}>Tentar novamente</button>}
           </div>
           <div class="rolavel" tabIndex={0} role="region" aria-label="Etapas da importação"><table><thead><tr><th>Etapa</th><th>Status</th><th class="n">Lidas</th><th class="n">Novas</th></tr></thead>
-            <tbody>{etapas.map((x) => <tr key={x.id} title={x.mensagem ?? ""}><td>{x.descricao}{x.mensagem && <small class={x.status === "sucesso" ? "aviso-linha" : "erro-linha"}>{x.mensagem}</small>}</td><td><span class={`estado ${x.status}`}>{ROTULO[x.status]}</span></td><td class="n">{num(x.linhas_lidas, 0)}</td><td class="n">{num(x.linhas_gravadas, 0)}</td></tr>)}</tbody>
+            <tbody>{etapas.map((x) => <tr key={x.id} title={x.mensagem ?? ""}><td>{x.descricao}{Number(x.fila?.total) ? <small class="aviso-linha">{num(x.fila.concluidos, 0)} de {num(x.fila.total, 0)} lotes</small> : x.mensagem && <small class={x.status === "sucesso" ? "aviso-linha" : "erro-linha"}>{x.mensagem}</small>}</td><td><Estado item={x} /></td><td class="n">{num(x.linhas_lidas, 0)}</td><td class="n">{num(x.linhas_gravadas, 0)}</td></tr>)}</tbody>
           </table></div>
           {det.motor_atual && <ProgressoMotor exec={det.motor_atual} />}
           <details><summary>Log da importação</summary><ul class="log">{det.eventos?.map((v: any) => <li key={v.id} class={v.nivel}><time>{dataHora(v.criado_em)}</time> {v.mensagem}</li>)}</ul></details>
@@ -138,7 +159,7 @@ export default function Importar() {
           </section>;
         })}
         {lista.length > 0 && <details open><summary>Histórico</summary>
-          <ul class="historico">{lista.map((i) => <li key={i.id}><button class={i.id === sel ? "ativo" : ""} onClick={() => setSel(i.id)}><span>#{i.id} · {i.municipio} · {dataBR(i.data_inicial)} a {dataBR(i.data_final)}</span><span class={`estado ${i.status}`}>{ROTULO[i.status]}</span></button></li>)}</ul>
+          <ul class="historico">{lista.map((i) => <li key={i.id}><button class={i.id === sel ? "ativo" : ""} onClick={() => setSel(i.id)}><span>#{i.id} · {i.municipio} · {dataBR(i.data_inicial)} a {dataBR(i.data_final)}</span><Estado item={i} /></button></li>)}</ul>
         </details>}
       </section>
     </div>
