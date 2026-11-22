@@ -65,7 +65,7 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Nenhuma carga de Pernambuco ou de leituras de ovos deve começar sem pedido explícito.
 
-**Próximo passo:** O12, implementar o mapeamento de status. As tarefas O01 a O11 e O38 a O40 estão concluídas.
+**Próximo passo:** O13, criar a simulação completa de importação. As tarefas O01 a O12 e O38 a O40 estão concluídas.
 
 ## 4. Regras de dados
 
@@ -150,6 +150,26 @@ O ano foi corrigido em **11.029** datas: 4.015 em 2024 e 7.014 em 2025. Em 2026,
 | Não aparece | Palheta extraviada | `palheta_extraviada`, somente nos registros novos do app |
 | Não aparece | OVT seca | `ovt_seca` |
 | REC, REC-2025, REC-2026 | Palheta recuperada | `recuperada`. Com ovos, a contagem fica no ciclo da linha da planilha |
+
+Resultado da simulação em **138.691 registros** de armadilha por ciclo:
+
+| Destino | Registros | Exemplo |
+|---|---:|---|
+| Aceito | 137.647 | Leitura, fechado, recusado, desocupado ou extraviada |
+| Aceito com alerta | 1.031 | Recuperada sem contagem, leitura sem data ou observação fora da legenda |
+| Pendência | 13 | Status contraditório ou registro sem contagem |
+
+| Ano | Examinadas | Positivas | IPO | IDO | IDV |
+|---|---:|---:|---:|---:|---:|
+| 2024 | 50.298 | 49.685 | 98,78% | 198,06 | 195,64 |
+| 2025 | 50.404 | 49.711 | 98,63% | 232,19 | 229,00 |
+| 2026, ciclos 1 a 12 | 29.462 | 28.966 | 98,32% | 203,96 | 200,52 |
+
+- São **130.164 leituras válidas**. As 130.168 contagens originais perdem 5 com status contraditório e ganham 1 gravada como texto (`646.`).
+- Fechado ou extraviado **com ovos** vai para pendência. A contagem fica preservada, mas não entra nos indicadores até a revisão.
+- Observação fora da legenda, como `+` ou um número, **não invalida a contagem**. Ela segue com alerta.
+- As 1.009 recuperadas sem contagem ficam fora do denominador e aparecem em perdas.
+- Os indicadores anuais são conferência da simulação. A conciliação oficial com os consolidados é a O14.
 
 `QT` é o **quarteirão**.
 
@@ -410,11 +430,11 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 | O40 | **Subir os arquivos históricos da GEVACZ para o object storage** | `feat/gevacz-bronze` | Concluída: 961 arquivos e 709 conteúdos únicos, em área privada, com manifesto, hash e releitura |
 | O10 | Implementar leitores e normalização de IDs e coordenadas | `feat/gevacz-leitores` | Concluída: leem do RustFS e reproduzem 2.871 armadilhas, 3.149 códigos, 130.168 leituras e 2.871 posições em simulação |
 | O11 | Implementar a correção de datas | `feat/gevacz-datas` | Concluída: 131.178 datas tratadas em simulação, 99,87% utilizáveis e original preservado |
-| O12 | Implementar o mapeamento de status | `feat/gevacz-status` | Todo status tem destino ou pendência |
+| O12 | Implementar o mapeamento de status | `feat/gevacz-status` | Concluída: 138.691 registros com destino, 130.164 leituras válidas e 13 pendências |
 | O13 | Criar a simulação de importação | `feat/gevacz-simulacao` | Relatório completo sem gravar em tabelas finais |
 | O14 | Conciliar com os consolidados | `analise/gevacz-conciliacao` | Diferenças explicadas por bairro e ciclo |
 | O41 | Orquestrar o ETL completo no Prefect | `feat/gevacz-etl` | Executa sozinho do RustFS às tabelas, com simulação, idempotência, pendências e decisões manuais preservadas |
-| O15 | **Carregar as leituras pelo ETL, com autorização** | `feat/gevacz-carga` | 130.168 leituras com origem rastreável e carga idempotente |
+| O15 | **Carregar as leituras pelo ETL, com autorização** | `feat/gevacz-carga` | 130.164 leituras válidas e pendências com origem rastreável, em carga idempotente |
 | O16 | Importar as EDLs | `feat/gevacz-edls` | Detalhe conciliado com o resumo da planilha (379 locais e 1.431 unidades) por DS, sem inventar datas de instalação ou retirada |
 
 ### Fase 3. Processamento
