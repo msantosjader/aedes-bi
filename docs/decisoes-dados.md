@@ -290,3 +290,8 @@ Um bairro está em **elevação sustentada** quando o IDO fica pelo menos 25% ac
 - A regra está em `gold.v_ovt_situacao`.
 - Foi escolhida por teste no histórico, porque a variação mediana do IDO entre ciclos é de 29% nos bairros.
 - É um critério de priorização do projeto, não uma meta oficial, e deve ser validado com a GEVACZ.
+
+## Categorias de EDL (22/11/2026)
+
+Os nomes seguem a apresentação “Estações Disseminadoras 2026” da GEVACZ: **Pontos Estratégicos, Unidades de Saúde (PA), demais Unidades de Saúde e Outros Equipamentos**. O nome “Unidades de saúde e apoio”, criado no painel, foi corrigido. O resumo da GEVACZ continua com pequenas diferenças de contagem, registradas no planejamento.
+

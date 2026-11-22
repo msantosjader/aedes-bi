@@ -84,6 +84,8 @@ func (a *App) rotasDemo(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/demo/ciclos/{id}/fechar", comDemo(a.demoFechar))
 	m.HandleFunc("POST /api/v1/demo/ciclos/{id}/reabrir", comDemo(a.demoReabrir))
 	m.HandleFunc("POST /api/v1/demo/eventos", comDemo(a.demoEventos))
+	m.HandleFunc("GET /api/v1/demo/ciclos/{id}/bairros", comDemo(a.demoBairros))
+	m.HandleFunc("GET /api/v1/demo/ciclos/{id}/rota/{bairro}", comDemo(a.demoRota))
 }
 
 func (a *App) demoEstado(w http.ResponseWriter, r *http.Request) {
@@ -111,16 +113,25 @@ func (a *App) demoAbrir(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(ctx)
 	var id int
-	err = tx.QueryRow(ctx, `WITH h AS (SELECT (now() AT TIME ZONE 'America/Recife')::date d)
-	  INSERT INTO demo.ciclo (ano, numero, instalacao, coleta)
-	  SELECT extract(year FROM d)::int,
-	         COALESCE((SELECT max(numero) FROM demo.ciclo WHERE ano = extract(year FROM d)::int), 0) + 1, d, d + 14 FROM h
-	  RETURNING id`).Scan(&id)
+	if _, err = tx.Exec(ctx, `SELECT demo.sincronizar_armadilhas()`); err != nil {
+		erroDB(w, err)
+		return
+	}
+	// Abre o próximo ciclo oficial ainda sem dados, com as datas do calendário.
+	err = tx.QueryRow(ctx, `INSERT INTO demo.ciclo (ano, numero, instalacao, coleta, vig_ciclo_id)
+	  SELECT c.ano, c.numero, c.instalacao_prevista, c.coleta_prevista, c.id FROM vig.ciclo c
+	  WHERE c.municipio_ibge = '2611606' AND c.status = 'aguardando_dados'
+	    AND NOT EXISTS (SELECT 1 FROM demo.ciclo d WHERE d.vig_ciclo_id = c.id)
+	  ORDER BY c.ano, c.numero LIMIT 1 RETURNING id`).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		erro(w, 409, "não há próximo ciclo no calendário")
+		return
+	}
 	if err != nil {
 		erroDB(w, err)
 		return
 	}
-	if _, err = tx.Exec(ctx, `INSERT INTO demo.palheta (ciclo_id, armadilha_id) SELECT $1, id FROM demo.armadilha`, id); err != nil {
+	if _, err = tx.Exec(ctx, `INSERT INTO demo.palheta (ciclo_id, armadilha_id) SELECT $1, id FROM demo.armadilha WHERE vig_armadilha_id IS NOT NULL`, id); err != nil {
 		erroDB(w, err)
 		return
 	}
@@ -269,6 +280,38 @@ func (a *App) demoReabrir(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	responderJSON(w, map[string]string{"status": "aberto"})
+}
+
+// demoBairros lista os bairros do ciclo, para o celular baixar só a rota necessária.
+func (a *App) demoBairros(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil || id <= 0 {
+		erro(w, 400, "ciclo inválido")
+		return
+	}
+	a.lista(w, r, `SELECT x.bairro_id id, x.bairro nome, x.ds, count(*) armadilhas FROM demo.palheta p
+	  JOIN demo.armadilha x ON x.id = p.armadilha_id WHERE p.ciclo_id = $1 AND x.bairro_id IS NOT NULL
+	  GROUP BY 1, 2, 3 ORDER BY 3, 2`, id)
+}
+
+// demoRota entrega um bairro com posição, contorno leve e as últimas contagens de cada armadilha.
+func (a *App) demoRota(w http.ResponseWriter, r *http.Request) {
+	id, err1 := strconv.Atoi(r.PathValue("id"))
+	bairro, err2 := strconv.Atoi(r.PathValue("bairro"))
+	if err1 != nil || err2 != nil || id <= 0 || bairro <= 0 {
+		erro(w, 400, "rota inválida")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	a.jsonSQL(w, r, `SELECT json_build_object(
+	  'contorno', (SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(b.geom, 0.00012), 5)::json FROM ref.bairro b WHERE b.id = $2),
+	  'palhetas', COALESCE((SELECT json_agg(t ORDER BY t.ordem) FROM (
+	    SELECT p.id, p.codigo, p.ds, p.bairro, p.bairro_id, p.ordem, p.quarteirao, p.logradouro, p.numero, p.tipo_imovel,
+	           round(p.lat::numeric, 6) lat, round(p.lon::numeric, 6) lon, p.confianca, p.situacao,
+	           COALESCE((SELECT json_agg(h ORDER BY h.ano DESC, h.ciclo DESC) FROM (
+	             SELECT g.ano, g.ciclo, g.n_ovos ovos, g.situacao, g.recuperada, g.examinada FROM gold.ovt_palheta_ciclo g
+	             WHERE g.armadilha_id = p.vig_armadilha_id ORDER BY g.ano DESC, g.ciclo DESC LIMIT 6) h), '[]') historico
+	    FROM demo.v_palheta p WHERE p.ciclo_id = $1 AND p.bairro_id = $2) t), '[]'))::text`, id, bairro)
 }
 
 func responderJSON(w http.ResponseWriter, v any) {

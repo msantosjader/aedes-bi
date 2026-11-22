@@ -175,9 +175,11 @@ O plano, as regras e as tarefas estão em [planejamento de ovitrampas](planejame
 - Relatórios com dados operacionais ficam em `base/ovitrampas/`, fora do Git.
 - Os schemas `stg`, `org` e `vig` podem conter dados pessoais e não devem ser expostos em painéis abertos.
 
-## Operação do ciclo em demonstração
+## Operação do ciclo sem login
 
-A operação foi construída para demonstrar o fluxo completo **sem login**. Ela usa o schema `demo`, com 30 armadilhas fictícias, e não lê nem grava cadastro, leitura ou indicador da GEVACZ. A única leitura de dados reais é o percentil 99 de ovos em `gold`, usado no alerta de valor atípico.
+A operação usa o **cadastro real** das 2.871 armadilhas, só para leitura, e abre o próximo ciclo do calendário oficial. O app de campo mostra mapa do bairro, posição exata, distância pelo GPS e as 6 últimas contagens. **Os registros ficam no schema `demo` e não entram em `vig`, `gold` nem nos painéis.** A publicação oficial só será ligada com login. O ciclo fictício de teste ficou guardado como “descartado”.
+
+Datas são sempre dd/mm/aaaa. O app de campo usa campo próprio, porque o seletor nativo do navegador segue o idioma do aparelho.
 
 ```bash
 OPERACAO_DEMO=1 docker compose up -d --no-deps app
