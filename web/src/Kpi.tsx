@@ -15,6 +15,9 @@ type Props = {
   serie?: (number | null)[];
   principal?: boolean;
   aviso?: string;
+  nota?: string;
+  /** Para percentuais: compara em pontos percentuais, com limite próprio de estabilidade. */
+  emPontos?: number;
 };
 
 const PALAVRA = { alta: "alta", queda: "queda", estavel: "oscilação comum" } as const;
@@ -40,20 +43,23 @@ function Tendencia({ serie }: { serie: (number | null)[] }) {
 }
 
 /** Valor, comparação com sinal, n e tendência. A leitura não depende só da cor. */
-export default function Kpi({ rotulo, valor, casas = 1, unidade, anterior, comparacao, subirE = "neutro", n, nome_n = "armadilhas", serie, principal, aviso }: Props) {
-  const p = variacaoPct(valor, anterior);
-  const d = direcao(p);
+export default function Kpi({ rotulo, valor, casas = 1, unidade, anterior, comparacao, subirE = "neutro", n, nome_n = "armadilhas", serie, principal, aviso, nota, emPontos }: Props) {
+  const temBase = valor !== null && valor !== undefined && anterior !== null && anterior !== undefined;
+  const p = emPontos !== undefined ? (temBase ? valor - anterior : null) : variacaoPct(valor, anterior);
+  const d = emPontos !== undefined ? (p === null ? null : p >= emPontos ? "alta" : p <= -emPontos ? "queda" : "estavel") : direcao(p);
+  const textoVariacao = emPontos !== undefined && p !== null ? `${p > 0 ? "+" : p < 0 ? "−" : ""}${num(Math.abs(p))} p.p.` : formatarVariacao(p);
   const efeito = d === null || d === "estavel" || subirE === "neutro" ? "neutro" : (d === "alta") === (subirE === "pior") ? "piora" : "melhora";
   const semValor = valor === null || valor === undefined;
   const descricao = [
     `${rotulo}: ${semValor ? "sem dado" : `${num(valor, casas)}${unidade ? ` ${unidade}` : ""}`}`,
-    d && comparacao ? `${formatarVariacao(p)} ${comparacao}, ${PALAVRA[d]}` : null,
+    d && comparacao ? `${textoVariacao} ${comparacao}, ${PALAVRA[d]}` : null,
     n !== null && n !== undefined ? `${num(n, 0)} ${nome_n}` : null,
   ].filter(Boolean).join(", ");
   return <section class={`kpi${principal ? " principal" : ""}`} aria-label={descricao}>
     <h3>{rotulo}</h3>
     <p class="kpi-valor">{semValor ? "Sem dado" : num(valor, casas)}{!semValor && unidade && <small> {unidade}</small>}</p>
-    {d && comparacao && <p class={`kpi-variacao ${efeito}`}><i aria-hidden="true">{seta(p as number)}</i> <b>{formatarVariacao(p)}</b> <span>{comparacao}{d === "estavel" ? " · oscilação comum" : ""}</span></p>}
+    {d && comparacao && <p class={`kpi-variacao ${efeito}`}><i aria-hidden="true">{seta(p as number)}</i> <b>{textoVariacao}</b> <span>{comparacao}{d === "estavel" ? " · oscilação comum" : ""}</span></p>}
+    {nota && <p class="kpi-variacao">{nota}</p>}
     {serie && <Tendencia serie={serie} />}
     {n !== null && n !== undefined && <p class="kpi-n">n = {num(n, 0)} {nome_n}</p>}
     {aviso && <p class="kpi-aviso">{aviso}</p>}

@@ -282,3 +282,11 @@ O contexto é a média do que as palhetas examinadas viveram na janela de exposi
 - **Correção:** o ponto estava errado, então todo o histórico daquele local passa para a posição corrigida.
 - **Mudança:** a armadilha foi movida. A palheta fica no local onde estava ao ser instalada, de acordo com o início do ciclo. Uma mudança registrada com atraso leva para o novo local só as palhetas instaladas a partir da data informada.
 - `vig.ciclo.versao_publicada` sobe apenas quando o conteúdo publicado das palhetas do ciclo muda. Atualizações de chuva, clima ou abastecimento republicam o contexto, mas não mudam essa versão.
+
+## D26. Critério de elevação por território
+
+Um bairro está em **elevação sustentada** quando o IDO fica pelo menos 25% acima da média dos 6 ciclos anteriores no ciclo atual e no anterior, com ao menos 10 palhetas examinadas. Só o ciclo atual acima desse limite é **alta neste ciclo**.
+
+- A regra está em `gold.v_ovt_situacao`.
+- Foi escolhida por teste no histórico, porque a variação mediana do IDO entre ciclos é de 29% nos bairros.
+- É um critério de priorização do projeto, não uma meta oficial, e deve ser validado com a GEVACZ.

@@ -386,3 +386,32 @@ summary { cursor: pointer; font-weight: 500; }
 .forma-ovt, .forma-edl { display: inline-block; flex: none; width: 10px; height: 10px; }
 .forma-ovt { background: #05234b; border: 1px solid #fff; border-radius: 50%; outline: 1px solid var(--texto2); }
 .forma-edl { background: #ffc20e; border: 1px solid #05234b; transform: rotate(45deg) scale(.85); }
+
+/* Visão Geral: conclusão, evidência, ressalva e ação. */
+.pagina.vigilancia { grid-template-columns: minmax(0, 1fr); max-width: 1400px; }
+.vig-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.vig-topo h1 { max-width: 920px; font-size: 25px; line-height: 1.22; letter-spacing: -.01em; }
+.vig-sobre { margin: 0 0 5px; color: var(--texto2); font-size: 12px; } .vig-sub { max-width: 920px; margin: 7px 0 0; color: var(--texto2); font-size: 15px; }
+.vig-ciclo { flex: none; display: flex; gap: 4px; } .vig-ciclo button { width: 34px; padding: 0; font-size: 17px; }
+.vig-corpo { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 14px; align-items: stretch; }
+.vig-mapa { min-width: 0; padding-bottom: 12px; } .vig-mapa .cab { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.vig-voltar { align-self: flex-start; min-height: 28px; font-size: 12px; }
+.vig-mapa-corpo { position: relative; height: 500px; border-radius: 6px; overflow: hidden; } .vig-mapa-corpo .mapa { position: absolute; inset: 0; }
+.vig-legenda { position: absolute; left: 8px; bottom: 26px; display: grid; gap: 4px; padding: 7px 9px; background: var(--superficie); border-radius: 6px; box-shadow: 0 1px 5px #0004; font-size: 12px; }
+.vig-prioridades { min-width: 0; max-height: 590px; } .vig-prioridades ol { flex: 1; min-height: 0; display: grid; align-content: start; gap: 3px; margin: 7px 0 0; padding: 0; overflow: auto; list-style: none; }
+.vig-prioridades li button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nome numero" "selo numero"; gap: 1px 10px; padding: 6px 8px; background: transparent; border: 1px solid var(--borda); border-left-width: 4px; text-align: left; }
+.vig-prioridades li.sustentada button { border-left-color: #b13f0c; } .vig-prioridades li.atencao button { border-left-color: #f0a468; } .vig-prioridades li.selecionado button { border-color: var(--destaque); }
+.vig-prioridades .nome { grid-area: nome; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 7px; min-width: 0; } .vig-prioridades .nome small { font-size: 11px; }
+.selo-situacao { grid-area: selo; color: var(--texto2); font-size: 12px; } .selo-situacao i { color: var(--laranja-t); font-style: normal; font-size: 10px; }
+.vig-prioridades .numero { grid-area: numero; display: grid; justify-items: end; align-content: center; font-variant-numeric: tabular-nums; } .vig-prioridades .numero b { font-size: 16px; } .vig-prioridades .numero small { font-size: 11px; white-space: nowrap; }
+.vig-duas { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 14px; } .vig-duas.iguais { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vig-evolucao { min-width: 0; } .vig-evolucao svg { width: 100%; height: auto; display: block; margin-top: 4px; }
+.vig-evolucao text { fill: var(--texto2); font-size: 11px; } .vig-evolucao .grade { stroke: var(--borda); stroke-width: 1; }
+.vig-evolucao .linha { fill: none; stroke: color-mix(in srgb, var(--texto2) 65%, var(--superficie)); stroke-width: 2; stroke-linejoin: round; }
+.vig-evolucao .alvo { fill: transparent; } .vig-evolucao .alvo:hover { fill: color-mix(in srgb, var(--destaque) 25%, transparent); }
+.vig-evolucao .nota circle { fill: var(--superficie); stroke: var(--texto2); stroke-width: 2; } .vig-evolucao .nota text { fill: var(--texto); font-weight: 600; paint-order: stroke; stroke: var(--superficie); stroke-width: 4px; }
+.vig-evolucao .atual circle { fill: var(--destaque); stroke: var(--superficie); stroke-width: 2; } .vig-evolucao .atual text { fill: var(--texto); font-size: 14px; font-weight: 700; }
+.vig-distritos { min-width: 0; } .vig-distritos th[scope=row] { font-weight: 500; text-align: left; }
+.vig-lista { display: grid; gap: 6px; margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+@media (max-width: 1000px) { .vig-corpo, .vig-duas, .vig-duas.iguais { grid-template-columns: minmax(0, 1fr); } .vig-prioridades { max-height: none; } }
+@media (max-width: 640px) { .vig-topo { flex-direction: column; } .vig-topo h1 { font-size: 21px; } .vig-ciclo { width: 100%; } .vig-ciclo select { flex: 1; } .vig-mapa-corpo { height: 400px; } }
