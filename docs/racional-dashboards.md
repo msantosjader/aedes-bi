@@ -360,7 +360,7 @@ Um painel só é concluído quando:
 | V40 | O seletor se chama **Malha, Distritos e Bairros**, porque a malha depende da fonte: hexágonos em chuva e ovitrampas, áreas da Compesa em abastecimento. Substitui o nome “Malha hexagonal” da V30 | Decisão de 22/11/2026 |
 | V41 | Manutenção EDL não classifica atraso enquanto não houver prazo definido | Sem visitas oficiais, “0 atrasados” sugeria que tudo estava em dia |
 | V42 | Ocorrências repetidas ficam em uma visão da aba Ovitrampas, com padrão de 3 ou mais em 12 ciclos | 13% das OVTs somam 70% das ocorrências. Traz endereço, por isso só existe no modo local até haver login |
-| V43 | Visão geral e Ovitrampas explicam IPO, IDO, IDV e Cobertura com fórmula e exemplo do ciclo. Ovitrampas compara oficial e com recuperadas em um resumo de 6 ciclos | Siglas e efeito das recuperadas precisam ser legíveis sem consultar documentação |
+| V43 | Ovitrampas explica IPO, IDO, IDV e Cobertura com fórmula e exemplo do ciclo, e a Visão geral leva até essa explicação por um link. Ovitrampas compara oficial e com recuperadas em um resumo de 6 ciclos | Siglas e efeito das recuperadas precisam ser legíveis sem consultar documentação |
 | V29 | Título afirma o achado sem causa não comprovada. A ação fica em recomendação separada, pois a Big Idea completa exige uma causa que os dados não sustentam | Knaflic (2015), apostila 5.3 e ED2 aula 2 |
 | V21 | Prioridade por dois ciclos 25% acima da própria média recente | Marca 6,7% dos bairros, e 51,9% seguem altos, contra 29,4% sem filtro |
 | V22 | Visão Geral em quatro atos: conclusão, evidência, objeção e ação | Apostila 5.3.1 |
