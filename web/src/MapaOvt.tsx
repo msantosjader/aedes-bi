@@ -267,7 +267,7 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
 
   const ind = externo ? { nome: externo.nome, escala: externo.escala, sufixo: externo.rotuloClasse ?? "" } : INDICADORES[indicador];
   return <section class="cartao vig-mapa" aria-label={`Mapa de ${ind.nome}`}>
-    <div class="cab"><div><h2>{titulo}</h2><small>{nivel === "hexagono" ? "Malha hexagonal, 500 m de lado" : distrito ? `Bairros do ${distrito.nome}` : visual === "bairros" ? "Os 94 bairros de Recife" : "Distritos. Selecione um para abrir os bairros"}</small></div><SeletorVisual /></div>
+    <div class="cab"><div><h2>{titulo}</h2><small>{nivel === "hexagono" ? "Hexágonos de 500 m de lado" : distrito ? `Bairros do ${distrito.nome}` : visual === "bairros" ? "Os 94 bairros de Recife" : "Distritos. Selecione um para abrir os bairros"}</small></div><SeletorVisual /></div>
     {comPontos && <SeletorPontos valor={pontos} total={totalPontos} rotuloAcao={raio === undefined ? undefined : `Mostrar raio de ${num(raio, 0)} m`} onChange={(v) => setPontos(!v.ovt && !v.edl ? { ...v, acao: false } : v)} />}
     <div class="vig-mapa-corpo">
       <div ref={alvo} class="mapa" role="application" aria-label={`Mapa de ${ind.nome}. Os valores estão no ranking e nas tabelas desta página.`} />
