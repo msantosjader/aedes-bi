@@ -354,7 +354,7 @@ func (a *App) geo(w http.ResponseWriter, r *http.Request) {
 		  WHERE uf='PE' AND geom IS NOT NULL AND cardinality($1::text[]) >= 0`,
 		"distritos.json": `SELECT d.id::text id, d.nome, ST_SimplifyPreserveTopology(d.geom, 0.0001) g
 		  FROM ref.distrito_sanitario d WHERE d.municipio_ibge = ANY($1::text[])`,
-		"bairros.json": `SELECT b.id::text id, b.nome, b.distrito_id, d.nome distrito, ST_SimplifyPreserveTopology(b.geom, 0.00005) g
+		"bairros.json": `SELECT b.id::text id, COALESCE(b.nome_exibicao, initcap(b.nome)) nome, b.distrito_id, d.nome distrito, ST_SimplifyPreserveTopology(b.geom, 0.00005) g
 		  FROM ref.bairro b JOIN ref.distrito_sanitario d ON d.id = b.distrito_id WHERE b.municipio_ibge = ANY($1::text[])`,
 		"sem_area.json": `WITH m AS (SELECT l.id, ST_MakeValid(l.geom) g FROM ref.limite l WHERE l.id = ANY($1::text[])),
 		  u AS (SELECT p.municipio_ibge id, ST_UnaryUnion(ST_Collect(ST_MakeValid(p.geom))) g

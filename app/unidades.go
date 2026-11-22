@@ -100,7 +100,7 @@ const saidaUnidades = `,
     FROM x GROUP BY 1
   ),
   un AS (
-    SELECT b.id, b.nome, b.distrito_id, d.nome distrito FROM ref.bairro b JOIN ref.distrito_sanitario d ON d.id = b.distrito_id
+    SELECT b.id, COALESCE(b.nome_exibicao, initcap(b.nome)) nome, b.distrito_id, d.nome distrito FROM ref.bairro b JOIN ref.distrito_sanitario d ON d.id = b.distrito_id
     WHERE b.municipio_ibge = '2611606' AND $3::text = 'bairro' AND ($4::int IS NULL OR b.distrito_id = $4::int)
     UNION ALL
     SELECT d.id, d.nome, d.id, d.nome FROM ref.distrito_sanitario d WHERE d.municipio_ibge = '2611606' AND $3::text = 'distrito'

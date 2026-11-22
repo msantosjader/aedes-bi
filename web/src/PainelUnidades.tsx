@@ -9,10 +9,6 @@ export type RespUnidades = {
 
 type Props = { r: RespUnidades | null; distrito: DistritoAberto; destaque: number | null; carregando: boolean; onAbrir: (u: Unidade) => void; onVoltar: () => void; onDestacar: (u: Unidade) => void };
 
-const MINUSCULAS = new Set(["da", "de", "do", "das", "dos", "e"]);
-/** Os nomes oficiais vêm em maiúsculas e sem acento. Distrito mantém a sigla. */
-export const nomeUnidade = (n: string) => /^DS /.test(n) ? n : n.toLowerCase().split(" ").map((p, i) => (i && MINUSCULAS.has(p) ? p : p.charAt(0).toUpperCase() + p.slice(1))).join(" ");
-
 const valorDe = (u: Unidade) => (u.valor === null ? null : Number(u.valor));
 /** Uma casa fixa mantém a coluna alinhada e não faz 1,0 parecer diferente de 0,9 na precisão. */
 const fx = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -30,7 +26,7 @@ export function conclusao(r: RespUnidades, lista: Unidade[]) {
   const tema = r.camada === "chuva" ? "chuva" : r.camada === "temperatura" ? "temperatura média" : "água programada";
   if (validas.length > 1 && empatadas.length === validas.length) return `Os ${validas.length} ${tipo} têm a mesma ${tema}: ${medida}.`;
   const juntar = (x: string[]) => x.length === 1 ? x[0] : `${x.slice(0, -1).join(", ")} e ${x[x.length - 1]}`;
-  const nome = empatadas.length > 3 ? `${empatadas.length} ${tipo}` : juntar(empatadas.map((u) => nomeUnidade(u.nome)));
+  const nome = empatadas.length > 3 ? `${empatadas.length} ${tipo}` : juntar(empatadas.map((u) => u.nome));
   const plural = empatadas.length > 1;
   // A janela pode incluir dias de previsão, e o texto não deve afirmar que já aconteceu.
   const inicio = r.status === "previsto" ? "Com previsão, " : "";
@@ -64,10 +60,10 @@ export default function PainelUnidades({ r, distrito, destaque, carregando, onAb
       <ol class="ranking">
         {lista.map((u) => {
           const v = valorDe(u);
-          const acao = distrito ? `Destacar ${nomeUnidade(u.nome)} no mapa` : `Abrir bairros de ${u.nome}`;
+          const acao = distrito ? `Destacar ${u.nome} no mapa` : `Abrir bairros de ${u.nome}`;
           return <li key={u.id} class={`${v !== null && fx(v) === fx(validos.length ? (crescente ? Math.min(...validos) : Math.max(...validos)) : v) && new Set(validos.map(fx)).size > 1 ? "lider " : ""}${destaque === u.id ? "selecionado" : ""}`}>
-            <button type="button" aria-label={`${nomeUnidade(u.nome)}: ${v === null ? "sem dado" : `${fx(v)} ${r.unidade}`}. ${acao}`} onClick={() => (distrito ? onDestacar(u) : onAbrir(u))}>
-              <span class="nome">{nomeUnidade(u.nome)}</span>
+            <button type="button" aria-label={`${u.nome}: ${v === null ? "sem dado" : `${fx(v)} ${r.unidade}`}. ${acao}`} onClick={() => (distrito ? onDestacar(u) : onAbrir(u))}>
+              <span class="nome">{u.nome}</span>
               <span class="trilho" aria-hidden="true">
                 {v !== null && <u style={{ width: `${(v * 100) / maximo}%` }} />}
                 {m !== null && <em style={{ left: `${(m * 100) / maximo}%` }} />}

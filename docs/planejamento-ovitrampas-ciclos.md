@@ -62,12 +62,12 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 
 ### Relação com o plano de Pernambuco
 
-- As tarefas T30 a T32 estão concluídas, e as migrações deste plano ocupam a faixa `035` a `054`.
+- As tarefas T30 a T32 estão concluídas, e as migrações deste plano ocupam a faixa `035` a `055`.
 - As frentes são independentes. Este plano não depende da T13 nem da carga histórica de Pernambuco (T18 e T19).
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Novas cargas históricas de Pernambuco ou de leituras de ovos exigem pedido explícito.
 
-**Próximo passo:** O47, as camadas opcionais de ovitrampas e EDLs, seguida da O22, a nova Visão Geral. As cargas O15 e O16 e toda a fase de processamento (O17 a O20 e O42) foram concluídas. A carga histórica de chuva, clima e Compesa está na fila. Migrações novas começam na `055`.
+**Próximo passo:** O47, as camadas opcionais de ovitrampas e EDLs, seguida da O22, a nova Visão Geral. As cargas O15 e O16 e toda a fase de processamento (O17 a O20 e O42) foram concluídas. A carga histórica de chuva, clima e Compesa está na fila. Migrações novas começam na `056`.
 
 ## 4. Regras de dados
 
@@ -632,6 +632,7 @@ A O44 criou `ref.hexagono_bairro` e `ref.area_bairro`. O distrito é obtido do b
 - A área `TBLD09` não toca nenhum bairro, por 19 m, e usa o mais próximo. A regra aceita até 250 m e registra a origem como `proximo`.
 - O bairro **PAU FERRO** (DS VII, 0.79 km²) não tem área da Compesa e deve aparecer como “sem dado”, nunca como zero.
 - As relações são refeitas ao recarregar o território e ao atualizar as áreas da Compesa.
+- Os painéis usam `ref.bairro.nome_exibicao`, com acentos. O nome da fonte, em maiúsculas e sem acento, continua intacto e segue como chave do ETL.
 
 ### Dados por distrito e bairro
 

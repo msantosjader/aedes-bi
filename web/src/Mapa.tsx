@@ -14,7 +14,7 @@ import { CURSOR, eixosTempo } from "./grafico";
 import SeletorPeriodo from "./SeletorPeriodo";
 import Serie, { type Selecao } from "./Serie";
 import SeletorVisual from "./SeletorVisual";
-import PainelUnidades, { nomeUnidade, type RespUnidades, type Unidade } from "./PainelUnidades";
+import PainelUnidades, { type RespUnidades, type Unidade } from "./PainelUnidades";
 
 type Camada = "chuva" | "temperatura" | "abastecimento";
 type RespMapa = { estacoes?: Record<string, number>; origens?: Record<string, "apac" | "modelo" | "mista">; entidade: "estacao" | "celula" | "area" | "grade" | "municipio"; com_dados?: string[]; fonte: string; status: string; valores: Record<string, number>; pendentes?: Record<string, number | null>; detalhe?: Record<string, any>; resumo?: any[]; areas?: number; dias?: number };
@@ -154,7 +154,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
           if (id === "uni-distritos") { fecharPopup(); setDistrito({ id: Number(f.id), nome: String((f.properties as any).nome) }); return; }
           setDestaque(Number(f.id));
           const el = document.createElement("div");
-          const titulo = document.createElement("strong"); titulo.textContent = nomeUnidade(String((f.properties as any).nome));
+          const titulo = document.createElement("strong"); titulo.textContent = String((f.properties as any).nome);
           const valor = document.createElement("div"); valor.textContent = u?.valor == null ? "Sem dado" : `${num(u.valor)} ${respUniAtual.current?.unidade ?? ""}`;
           const dist = document.createElement("small"); dist.textContent = String((f.properties as any).distrito);
           el.append(titulo, valor, dist);
