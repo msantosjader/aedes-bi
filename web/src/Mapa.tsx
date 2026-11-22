@@ -542,7 +542,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
           {camada === "abastecimento" && !modoUnidades && <small class="linha-legenda"><i class="hachura" /> fora das áreas da Compesa</small>}
         </div>
       </div>
-      <aside class="painel" ref={painel}>
+      <aside class="painel" ref={painel} tabIndex={0} aria-label="Detalhes do mapa">
         <div class="painel-topo">
           <h1>{dataBR(dia)}</h1>
         </div>

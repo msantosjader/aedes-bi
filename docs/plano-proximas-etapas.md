@@ -30,7 +30,7 @@ Atualizado em 22/11/2026, ao fim da execução autônoma.
 | O60, cobertura da rede | Resposta da GEVACZ. O aviso no painel já existe |
 | O61, critério de elevação | Muda a priorização e depende da GEVACZ |
 | O49, Relações | **Estudo interno** em `metodologia-relacoes.md`. Fila concluída e análise repetida em 22/11/2026. O app mostra só “em estudo”; falta validar prazos com a GEVACZ |
-| O50, acessibilidade | `axe-core` adotado. Faltam corrigir as 3 regras da primeira auditoria e o teste com pessoas |
+| O50, acessibilidade | Auditoria automática sem problemas. Falta o teste com pessoas |
 | O51, casos por bairro | **Adiada por decisão do responsável (22/11/2026):** a base demora a ser atualizada. Ver a nota na Etapa 3 |
 | O26 e versão real de O28 a O34, O43, O63 e O64 | Perfis, login e LGPD. Também falta o nº de ordem da ficha no modelo |
 | O35 a O37, implantação | Depende da operação real, de HTTPS e de teste em celular físico |
@@ -234,15 +234,9 @@ Registradas em 22/11/2026, **sem efeito por enquanto**. As respostas viram um tr
 
 ### Acessibilidade (O50)
 
-`axe-core` adotado em 22/11/2026. Rodar com `node web/scripts/auditar-acessibilidade.mjs`, que analisa 25 telas em tema claro e escuro, no desktop e no celular, sem gravar dados. Primeira rodada: 3 regras a corrigir.
+`axe-core` adotado em 22/11/2026. Rodar com `node web/scripts/auditar-acessibilidade.mjs`, que analisa 25 telas em tema claro e escuro, no desktop e no celular, sem gravar dados. **Resultado atual: nenhum problema automático nas 100 análises**, depois de corrigir o acesso por teclado às áreas roláveis, o controle aninhado no mapa do Painel do ciclo e o contraste de botões e etiquetas.
 
-| Regra | Onde |
-|---|---|
-| Área rolável sem acesso por teclado | EDLs, InfoDengue, Processamento e Qualidade |
-| Controle interativo dentro de outro | Mapa do Painel do ciclo |
-| Contraste de cor insuficiente | Importar, e botões primários no tema escuro (Visão geral e Ciclos) |
-
-O teste dos 5 segundos com pessoas de fora do projeto continua pendente.
+A ferramenta não cobre tudo: leitor de tela e uso real ainda precisam de teste humano. O teste dos 5 segundos com pessoas de fora do projeto continua pendente.
 
 ## 6. Regras que seguem valendo
 

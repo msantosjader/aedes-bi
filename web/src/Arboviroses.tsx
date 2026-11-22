@@ -166,7 +166,7 @@ export default function Arboviroses({ meta }: { meta: MetaAnalise | null }) {
           </div>
         </div>
       </section>
-      <aside class="painel">
+      <aside class="painel" tabIndex={0} aria-label="Detalhes do InfoDengue">
         <div class="painel-topo">
           <h1>{dia ? rotuloNumeroSemana(dia) : "InfoDengue"}</h1>
         </div>

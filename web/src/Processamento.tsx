@@ -104,7 +104,7 @@ export default function Processamento() {
       <section class="cartao">
         <h2>O que este interruptor muda</h2>
         <p class="sub">O interruptor vale para o controle de qualidade (QC), a superfície de chuva, as horas diárias da Compesa, o consolidado do InfoDengue e o clima diário. Os resultados sempre voltam ao Postgres, de onde o painel lê.</p>
-        <div class="rolavel"><table><caption class="sr-only">Tecnologia usada em cada etapa</caption>
+        <div class="rolavel" tabIndex={0} role="region" aria-label="Tecnologia usada em cada etapa"><table><caption class="sr-only">Tecnologia usada em cada etapa</caption>
           <thead><tr><th scope="col">Etapa</th><th scope="col">Quem executa</th><th scope="col">Muda com o interruptor?</th></tr></thead>
           <tbody>
             <tr><td>Coleta de APAC, Compesa, Open-Meteo e InfoDengue</td><td>Python + Prefect</td><td>Não</td></tr>
@@ -128,7 +128,7 @@ export default function Processamento() {
           <h2>Progresso do último processamento</h2>
           {exec ? <ProgressoMotor exec={exec} /> : <p class="vazio">Nenhum processamento registrado. Clique em Processar agora.</p>}
           {d?.execucoes?.length > 0 && <details><summary>Histórico</summary>
-            <div class="rolavel"><table><thead><tr><th>Quando</th><th>Etapa</th><th>Motor</th><th>Status</th><th class="n">Linhas</th><th class="n">Tempo</th></tr></thead>
+            <div class="rolavel" tabIndex={0} role="region" aria-label="Execuções recentes"><table><thead><tr><th>Quando</th><th>Etapa</th><th>Motor</th><th>Status</th><th class="n">Linhas</th><th class="n">Tempo</th></tr></thead>
               <tbody>{d.execucoes.map((x: any) => <tr key={x.id}><td>{dataHora(x.iniciado_em)}</td><td>{nomeEtapa(x.etapa)}</td><td>{nomeMotor(x.motor, x.etapa)}</td><td>{x.status}</td><td class="n">{num(x.linhas, 0)}</td><td class="n">{x.segundos != null ? `${num(x.segundos)} s` : "—"}</td></tr>)}</tbody></table></div>
           </details>}
         </section>
@@ -137,7 +137,7 @@ export default function Processamento() {
       <section class="cartao">
         <h2>Quando vale ligar?</h2>
         <p class="sub">Hoje, deixe desligado. O PySpark passa a compensar por volta de 4 milhões de linhas, como ao incluir vários municípios.</p>
-        <div class="rolavel"><table><caption class="sr-only">Tempo de processamento por volume</caption>
+        <div class="rolavel" tabIndex={0} role="region" aria-label="Tempo de processamento por volume"><table><caption class="sr-only">Tempo de processamento por volume</caption>
           <thead><tr><th scope="col">Linhas processadas</th><th scope="col" class="n">PySpark</th><th scope="col" class="n">Postgres</th><th scope="col">Mais rápido</th></tr></thead>
           <tbody>{MEDICOES.map((m) => <tr key={m[0]}><td>{m[0]}</td><td class="n">{m[1]}</td><td class="n">{m[2]}</td><td>{m[3]}</td></tr>)}</tbody></table></div>
       </section>

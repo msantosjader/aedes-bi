@@ -73,7 +73,7 @@ function MapaFases({ lista, edls, enquadramento, onPonto }: { lista: PalhetaFase
   useEffect(() => { if (pronto.current) mapa.current.getSource("p").setData(dados()); }, [lista]);
   useEffect(() => { if (pronto.current) enquadrar(); }, [enquadramento]); // A atualização automática não mexe no zoom.
   useEffect(() => { if (pronto.current) mapa.current.getSource("edl").setData(dadosEdl()); }, [edls]);
-  return <div ref={alvo} class="op-mapa-fases" role="img" aria-label="Mapa das palhetas por fase" />;
+  return <div ref={alvo} class="op-mapa-fases" role="application" aria-label="Mapa das palhetas por fase" />;
 }
 
 type DicaFases = { x: number; topo?: number; base?: number; nome: string; total: number; ativa: string; fases: { k: string; nome: string; cor: string; v: number }[] };
