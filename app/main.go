@@ -52,6 +52,7 @@ func main() {
 	}
 	a := &App{db: db, s3: s3, bucket: os.Getenv("S3_BUCKET"), prefect: strings.TrimRight(os.Getenv("PREFECT_API_URL"), "/")}
 	m := http.NewServeMux()
+	a.rotasDemo(m)
 	m.HandleFunc("GET /api/v1/meta", a.meta)
 	m.HandleFunc("GET /api/v1/mapa/{camada}/{data}", a.mapa)
 	m.HandleFunc("GET /api/v1/unidades/{camada}/{data}", a.unidades)
@@ -99,6 +100,25 @@ func main() {
 	m.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			erro(w, 404, "rota não encontrada")
+			return
+		}
+		if r.URL.Path == "/campo" || r.URL.Path == "/campo.html" || r.URL.Path == "/campo-sw.js" || r.URL.Path == "/campo.webmanifest" {
+			// O app de campo precisa enxergar versões novas, então estes arquivos não ficam em cache longo.
+			w.Header().Set("Cache-Control", "no-cache")
+			if r.URL.Path == "/campo" || r.URL.Path == "/campo.html" {
+				conteudo, err := fs.ReadFile(sub, "campo.html")
+				if err != nil {
+					http.NotFound(w, r)
+					return
+				}
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				w.Write(conteudo)
+				return
+			}
+			if strings.HasSuffix(r.URL.Path, ".js") {
+				w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+			}
+			arquivos.ServeHTTP(w, r)
 			return
 		}
 		if _, err := fs.Stat(sub, strings.TrimPrefix(r.URL.Path, "/")); err != nil || r.URL.Path == "/" {

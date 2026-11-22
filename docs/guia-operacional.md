@@ -174,3 +174,48 @@ O plano, as regras e as tarefas estão em [planejamento de ovitrampas](planejame
 - Faça backup completo do banco antes da primeira carga, porque leituras e histórico não podem ser apagados.
 - Relatórios com dados operacionais ficam em `base/ovitrampas/`, fora do Git.
 - Os schemas `stg`, `org` e `vig` podem conter dados pessoais e não devem ser expostos em painéis abertos.
+
+## Operação do ciclo em demonstração
+
+A operação foi construída para demonstrar o fluxo completo **sem login**. Ela usa o schema `demo`, com 30 armadilhas fictícias, e não lê nem grava cadastro, leitura ou indicador da GEVACZ. A única leitura de dados reais é o percentil 99 de ovos em `gold`, usado no alerta de valor atípico.
+
+```bash
+OPERACAO_DEMO=1 docker compose up -d --no-deps app
+```
+
+Sem essa variável, a API responde 404 e a seção Operação some do menu. **Não exponha este modo fora da máquina local.**
+
+**Roteiro:**
+
+1. Em **Ciclos**, abra um ciclo. As palhetas são geradas e as fichas podem ser impressas.
+2. Em `/campo`, registre as visitas. O app funciona sem internet e envia quando houver conexão.
+3. Em **Laboratório**, digite as contagens. Enter vai para a próxima palheta.
+4. Em **Conferência**, revise os valores atípicos e devolva com motivo, se preciso.
+5. Em **Pendências**, resolva registros divergentes. A decisão entra como novo registro.
+6. Em **Ciclos**, feche o ciclo. IPO, IDO e IDV são calculados com as funções oficiais, e recuperadas ficam fora (D20).
+7. Para corrigir, reabra com motivo. A versão anterior do resultado é preservada.
+
+**App de campo, medido em 22/11/2026:** cerca de 12 KB sem compressão, abertura em 2,3 s na primeira vez e 0,2 s nas seguintes em 3G lento simulado (400 ms de latência e 50 KB/s). Com o servidor desligado, o app abriu, guardou 3 registros, manteve-os após recarregar e os enviou ao reconectar, sem duplicar. **Ainda não foi testado em celular físico.**
+
+**Limite importante:** em celular, instalação e offline exigem **HTTPS**. Pelo endereço `http://IP-da-máquina:8080` o navegador não ativa o service worker. Para demonstrar em um aparelho, é preciso um acesso HTTPS, e isso exige decidir como proteger a demonstração.
+
+### Campos das fichas no modelo real (O62)
+
+| Campo da ficha | Destino em `vig` |
+|---|---|
+| Ciclo, bairro, DS | `palheta.ciclo_id`, `local_versao.bairro_id`, distrito do bairro |
+| Supervisor e matrícula | `armadilha_responsavel.supervisor_id` |
+| Agente e matrícula | `armadilha_responsavel.pessoa_id`, `visita.agente_id` |
+| Data da visita ou do recolhimento | `visita.data` |
+| Armadilha | `armadilha.codigo` |
+| QT, logradouro, número, tipo do imóvel | `local_versao` |
+| Visitado, fechado, recusado | `visita.resultado` |
+| Observações 1 a 4 | `palheta.situacao`, `palheta.recuperada`, `visita.observacao` |
+| Ciclo recuperado | `palheta.ciclo_recuperacao_id` |
+| Nº de ovos, data da leitura, laboratorista | `leitura.n_ovos`, `leitura.lida_em`, `leitura.tecnico_id` |
+| Alterações de endereço | Nova versão em `local_versao` |
+| Total | Calculado |
+| **Nº de ordem** | **Sem campo. Precisa ser criado antes da operação real** |
+
+As tabelas de remessa e aprovação (O30, O31) também só existem na demonstração, de forma simplificada.
+

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05234b">
+<title>Aedes Campo</title>
+<link rel="manifest" href="/campo.webmanifest">
+<link rel="icon" href="/favicon.png">
+<style>
+:root{--f:#f2f5f9;--s:#fff;--t:#05234b;--t2:#4a5f7a;--b:#cfd9e5;--d:#0558b8;--ok:#0d6b4f;--av:#8a4b00;--avf:#fff1dc;--er:#a32d0b;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--f:#071427;--s:#0e2038;--t:#eaf2fb;--t2:#a6b7cc;--b:#2a3f5a;--d:#69adf5;--ok:#62d3ae;--av:#ffc77d;--avf:#3a2a12;--er:#ff9d7f}}
+*{box-sizing:border-box}body{margin:0;background:var(--f);color:var(--t);font:16px/1.4 system-ui,sans-serif}
+header{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;background:#05234b;color:#fff}header b{font-size:17px}#rede{font-size:13px;font-weight:600}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:2;display:grid;grid-template-columns:repeat(3,1fr);background:var(--s);border-top:1px solid var(--b);padding-bottom:env(safe-area-inset-bottom)}nav button{min-height:54px;border:0;background:none;color:var(--t2);font:600 14px system-ui}nav button[aria-current]{color:var(--d);box-shadow:inset 0 3px var(--d)}
+main{max-width:640px;margin:auto;padding:12px 12px 82px}h1{margin:4px 0;font-size:20px}p{margin:6px 0}.sub{color:var(--t2);font-size:14px}.demo{padding:7px 10px;border-radius:6px;background:var(--avf);color:var(--av);font-size:13px}
+.item{display:grid;grid-template-columns:1fr auto;gap:2px 8px;width:100%;margin-top:7px;padding:11px 12px;border:1px solid var(--b);border-left:5px solid var(--b);border-radius:7px;background:var(--s);color:inherit;font:inherit;text-align:left}.item.salvo{border-left-color:var(--av)}.item.env{border-left-color:var(--ok)}.item small{color:var(--t2)}.est{grid-row:span 2;align-self:center;font-size:13px;font-weight:700}.salvo .est{color:var(--av)}.env .est{color:var(--ok)}
+label{display:grid;gap:4px;margin-top:12px;font-weight:600}select,input,textarea{width:100%;min-height:48px;padding:9px;border:1px solid var(--t2);border-radius:6px;background:var(--s);color:var(--t);font:16px system-ui}
+.ops{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:6px}.ops button{min-height:52px;border:1px solid var(--t2);border-radius:7px;background:var(--s);color:var(--t);font:600 15px system-ui}.ops button[aria-pressed=true]{border-color:var(--d);background:var(--d);color:var(--s)}
+.pri,.sec{width:100%;min-height:52px;margin-top:12px;border-radius:7px;font:700 16px system-ui}.pri{border:0;background:var(--d);color:var(--s)}.sec{border:1px solid var(--t2);background:none;color:var(--t)}.pri:disabled{opacity:.5}.err{color:var(--er);font-weight:600}
+:focus-visible{outline:3px solid var(--d);outline-offset:2px}
+</style>
+</head>
+<body><header><b>Aedes Campo</b><span id="rede" role="status"></span></header><main id="tela"></main><nav aria-label="Telas"></nav><script type="module" src="/src/campo/main.ts"></script></body>
+</html>

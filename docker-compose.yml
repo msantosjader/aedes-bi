@@ -99,6 +99,7 @@ services:
       S3_SECRET_KEY: ${S3_SECRET_KEY}
       S3_BUCKET: ${S3_BUCKET}
       PREFECT_API_URL: http://prefect-server:4200/api
+      OPERACAO_DEMO: ${OPERACAO_DEMO:-0}
     ports: ["127.0.0.1:8080:8080"]
 
   deploy:
