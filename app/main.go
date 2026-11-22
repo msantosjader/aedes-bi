@@ -53,7 +53,9 @@ func main() {
 	}
 	a := &App{db: db, s3: s3, bucket: os.Getenv("S3_BUCKET"), prefect: strings.TrimRight(os.Getenv("PREFECT_API_URL"), "/"), auth: carregarAuth()}
 	m := http.NewServeMux()
+	a.garantirAdmin(ctx)
 	a.rotasAcesso(m)
+	a.rotasPessoas(m)
 	a.rotasDemo(m)
 	m.HandleFunc("GET /api/v1/meta", a.meta)
 	m.HandleFunc("GET /api/v1/mapa/{camada}/{data}", a.mapa)

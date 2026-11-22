@@ -43,10 +43,10 @@ var perfisDemo = [][2]string{{"administrador", "Administrador"}, {"gestor", "Ges
 
 // capacidadesPerfil é a matriz de docs/proposta-login-perfis.md. Quem não está aqui não acessa.
 var capacidadesPerfil = map[string][]string{
-	"administrador": {"paineis", "pontos", "ocorrencias", "operacao_ver", "ciclos", "laboratorio", "conferencia", "conferencia_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "config", "sistema_ver", "digitar", "digitar_ovos"},
-	"gestor":        {"paineis", "pontos", "ocorrencias", "operacao_ver", "ciclos", "laboratorio", "conferencia", "conferencia_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "config", "digitar", "digitar_ovos"},
-	"analista":      {"paineis", "pontos", "ocorrencias", "operacao_ver", "conferencia_ver", "pendencias_ver", "edl_ver", "digitar", "digitar_ovos"},
-	"supervisor":    {"paineis", "pontos", "ocorrencias", "operacao_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "digitar", "digitar_ovos"},
+	"administrador": {"paineis", "pontos", "ocorrencias", "operacao_ver", "ciclos", "laboratorio", "conferencia", "conferencia_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "config", "sistema_ver", "digitar"},
+	"gestor":        {"paineis", "pontos", "ocorrencias", "operacao_ver", "ciclos", "laboratorio", "conferencia", "conferencia_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "config", "digitar"},
+	"analista":      {"paineis", "pontos", "ocorrencias", "operacao_ver", "conferencia_ver", "pendencias_ver", "edl_ver", "digitar"},
+	"supervisor":    {"paineis", "pontos", "ocorrencias", "operacao_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "digitar"},
 	"laboratorio":   {"paineis", "operacao_ver", "laboratorio"},
 	"agente":        {"campo", "digitar"},
 	"consulta":      {"paineis"},
@@ -62,10 +62,11 @@ type configAuth struct {
 }
 
 type sessaoAtual struct {
-	ID, UsuarioID int64
-	Email, Perfil string
-	AdminReal     bool
-	Local         bool
+	ID, UsuarioID    int64
+	Email, Perfil    string
+	AdminReal        bool
+	PerfilCadastrado string
+	Local            bool
 }
 
 type chaveContexto struct{}
@@ -138,6 +139,8 @@ func regraRota(metodo, caminho string) []string {
 		return []string{"sistema_real"}
 	case strings.HasPrefix(caminho, "/api/v1/demo/"):
 		return regraDemo(metodo, strings.TrimPrefix(caminho, "/api/v1/demo/"))
+	case caminho == "/api/v1/pessoas" || strings.HasPrefix(caminho, "/api/v1/pessoas/"):
+		return []string{"pessoas"}
 	case strings.HasPrefix(caminho, "/api/v1/dados/") || strings.HasPrefix(caminho, "/api/v1/objetos"):
 		return []string{"sistema_real"}
 	case caminho == "/api/v1/configuracoes" && leitura:
@@ -166,6 +169,8 @@ func regraDemo(metodo, resto string) []string {
 	switch {
 	case resto == "estado" && leitura:
 		return []string{"autenticado"}
+	case resto == "pessoas" && leitura:
+		return []string{"digitar", "laboratorio"}
 	case resto == "ocorrencias" && leitura:
 		return []string{"ocorrencias"}
 	case resto == "eventos" && metodo == http.MethodPost:
@@ -191,6 +196,9 @@ func capacidades(s *sessaoAtual) []string {
 		return nil
 	}
 	l := slices.Clone(capacidadesPerfil[s.Perfil])
+	if s.AdminReal || s.PerfilCadastrado == "gestor" {
+		l = append(l, "pessoas")
+	}
 	if s.AdminReal {
 		l = append(l, "exportar")
 		if s.Perfil == "administrador" {
@@ -221,8 +229,8 @@ func permiteEvento(s *sessaoAtual, tipo string) bool {
 	case "edl_visita":
 		return permitido(s, []string{"campo", "pendencias"})
 	case "etapa", "leitura":
-		return permitido(s, []string{"laboratorio", "digitar_ovos"})
-	case "devolucao":
+		return permitido(s, []string{"laboratorio"})
+	case "devolucao", "conferencia":
 		return permitido(s, []string{"conferencia"})
 	}
 	return false
@@ -239,7 +247,7 @@ func rotaComEnderecos(caminho string) bool {
 	if caminho == "/geo/ovitrampas.json" || caminho == "/geo/edls.json" {
 		return true
 	}
-	return strings.HasPrefix(caminho, "/api/v1/demo/") && caminho != "/api/v1/demo/estado" && caminho != "/api/v1/demo/eventos"
+	return strings.HasPrefix(caminho, "/api/v1/demo/") && caminho != "/api/v1/demo/estado" && caminho != "/api/v1/demo/eventos" && caminho != "/api/v1/demo/pessoas"
 }
 
 var numeroFinal = regexp.MustCompile(`(?i)\s+(n[º°.o]?\s*)?\d+[a-z-]*\s*$`)
@@ -378,7 +386,7 @@ func (a *App) protegido(prox http.Handler) http.Handler {
 				http.Error(w, "Acesso indisponível: login desativado fora do ambiente local.", http.StatusServiceUnavailable)
 				return
 			}
-			s := &sessaoAtual{Email: "local", Perfil: "administrador", AdminReal: true, Local: true}
+			s := &sessaoAtual{Email: "local", Perfil: "administrador", PerfilCadastrado: "administrador", AdminReal: true, Local: true}
 			prox.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), chaveContexto{}, s)))
 			return
 		}
@@ -431,8 +439,8 @@ func (a *App) lerSessao(r *http.Request) (*sessaoAtual, error) {
 	ctx, c := ctxCurto(r)
 	defer c()
 	s := &sessaoAtual{}
-	err = a.db.QueryRow(ctx, `SELECT s.id, u.id, u.email, COALESCE(s.perfil_ativo, '') FROM acesso.sessao s JOIN acesso.usuario u ON u.id = s.usuario_id
-	  WHERE s.token_hash = $1 AND s.revogada_em IS NULL AND s.expira_em > now() AND u.ativo`, hashToken(k.Value)).Scan(&s.ID, &s.UsuarioID, &s.Email, &s.Perfil)
+	err = a.db.QueryRow(ctx, `SELECT s.id, u.id, u.email, COALESCE(s.perfil_ativo, ''), u.perfil FROM acesso.sessao s JOIN acesso.usuario u ON u.id = s.usuario_id
+	  WHERE s.token_hash = $1 AND s.revogada_em IS NULL AND s.expira_em > now() AND u.ativo`, hashToken(k.Value)).Scan(&s.ID, &s.UsuarioID, &s.Email, &s.Perfil, &s.PerfilCadastrado)
 	if err != nil {
 		return nil, err
 	}

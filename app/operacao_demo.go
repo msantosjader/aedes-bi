@@ -85,6 +85,11 @@ func validarEvento(e eventoDemo, agora time.Time) error {
 		if v, ok := e.Dados["origem"]; ok && v != "ficha_papel" {
 			return errors.New("origem inválida")
 		}
+		if v, ok := e.Dados["agente_id"]; ok {
+			if n, numero := v.(float64); !numero || n <= 0 || n != float64(int64(n)) {
+				return errors.New("agente inválido")
+			}
+		}
 		for _, k := range []string{"agente", "matricula", "endereco_novo"} {
 			if v, ok := e.Dados[k]; ok {
 				if t, texto := v.(string); !texto || len(t) > 240 {
@@ -104,6 +109,7 @@ func validarEvento(e eventoDemo, agora time.Time) error {
 		if s, _ := e.Dados["etapa"].(string); s != "apoio" && s != "laboratorio" {
 			return errors.New("etapa inválida")
 		}
+	case "conferencia":
 	case "devolucao":
 		m, _ := e.Dados["motivo"].(string)
 		if strings.TrimSpace(m) == "" {
@@ -147,8 +153,9 @@ func (a *App) rotasDemo(m *http.ServeMux) {
 }
 
 func (a *App) demoEstado(w http.ResponseWriter, r *http.Request) {
-	a.jsonSQL(w, r, `SELECT json_build_object(
-	  'atipico', (SELECT round(percentile_cont(0.99) WITHIN GROUP (ORDER BY ovos_indicador))::int FROM gold.ovt_palheta_ciclo WHERE ovos_indicador > 0),
+	a.jsonSQL(w, r, `WITH lim AS (SELECT round(percentile_cont(0.99) WITHIN GROUP (ORDER BY ovos_indicador))::int v FROM gold.ovt_palheta_ciclo WHERE ovos_indicador > 0)
+	  SELECT json_build_object(
+	  'atipico', (SELECT v FROM lim),
 	  'ciclos', COALESCE((SELECT json_agg(x ORDER BY x.ano DESC, x.numero DESC) FROM (
 	    SELECT c.id, c.ano, c.numero, c.instalacao, c.coleta, c.status, c.versao, c.observacao, c.aberto_em, c.fechado_em, c.vig_ciclo_id, count(p.id) palhetas,
 	           count(p.id) FILTER (WHERE p.situacao IS NOT NULL) visitadas,
@@ -156,10 +163,11 @@ func (a *App) demoEstado(w http.ResponseWriter, r *http.Request) {
 	           count(p.id) FILTER (WHERE p.completa) completas,
 	           count(p.id) FILTER (WHERE p.conflito) conflitos,
 	           count(p.id) FILTER (WHERE p.devolucao IS NOT NULL) devolvidas,
+	           count(p.id) FILTER (WHERE p.ovos >= (SELECT v FROM lim) AND p.devolucao IS NULL AND vc.palheta_id IS NULL) atipicas_sem_conferir,
 	           COALESCE((SELECT row_to_json(t) FROM (SELECT * FROM demo.resultado s WHERE s.ciclo_id = c.id ORDER BY versao DESC LIMIT 1) t),
 	             (SELECT row_to_json(o) FROM (SELECT g.palhetas, g.examinadas, g.positivas, g.ovos, g.ipo, g.ido, g.idv FROM gold.ovt_territorio_ciclo g
 	                WHERE c.status = 'historico' AND g.nivel = 'municipio' AND g.ciclo_id = c.vig_ciclo_id) o)) resultado
-	    FROM demo.ciclo c LEFT JOIN demo.v_palheta p ON p.ciclo_id = c.id
+	    FROM demo.ciclo c LEFT JOIN demo.v_palheta p ON p.ciclo_id = c.id LEFT JOIN demo.v_conferencia vc ON vc.palheta_id = p.id
 	    WHERE c.observacao IS DISTINCT FROM 'Teste fictício'
 	    GROUP BY c.id) x), '[]'))::text`)
 }
@@ -488,7 +496,7 @@ func (a *App) demoPalhetas(w http.ResponseWriter, r *http.Request) {
 		erro(w, 400, "ciclo inválido")
 		return
 	}
-	a.lista(w, r, `SELECT * FROM demo.v_palheta WHERE ciclo_id = $1 ORDER BY ds, bairro, ordem`, id)
+	a.lista(w, r, `SELECT p.*, c.conferida_em, c.conferida_por FROM demo.v_palheta p LEFT JOIN demo.v_conferencia c ON c.palheta_id = p.id WHERE p.ciclo_id = $1 ORDER BY p.ds, p.bairro, p.ordem`, id)
 }
 
 func (a *App) demoEventos(w http.ResponseWriter, r *http.Request) {
@@ -527,7 +535,7 @@ func (a *App) demoEventos(w http.ResponseWriter, r *http.Request) {
 		           (c.status = 'aberto' AND NOT ($3::text IN ('etapa', 'leitura') AND v.fase = 'substituida')) OR (c.status = 'fechado' AND EXISTS (SELECT 1 FROM demo.ciclo a WHERE a.status = 'aberto') AND (
 		             ($3::text = 'visita' AND $5::jsonb->>'situacao' = 'recuperada' AND (v.situacao IS NULL OR v.situacao IN ('fechado', 'recusado'))
 		               AND c.id = (SELECT u.id FROM demo.ciclo u WHERE u.status = 'fechado' ORDER BY u.ano DESC, u.numero DESC LIMIT 1))
-		             OR ($3::text IN ('etapa', 'leitura', 'devolucao') AND v.recuperada_para_contagem))) pode,
+		             OR ($3::text IN ('etapa', 'leitura', 'devolucao', 'conferencia') AND v.recuperada_para_contagem))) pode,
 		           $3::text IN ('etapa', 'leitura') AND v.fase = 'substituida' substituida
 		    FROM demo.palheta p JOIN demo.ciclo c ON c.id = p.ciclo_id JOIN demo.v_palheta v ON v.id = p.id WHERE p.id = $2
 		  ), novo AS (
@@ -538,6 +546,7 @@ func (a *App) demoEventos(w http.ResponseWriter, r *http.Request) {
 		           ELSE $5::jsonb END, $6::bigint, $7::text
 		    FROM alvo WHERE pode
 		      AND NOT ($3::text = 'leitura' AND (SELECT count(*) FROM demo.evento x WHERE x.palheta_id = $2 AND x.tipo = 'leitura') >= 3)
+		      AND NOT ($3::text = 'conferencia' AND NOT EXISTS (SELECT 1 FROM demo.v_palheta y WHERE y.id = $2 AND y.ovos IS NOT NULL AND y.devolucao IS NULL))
 		    ON CONFLICT (id) DO NOTHING RETURNING id
 		  )
 		  SELECT CASE WHEN EXISTS (SELECT 1 FROM novo) THEN 'gravado'
@@ -545,6 +554,7 @@ func (a *App) demoEventos(w http.ResponseWriter, r *http.Request) {
 		              WHEN NOT EXISTS (SELECT 1 FROM alvo) THEN 'sem_palheta'
 		              WHEN EXISTS (SELECT 1 FROM alvo WHERE substituida) THEN 'substituida'
 		              WHEN $3::text = 'leitura' AND EXISTS (SELECT 1 FROM alvo WHERE pode) THEN 'limite'
+		              WHEN $3::text = 'conferencia' AND EXISTS (SELECT 1 FROM alvo WHERE pode) THEN 'sem_leitura'
 		              ELSE 'ciclo_fechado' END`, e.ID, e.PalhetaID, e.Tipo, e.OcorridoEm, string(dados), usuario, perfil).Scan(&status)
 		switch {
 		case err != nil:
@@ -555,6 +565,8 @@ func (a *App) demoEventos(w http.ResponseWriter, r *http.Request) {
 			saida = append(saida, resultadoEvento{e.ID, "rejeitado", "palheta substituída, sem contagem"})
 		case status == "limite":
 			saida = append(saida, resultadoEvento{e.ID, "rejeitado", "a palheta já tem 3 contagens"})
+		case status == "sem_leitura":
+			saida = append(saida, resultadoEvento{e.ID, "rejeitado", "a palheta não tem leitura para conferir"})
 		case status == "ciclo_fechado":
 			saida = append(saida, resultadoEvento{e.ID, "rejeitado", "ciclo fechado"})
 		default:
@@ -592,7 +604,10 @@ func (a *App) demoFechar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var pendentes int
-	if err = tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE NOT completa) FROM demo.v_palheta WHERE ciclo_id = $1`, id).Scan(&pendentes); err != nil {
+	var atipicas int
+	if err = tx.QueryRow(ctx, `WITH lim AS (SELECT round(percentile_cont(0.99) WITHIN GROUP (ORDER BY ovos_indicador))::int v FROM gold.ovt_palheta_ciclo WHERE ovos_indicador > 0)
+	  SELECT count(*) FILTER (WHERE NOT p.completa), count(*) FILTER (WHERE p.ovos >= (SELECT v FROM lim) AND p.devolucao IS NULL AND c.palheta_id IS NULL)
+	  FROM demo.v_palheta p LEFT JOIN demo.v_conferencia c ON c.palheta_id = p.id WHERE p.ciclo_id = $1`, id).Scan(&pendentes, &atipicas); err != nil {
 		erroDB(w, err)
 		return
 	}
@@ -605,6 +620,10 @@ func (a *App) demoFechar(w http.ResponseWriter, r *http.Request) {
 	// O gestor pode encerrar com falta de registro, desde que diga por quê. Palheta pendente fica fora dos índices.
 	if pendentes > 0 && (!corpo.ComPendencias || strings.TrimSpace(corpo.Motivo) == "") {
 		erro(w, 409, strconv.Itoa(pendentes)+" palhetas ainda têm pendência. Para fechar assim, informe o motivo")
+		return
+	}
+	if atipicas > 0 && (!corpo.ComPendencias || strings.TrimSpace(corpo.Motivo) == "") {
+		erro(w, 409, strconv.Itoa(atipicas)+" leituras atípicas não foram conferidas. Para fechar assim, informe o motivo")
 		return
 	}
 	if _, err = tx.Exec(ctx, `INSERT INTO demo.resultado (ciclo_id, versao, palhetas, examinadas, positivas, ovos, ipo, ido, idv)
@@ -672,7 +691,7 @@ func (a *App) demoHistorico(w http.ResponseWriter, r *http.Request) {
 func (a *App) demoRecuperacoes(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	a.jsonSQL(w, r, `WITH u AS (SELECT id FROM demo.ciclo WHERE status = 'fechado' ORDER BY ano DESC, numero DESC LIMIT 1),
-	  b AS (SELECT p.*, c.numero ciclo_origem, c.ano ano_origem, c.id origem FROM demo.v_palheta p JOIN demo.ciclo c ON c.id = p.ciclo_id WHERE c.status = 'fechado')
+	  b AS (SELECT p.*, c.numero ciclo_origem, c.ano ano_origem, c.id origem, vc.conferida_em, vc.conferida_por FROM demo.v_palheta p JOIN demo.ciclo c ON c.id = p.ciclo_id LEFT JOIN demo.v_conferencia vc ON vc.palheta_id = p.id WHERE c.status = 'fechado')
 	  SELECT json_build_object(
 	    'pendentes', COALESCE((SELECT json_agg(x ORDER BY x.ds, x.bairro, x.ordem) FROM b x WHERE x.origem = (SELECT id FROM u) AND (x.situacao IS NULL OR x.situacao IN ('fechado', 'recusado'))), '[]'),
 	    'recuperadas', COALESCE((SELECT json_agg(x ORDER BY x.ds, x.bairro, x.ordem) FROM b x WHERE x.recuperada_para_contagem AND (x.ovos IS NULL OR x.devolucao IS NOT NULL OR x.contagens < 3)), '[]'))::text`)
