@@ -267,3 +267,4 @@ Cada nível soma as palhetas e recalcula IPO, IDO e IDV, sem média de médias. 
 - Ponto até 250 m fora da grade usa o hexágono mais próximo, porque a grade é recortada pelo limite municipal e pontos de borda são válidos.
 - Ponto além desse limite fica sem hexágono, mas continua em bairro, distrito e município.
 - A publicação é recusada se bairro, distrito e hexágono não fecharem com o município em cada ciclo.
+- Feição de shapefile fora de Recife não vale como posição, e o ETL usa o Excel validado no bairro. Assim foram corrigidas `VAR4219` e `VAR4220`, com autorização de Jader Santos em 22/11/2026.

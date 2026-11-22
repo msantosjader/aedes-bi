@@ -520,18 +520,18 @@ A O17 publica uma linha por palheta e ciclo em `gold.ovt_palheta_ciclo`, e a O18
 
 ### Agregação por território
 
-A O18 soma as palhetas em cada nível e recalcula IPO, IDO e IDV. **Não há média de médias.** Publicação de 22/11/2026: `vig.processamento.id = 238`, versão `20bdfe7`.
+A O18 soma as palhetas em cada nível e recalcula IPO, IDO e IDV. **Não há média de médias.** Publicação vigente de 22/11/2026: `vig.processamento.id = 251`, versão `4023223`.
 
 | Nível | Territórios | Linhas por ciclo | Palhetas | Examinadas |
 |---|---:|---:|---:|---:|
 | Município | 1 | 60 | 152.515 | 138.675 |
 | Distrito | 8 | 480 | 152.515 | 138.675 |
 | Bairro | 86 de 94 | 4.407 | 152.515 | 138.675 |
-| Hexágono | 246 de 401 | 13.093 | 152.395 | 138.573 |
+| Hexágono | 246 de 401 | 13.093 | 152.515 | 138.675 |
 
-- Bairro e distrito fecham com o município em todos os 60 ciclos. Hexágono fecha ao somar as 120 palhetas sem hexágono. A publicação é recusada se algum nível não fechar.
+- Bairro, distrito e hexágono fecham com o município em todos os 60 ciclos, sem palheta fora da grade. A publicação é recusada se algum nível não fechar.
 - **Regra do hexágono:** vale o hexágono que contém o ponto. Ponto até 250 m fora da grade usa o mais próximo, como ocorre com 17 armadilhas (756 palhetas), a no máximo 147 m. Além disso, fica sem hexágono.
-- **Ponto com erro na origem:** `VAR4219` e `VAR4220` têm a longitude na coluna da latitude no shapefile, e o Excel traz a posição correta na Várzea. Suas 120 palhetas contam em bairro, distrito e município, mas ainda não em hexágono. A correção usa `vig.corrigir_local`, que grava nova versão, e aguarda autorização.
+- **Correção de origem:** `VAR4219` e `VAR4220` tinham a longitude na coluna da latitude no shapefile. Com autorização de Jader Santos em 22/11/2026, receberam a coordenada do Excel, validada na Várzea, como versão 2 do local. A versão original fica no histórico, e o backup anterior é `base/ovitrampas/backup_correcao_var_4023223_20261122.dump`. O ETL agora rejeita feição de shapefile fora de Recife e usa o Excel validado.
 - **Amostra pequena:** 1.492 das 13.093 linhas de hexágono (11,4%) têm menos de 3 palhetas examinadas, e 98 têm nenhuma, com indicadores vazios. O painel deve avisar quando o denominador for baixo.
 - Os 155 hexágonos sem linha aparecem como “sem armadilha”, nunca como zero.
 
@@ -623,7 +623,7 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
 | O17 | Calcular os indicadores por palheta e território | `feat/ovt-gold` | Concluída: processamento 230, 152.515 palhetas publicadas, 138.675 no denominador e todas iguais às planilhas |
-| O18 | Agregar por hexágono, bairro, DS e município | `feat/ovt-territorio` | Concluída: processamento 238, totais fechados nos 60 ciclos e 120 palhetas identificadas sem hexágono |
+| O18 | Agregar por hexágono, bairro, DS e município | `feat/ovt-territorio` | Concluída: processamento 251, totais fechados nos 60 ciclos em todos os níveis |
 | O19 | Cruzar clima, abastecimento e EDLs no período de exposição | `feat/ovt-contexto` | Janelas usam instalação e coleta reais |
 | O20 | Integrar a etapa aos motores | `feat/ovt-motor` | Validação e publicação atômica no contrato atual |
 | O42 | Reprocessar os ciclos afetados por correção de local | `feat/ovt-reprocessamento` | Correção recalcula o histórico, e mudança de local preserva o passado |
@@ -747,7 +747,6 @@ Os pontos em aberto não bloqueiam a carga. As regras atuais valem até uma nova
 | 163 datas estimadas | Usadas com confiança baixa e original guardado | Conferência por amostra |
 | 21 recuperadas muito tardias | Mantêm a data digitada | GEVACZ |
 | 1.010 recuperadas sem contagem | Fora do denominador, em perdas | GEVACZ |
-| `VAR4219` e `VAR4220` com coordenada invertida no shapefile | Sem hexágono até a correção autorizada | Projeto |
 | Hexágonos com menos de 3 palhetas examinadas (11,4% das linhas) | Publicados. Definir aviso ou mínimo nos painéis | Projeto e GEVACZ |
 | 109 grafias sem matrícula válida | Cadastradas pelo nome, sem bloquear leituras. Prioridade: matrículas dos 11 técnicos | GEVACZ |
 | 72 grafias com nome diferente na mesma matrícula | Registradas pela matrícula e primeira ocorrência | Ajuste posterior |
