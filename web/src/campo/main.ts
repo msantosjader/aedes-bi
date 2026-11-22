@@ -3,9 +3,9 @@ import { NOME_EDL, svgEdl, TIPOS_EDL } from "../categoriasEdl";
 import type { DadosMapa, PontoMapa } from "./mapa";
 
 type Hist = { ano: number; ciclo: number; ovos: number | null; situacao: string; recuperada: boolean; examinada: boolean };
-type Palheta = { id: number; codigo: string; ds: string; bairro: string; bairro_id: number; ordem: number; quarteirao: string | null; logradouro: string | null; numero: string | null; tipo_imovel: string | null; lat: number; lon: number; confianca: string | null; situacao: string | null; historico: Hist[] };
+type Palheta = { id: number; codigo: string; ds: string; bairro: string; bairro_id: number; ordem: number; quarteirao: string | null; logradouro: string | null; numero: string | null; tipo_imovel: string | null; lat: number; lon: number; confianca: string | null; situacao: string | null; historico: Hist[]; ciclo_origem?: number; ano_origem?: number };
 type Edl = { id: number; categoria: string; tipo_local: string | null; quantidade: number | null; endereco: string | null; numero: string | null; lat: number | null; lon: number | null; ultima_visita: string | null; agua: string | null; tela_trocada: boolean | null; ultimo_resultado: string | null };
-type Rota = { v: 2; ciclo: { id: number; ano: number; numero: number; coleta: string }; bairro: number; contorno: any; palhetas: Palheta[]; edls?: Edl[]; baixada: string };
+type Rota = { v: 2; ciclo: { id: number; ano: number; numero: number; coleta: string }; bairro: number; contorno: any; palhetas: Palheta[]; edls?: Edl[]; recuperar?: Palheta[]; baixada: string };
 type Evento = { id: string; palheta_id?: number; edl_ponto_id?: number; tipo: "visita" | "edl_visita"; ocorrido_em: string; dados: Record<string, unknown>; estado?: "fila" | "erro"; motivo?: string; codigo?: string };
 type Bairro = { id: number; nome: string; ds: string; armadilhas: number };
 
@@ -72,6 +72,7 @@ function estado(p: Palheta) {
 }
 const endereco = (p: Palheta) => `${p.logradouro ?? "Sem logradouro"}${p.numero ? `, ${p.numero}` : ""}`;
 
+const acharPalheta = (id: number) => rota?.palhetas.find((x) => x.id === id) ?? rota?.recuperar?.find((x) => x.id === id);
 function pintarTema() {
   const escuro = document.documentElement.dataset.tema === "escuro", b = $("#tema");
   b.textContent = escuro ? "☀" : "☾";
@@ -171,7 +172,8 @@ function pintar() {
   }
   if (tela === "mapa") { m.innerHTML = `<h1 id="mapa-t">Ciclo ${rota.ciclo.numero}: ${feitas} de ${rota.palhetas.length}</h1>${seletorBairro()}<div class="camadas" role="group" aria-label="Camadas do mapa"><label><input type="checkbox" id="ver-ovt" ${ver.ovt ? "checked" : ""}>Ovitrampas</label><label><input type="checkbox" id="ver-edl" ${ver.edl ? "checked" : ""}>EDLs</label></div><div id="mapa-slot"><div class="gl-box"><div id="mapa-gl"></div><p id="mapa-msg" role="status">Carregando o mapa…</p></div><p class="leg"><span><i class="a"></i>A visitar</span><span><i class="s"></i>Falta enviar</span><span><i class="e"></i>Enviado</span><span><i class="v"></i>Você</span></p>${legendaTipos}</div>${gps}`; montarGl(); return; }
   const lista = tela === "recuperar" ? rota.palhetas.filter((p) => ["fechado", "recusado", "recuperada"].includes(estado(p).sit)) : ordenar(rota.palhetas);
-  m.innerHTML = `<h1>${tela === "rota" ? `Ciclo ${rota.ciclo.numero}: ${feitas} de ${rota.palhetas.length}` : "Recuperação"}</h1><p class="sub">${tela === "rota" ? (minhaPos ? "Mais próximas primeiro." : "Toque na armadilha para registrar.") : "Palhetas que não foram recolhidas com as demais."}</p>${seletorBairro()}${tela === "rota" ? gps : ""}${lista.map(item).join("") || '<p class="sub">Nada a recuperar neste bairro.</p>'}`;
+  const anteriores = tela === "recuperar" ? (rota.recuperar ?? []) : [];
+  m.innerHTML = `<h1>${tela === "rota" ? `Ciclo ${rota.ciclo.numero}: ${feitas} de ${rota.palhetas.length}` : "Recuperação"}</h1><p class="sub">${tela === "rota" ? (minhaPos ? "Mais próximas primeiro." : "Toque na armadilha para registrar.") : "Palhetas que não foram recolhidas com as demais."}</p>${seletorBairro()}${tela === "rota" ? gps : ""}${tela === "recuperar" && anteriores.length ? `<h2 class="sec-t">Do ciclo ${anteriores[0].ciclo_origem} (${anteriores.length})</h2><p class="sub">Resgate atrasado: volta para o ciclo de origem e fica fora dos índices.</p>${anteriores.map(item).join("")}<h2 class="sec-t">Do ciclo atual</h2>` : ""}${lista.map(item).join("") || (anteriores.length ? '<p class="sub">Nada do ciclo atual.</p>' : '<p class="sub">Nada a recuperar neste bairro.</p>')}`;
 }
 let gl: Awaited<ReturnType<typeof import("./mapa").criarMapa>> | null = null, glBairro = 0, glAbrindo = false, ver = { ovt: true, edl: true };
 function dadosMapa(): DadosMapa {
@@ -182,7 +184,7 @@ function dadosMapa(): DadosMapa {
 function fecharGl() { gl?.destruir(); gl = null; glBairro = 0; }
 function abrirPonto(tipo: "ovt" | "edl", id: number) {
   if (tipo === "edl") { const x = rota?.edls?.find((y) => y.id === id); if (x) formEdl(x); }
-  else { const p = rota?.palhetas.find((y) => y.id === id); if (p) formulario(p); }
+  else { const p = acharPalheta(id); if (p) formulario(p); }
 }
 function usarSvg() {
   const s = document.querySelector("#mapa-slot");
@@ -221,7 +223,7 @@ function ligarMapa() {
     const g = (document.elementFromPoint(e.clientX, e.clientY) as Element | null)?.closest("[data-p],[data-e]") as Element | null;
     const x = g?.hasAttribute("data-e") ? rota?.edls?.find((y) => y.id === Number(g.getAttribute("data-e"))) : null;
     if (x) { formEdl(x); return; }
-    const p = g && rota?.palhetas.find((y) => y.id === Number(g.getAttribute("data-p")));
+    const p = g ? acharPalheta(Number(g.getAttribute("data-p"))) : undefined;
     if (p) formulario(p);
   };
 }
@@ -237,11 +239,11 @@ function pedirGps() {
 }
 function formulario(p: Palheta) {
   fecharGl();
-  const recuperar = tela === "recuperar", atual = estado(p).sit;
+  const recuperar = tela === "recuperar" || !!p.ciclo_origem, atual = estado(p).sit;
   let sit = recuperar ? "recuperada" : atual;
   const dist = minhaPos ? `<br>A ${metros(minhaPos, [p.lat, p.lon])} m de você` : "";
   const hist = p.historico.length ? `<table class="hist"><caption>Últimas contagens</caption><thead><tr><th scope="col">Ciclo</th><th scope="col">Ovos</th><th scope="col">Situação</th></tr></thead><tbody>${p.historico.map((h) => `<tr><td>${h.ciclo}/${h.ano}</td><td>${h.ovos ?? "—"}</td><td>${esc(h.recuperada ? "Recuperada" : h.examinada ? "Lida" : NOME[h.situacao] ?? h.situacao)}</td></tr>`).join("")}</tbody></table>` : '<p class="sub">Sem contagens anteriores.</p>';
-  $("#tela").innerHTML = `<h1>${esc(p.codigo)}</h1><p class="sub">${esc(endereco(p))}${p.quarteirao ? ` · QT ${esc(p.quarteirao)}` : ""}${p.tipo_imovel ? ` · Tipo ${esc(p.tipo_imovel)}` : ""}<br>${esc(p.bairro)} · ${esc(p.ds)}<br>Local exato: ${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}${p.confianca === "baixa" ? " (posição a conferir)" : ""}${dist}</p><a class="sec lnk" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}">Abrir no mapa do celular</a>${hist}<form id="f" novalidate><label>${recuperar ? "Data do recolhimento" : "Data da visita"} (dd/mm/aaaa)<input id="data" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" required value="${br(iso())}"></label>${recuperar ? "<p><b>Palheta recuperada</b></p>" : `<div role="group" aria-label="Situação" class="ops">${SIT.map(([k, n]) => `<button type="button" data-s="${k}" aria-pressed="${k === sit}">${esc(n)}</button>`).join("")}</div>`}<label>Novo endereço (se mudou)<input id="end" maxlength="120" autocomplete="off"></label><p class="err" id="msg" role="alert"></p><button class="pri">Salvar no aparelho</button><button type="button" class="sec" id="voltar">Voltar</button></form>`;
+  $("#tela").innerHTML = `<h1>${esc(p.codigo)}</h1>${p.ciclo_origem ? `<p class="demo">Palheta do ciclo ${p.ciclo_origem} de ${p.ano_origem}. Perdeu um ciclo e fica fora dos índices.</p>` : ""}<p class="sub">${esc(endereco(p))}${p.quarteirao ? ` · QT ${esc(p.quarteirao)}` : ""}${p.tipo_imovel ? ` · Tipo ${esc(p.tipo_imovel)}` : ""}<br>${esc(p.bairro)} · ${esc(p.ds)}<br>Local exato: ${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}${p.confianca === "baixa" ? " (posição a conferir)" : ""}${dist}</p><a class="sec lnk" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}">Abrir no mapa do celular</a>${hist}<form id="f" novalidate><label>${recuperar ? "Data do recolhimento" : "Data da visita"} (dd/mm/aaaa)<input id="data" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" required value="${br(iso())}"></label>${recuperar ? "<p><b>Palheta recuperada</b></p>" : `<div role="group" aria-label="Situação" class="ops">${SIT.map(([k, n]) => `<button type="button" data-s="${k}" aria-pressed="${k === sit}">${esc(n)}</button>`).join("")}</div>`}<label>Novo endereço (se mudou)<input id="end" maxlength="120" autocomplete="off"></label><p class="err" id="msg" role="alert"></p><button class="pri">Salvar no aparelho</button><button type="button" class="sec" id="voltar">Voltar</button></form>`;
   scrollTo(0, 0);
   const campo = $("#data") as HTMLInputElement;
   campo.oninput = () => { campo.value = mascara(campo.value); };
@@ -263,8 +265,8 @@ function formulario(p: Palheta) {
 async function baixarBairro(c: Rota["ciclo"], bairro: number) {
   baixando = true; if (!$("#f")) pintar();
   try {
-    const r = await pedir<{ contorno: any; palhetas: Palheta[]; edls: Edl[] }>(`/api/v1/demo/ciclos/${c.id}/rota/${bairro}`);
-    rota = { v: 2, ciclo: c, bairro, contorno: r.contorno, palhetas: r.palhetas, edls: r.edls, baixada: new Date().toISOString() };
+    const r = await pedir<{ contorno: any; palhetas: Palheta[]; edls: Edl[]; recuperar: Palheta[] }>(`/api/v1/demo/ciclos/${c.id}/rota/${bairro}`);
+    rota = { v: 2, ciclo: c, bairro, contorno: r.contorno, palhetas: r.palhetas, edls: r.edls, recuperar: r.recuperar, baixada: new Date().toISOString() };
     await gravarRota(rota);
     vista = { x: 0, y: 0, z: 1 };
   } catch { avisoEnvio = "Não foi possível baixar a rota. Tente quando houver sinal."; } finally { baixando = false; }
@@ -313,7 +315,7 @@ document.addEventListener("click", (e) => {
   if (a.dataset.t) { tela = a.dataset.t as typeof tela; pintar(); }
   else if (a.dataset.z) zoom(Number(a.dataset.z));
   else if (a.dataset.e) { const x = rota?.edls?.find((y) => y.id === Number(a.dataset.e)); if (x) formEdl(x); }
-  else if (a.dataset.p) { const p = rota?.palhetas.find((x) => x.id === Number(a.dataset.p)); if (p) formulario(p); }
+  else if (a.dataset.p) { const p = acharPalheta(Number(a.dataset.p)); if (p) formulario(p); }
   else if (a.id === "tema") { const t = document.documentElement.dataset.tema === "escuro" ? "claro" : "escuro"; document.documentElement.dataset.tema = t; try { localStorage.setItem("aedes.tema", t); } catch { /* preferência opcional */ } pintarTema(); }
   else if (a.id === "enviar") sincronizar();
   else if (a.id === "gps") pedirGps();

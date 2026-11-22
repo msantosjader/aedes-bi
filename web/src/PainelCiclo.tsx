@@ -9,7 +9,7 @@ export const FASES: [string, string, string][] = [["a_visitar", "A visitar", "#c
 const NOME = Object.fromEntries(FASES.map((f) => [f[0], f[1]])), COR = Object.fromEntries(FASES.map((f) => [f[0], f[2]]));
 const PERDAS = ["fechado", "recusado", "ovt_seca", "ovt_extraviada", "palheta_extraviada", "recuperada"];
 const dsNum = (s: string) => ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"].indexOf(s.replace("DS ", ""));
-const textoEvento = (e: Evento, n: number) => e.tipo === "visita" ? `Visita: ${NOME[e.dados.situacao] ?? e.dados.situacao}${e.dados.resolucao ? " (decisão de conflito)" : ""}${e.dados.endereco_novo ? `. Novo endereço: ${e.dados.endereco_novo}` : ""}`
+const textoEvento = (e: Evento, n: number) => e.tipo === "visita" ? `Visita: ${NOME[e.dados.situacao] ?? e.dados.situacao}${e.dados.ciclo_recuperacao ? ` no ciclo ${e.dados.ciclo_recuperacao}` : ""}${e.dados.resolucao ? " (decisão de conflito)" : ""}${e.dados.endereco_novo ? `. Novo endereço: ${e.dados.endereco_novo}` : ""}`
   : e.tipo === "etapa" ? `Chegou ${e.dados.etapa === "apoio" ? "ao ponto de apoio" : "ao laboratório"}${e.dados.responsavel ? `. Responsável: ${e.dados.responsavel}` : ""}`
   : e.tipo === "leitura" ? `${n}ª contagem: ${num(e.dados.ovos, 0)} ovos${e.dados.tecnico ? `. Técnico: ${e.dados.tecnico}` : ""}` : `Devolvida ao laboratório: ${e.dados.motivo}`;
 

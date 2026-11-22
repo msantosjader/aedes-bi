@@ -197,6 +197,8 @@ Ciclos importados mostram examinadas, IPO, IDO e IDV publicados no gold. As plan
 
 **Recuperação:** a aba Rota lista todas as armadilhas. A aba Recuperar lista as marcadas como fechado, recusado ou recuperada, e registra a Ficha de Recuperação com a data do recolhimento. A recuperação continua a visita anterior e não gera conflito. A palheta pode seguir para apoio, laboratório e contagem, mas fica fora de IPO, IDO e IDV (D20).
 
+**Resgate no ciclo seguinte:** palheta fechada, recusada ou sem registro no último ciclo fechado aparece em Recuperar enquanto outro ciclo está aberto. O registro volta para o **ciclo de origem**, guarda em qual ciclo foi resgatada e pode seguir para apoio, laboratório e contagem. O resultado já fechado não muda, porque recuperada fica fora dos índices (D20). Só o último ciclo fechado aceita novo resgate. Ainda falta a GEVACZ confirmar como fica a palheta do ciclo atual dessa armadilha.
+
 **Contagens:** cada palheta aceita até 3 contagens, com técnico, data e hora. A última é a que vale, e as anteriores ficam no histórico. O material da GEVACZ cita conferências das palhetas, mas não descreve recontagem nem qual valor prevalece. Essa regra precisa ser confirmada.
 
 **Roteiro:**
