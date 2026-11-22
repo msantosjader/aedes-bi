@@ -330,3 +330,27 @@ summary { cursor: pointer; font-weight: 500; }
 @media (max-width: 860px) { .linha-tempo .territorio { order: -1; flex: 1 1 100%; } .linha-tempo .territorio-botao { max-width: none; width: 100%; justify-content: flex-start; } .linha-tempo .territorio-botao span { flex: 1; text-align: left; } }
 
 .fila-clima { display: grid; gap: 6px; margin: 10px 0; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 7px; } .fila-clima h3 { margin: 0; font-size: 14px; } .fila-clima .sub { margin: 0; } .fila-clima .cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* Sistema visual da vigilância: um número dominante, comparação com sinal e n visível. */
+.kpi-grade { display: grid; gap: 12px; grid-template-columns: minmax(240px, 1.5fr) repeat(3, minmax(0, 1fr)); align-items: stretch; }
+.kpi { min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 13px 15px; background: var(--superficie); border: 1px solid var(--borda); border-radius: 9px; }
+.kpi h3 { margin: 0; color: var(--texto2); font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; }
+.kpi p { margin: 0; }
+.kpi-valor { color: var(--texto); font-size: 26px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.kpi-valor small { color: var(--texto2); font-size: 13px; font-weight: 500; }
+.kpi.principal { border-color: var(--destaque); }
+.kpi.principal .kpi-valor { font-size: 44px; letter-spacing: -.02em; }
+.kpi-variacao { color: var(--texto2); font-size: 13px; overflow-wrap: anywhere; }
+.kpi-variacao b { color: var(--texto); font-variant-numeric: tabular-nums; }
+.kpi-variacao i { display: inline-block; width: 1.1em; font-style: normal; text-align: center; }
+.kpi-variacao.piora i { color: var(--laranja-t); } .kpi-variacao.melhora i { color: var(--sucesso-t); }
+.kpi-serie { width: 100%; height: 32px; margin-top: auto; color: var(--texto2); }
+.kpi.principal .kpi-serie { color: var(--destaque); height: 40px; }
+.kpi-n { color: var(--texto2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.kpi-aviso { color: var(--aviso-t); background: var(--aviso-f); border-radius: 5px; padding: 3px 7px; font-size: 12px; }
+.legenda-classes { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.legenda-classes li { display: flex; align-items: center; gap: 7px; }
+.legenda-classes i { flex: none; width: 15px; height: 12px; border: 1px solid var(--texto2); border-radius: 2px; }
+.legenda-classes i.sem-dado { background: repeating-linear-gradient(135deg, #acb0b6 0 2px, #e8e9ec 2px 4px); }
+@media (max-width: 900px) { .kpi-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi.principal { grid-column: 1 / -1; } }
+@media (max-width: 420px) { .kpi-grade { grid-template-columns: minmax(0, 1fr); } }

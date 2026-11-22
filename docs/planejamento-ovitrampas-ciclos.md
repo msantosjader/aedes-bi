@@ -67,7 +67,7 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Novas cargas históricas de Pernambuco ou de leituras de ovos exigem pedido explícito.
 
-**Próximo passo:** O46 e O21, o sistema visual e o seletor territorial. As cargas O15 e O16 e toda a fase de processamento (O17 a O20 e O42) foram concluídas. A carga histórica de chuva, clima e Compesa está na fila. Migrações novas começam na `055`.
+**Próximo passo:** O21, o seletor Hexágonos ou Distritos e bairros. As cargas O15 e O16 e toda a fase de processamento (O17 a O20 e O42) foram concluídas. A carga histórica de chuva, clima e Compesa está na fila. Migrações novas começam na `055`.
 
 ## 4. Regras de dados
 
@@ -699,7 +699,7 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 |---|---|---|---|
 | O44 | Relacionar hexágonos e áreas da Compesa a bairros e distritos | `feat/relacao-bairros` | Concluída: 401 hexágonos e 286 áreas ligados, frações somam 1 e 634.007 economias fecham entre os níveis |
 | O45 | Servir chuva, temperatura e abastecimento por distrito e bairro | `feat/api-unidade-territorial` | Concluída: API por distrito e bairro, conferida com hexágonos e áreas, com diferença máxima de 0,094 |
-| O46 | Definir tokens, paletas, escalas e componentes de KPI | `feat/sistema-visual` | Paletas medidas em contraste, daltonismo e cinza |
+| O46 | Definir tokens, paletas, escalas e componentes de KPI | `feat/sistema-visual` | Concluída: 36 regras medidas em contraste, daltonismo e cinza, classes fixas do IDO e componente de KPI |
 | O21 | Criar o seletor de visual: Hexágonos ou Distritos e bairros | `feat/filtro-territorial` | Vale em todos os mapas, com detalhe do distrito para bairro, e mantém a escolha ao recarregar |
 | O47 | Criar as camadas opcionais de ovitrampas e EDLs | `feat/camadas-pontos` | Liga e desliga em qualquer visual, com forma distinta, agrupamento e sem dados pessoais |
 | O22 | Transformar a Visão Geral em vigilância entomológica | `feat/visao-entomologica` | Situação do ciclo, cobertura, perdas e DS críticos |

@@ -134,6 +134,26 @@ A tarefa do leitor define o gráfico (Munzner; AVD, aula 5).
 - **Toda paleta passa por três testes:** contraste, daltonismo e escala de cinza. Dizer que é acessível sem medir não vale (apostila, 2.5.3).
 - **Mapa em Mercator:** é mantido porque o mapa é interativo e, na escala de um município, a distorção de área entre unidades é desprezível. Uma visão nacional deve reavaliar isso.
 
+### Sistema visual medido (O46)
+
+As cores e classes estão em `web/src/paletas.ts`. Qualquer mudança deve passar por `node web/scripts/medir-paletas.mjs`, que hoje aprova as 36 regras.
+
+| Escala | Classes | Como foi definida |
+|---|---|---|
+| **IDO** | até 160, 160 a 240, 240 a 340, 340 a 540, 540 ou mais | Quebras naturais (Fisher-Jenks), 5 classes, em 15.998 valores de hexágonos e bairros com n ≥ 3. Explicam 90% da variância |
+| **Variação** | queda ≥ 50%, queda de 15% a 50%, oscilação comum até 15%, alta de 15% a 50%, alta ≥ 50% | Classes de leitura. **Não são meta** |
+| **Sem dado** | Cinza com hachura | Separado de todas as classes, também em daltonismo |
+
+- **Medições:** vizinhas separadas em visão normal, protanopia, deuteranopia e tritanopia; claridade sempre crescente no IDO; passos visíveis em cinza; textos com pelo menos 4,5:1 nos dois temas.
+- **Alta e queda têm claridade parecida em cinza por definição.** Por isso, a variação sempre leva sinal e seta.
+- **Cor dos textos:** valores usam a cor de texto. A cor só aparece na seta, para o número continuar legível.
+
+**O IDO oscila muito de um ciclo para outro.** A variação mediana é de 11,6% no município, 14,7% no distrito, 29,0% no bairro e 31,7% no hexágono. Metade das unidades sobe a cada ciclo só por oscilação. Portanto, **uma alta isolada em bairro ou hexágono não basta para declarar piora**. A Visão Geral deve usar critério mais forte, como alta em ciclos seguidos, e dizer qual é.
+
+**Componente de KPI:** `web/src/Kpi.tsx` mostra valor, comparação com sinal, n e tendência, com descrição para leitor de tela. A tendência interrompe a linha nos ciclos sem dado, em vez de ligar os pontos.
+
+**Narrativa (apostila, 5.3):** cada painel segue o protocolo do gráfico anotado. O título é a conclusão, a anotação aponta o que a sustenta, o resto fica em cinza, e fonte e recorte ficam declarados. A frase de abertura traz número e ação, e diz como saberemos se funcionou. Como o sistema não conhece a causa, **a frase gerada não afirma causa**: a interpretação e a recomendação são da gestão.
+
 ## 8. Tempo
 
 - Ovitrampas são lidas por **ciclo**. Os demais dados são diários ou semanais.
@@ -240,3 +260,6 @@ Um painel só é concluído quando:
 | V14 | Sem dados pessoais nos painéis | LGPD e residências |
 | V15 | Acessibilidade é critério de pronto | AVD, Unidade V |
 | V16 | Palhetas recuperadas ficam fora de IPO, IDO e IDV, e o painel informa quantas são | Decisão D20: fora do período de coleta e sem manutenção |
+| V17 | Classes do IDO por quebras naturais e fixas entre ciclos | Comparabilidade, AVD 6.3.1 |
+| V18 | Alta isolada não declara piora em bairro ou hexágono | Oscilação mediana de 29% a 32% entre ciclos |
+| V19 | Título com a conclusão, anotação e resto em cinza, sem afirmar causa | Protocolo do gráfico anotado, apostila 5.3.2 |
