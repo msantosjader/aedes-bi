@@ -24,7 +24,8 @@ Atualizado em 22/11/2026, ao fim da execução autônoma.
 | O59, 12 locais de EDL | Autorização para gravar, com backup |
 | O60, cobertura da rede | Resposta da GEVACZ. O aviso no painel já existe |
 | O61, critério de elevação | Muda a priorização e depende da GEVACZ |
-| O49, painel de Relações | Confirmar prazos biológicos e concluir o histórico da fila |
+| O49, painel de Relações | **Construído como análise preliminar.** Falta validar prazos com a GEVACZ e repetir ao fim da fila |
+| O66, manutenção das EDLs | Não construída. A GEVACZ define retorno a cada 30 dias, mas não há nenhuma visita registrada no banco |
 | O50, acessibilidade | Decisão sobre `axe-core` e teste com pessoas |
 | O51, casos por bairro | Decisão sobre o uso dos dados |
 | O26 e versão real de O28 a O34, O43, O63 e O64 | Perfis, login e LGPD. Também falta o nº de ordem da ficha no modelo |

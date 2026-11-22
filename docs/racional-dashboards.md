@@ -354,6 +354,7 @@ Um painel só é concluído quando:
 | V34 | EDLs filtram o mapa por tipo de local, sem alterar os números da página. Operação mostra palhetas examinadas e fora do cálculo por ciclo, para perda de amostra não parecer queda de ovos | O57 e O58 |
 | V35 | Contexto em três janelas lado a lado (15 a 28 dias antes, 14 dias antes e exposição), calculadas sob demanda pela média da área. Por isso a exposição pode diferir um pouco do contexto por palheta do gold (102 mm contra 99 mm no ciclo 12) | Chuva de hoje não explica o ciclo atual |
 | V36 | EDLs comparam a mediana de ovos perto e longe no raio escolhido, sempre com o aviso de que não mede eficácia, pois o cadastro é o atual e as EDLs podem estar onde já havia mais ovos | Herdado do `cesar-aedes-bi` |
+| V37 | Relações usa Spearman com intervalo de 95%, depois de comparar cada ciclo com o mesmo número de ciclo nos outros anos. Janelas fixas, contexto municipal e aviso de associação. Abastecimento fica de fora até haver mais ciclos | O49, apostila e ED2 aula 2 |
 | V29 | Título afirma o achado sem causa não comprovada. A ação fica em recomendação separada, pois a Big Idea completa exige uma causa que os dados não sustentam | Knaflic (2015), apostila 5.3 e ED2 aula 2 |
 | V21 | Prioridade por dois ciclos 25% acima da própria média recente | Marca 6,7% dos bairros, e 51,9% seguem altos, contra 29,4% sem filtro |
 | V22 | Visão Geral em quatro atos: conclusão, evidência, objeção e ação | Apostila 5.3.1 |
