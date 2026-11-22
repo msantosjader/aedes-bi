@@ -113,6 +113,7 @@ export default function Processamento() {
             <tr><td>Horas diárias de abastecimento</td><td><b>{nomeMotor(motorVisual, "abastecimento_gold")}</b></td><td><b>Sim</b></td></tr>
             <tr><td>Clima diário</td><td>{nomeMotor(motorVisual, "clima_gold")}</td><td>Sim</td></tr>
             <tr><td>Consolidado do InfoDengue</td><td>{nomeMotor(motorVisual, "infodengue_gold")}</td><td>Sim</td></tr>
+            <tr><td>Indicadores e contexto de ovitrampas</td><td>Postgres</td><td>Não</td></tr>
             <tr><td>Leitura do mapa e dos gráficos</td><td>Postgres + API</td><td>Não</td></tr>
           </tbody></table></div>
       </section>

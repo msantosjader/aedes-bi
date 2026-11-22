@@ -110,6 +110,13 @@ deployments:
     schedules: []
     parameters: { modo: simulacao }
 
+  - name: horaria-ovitrampas
+    description: Republica indicadores e contexto das ovitrampas quando os dados mudam.
+    entrypoint: aedes/flows.py:fluxo_ovitrampas_gold
+    work_pool: { name: aedes, work_queue_name: transform }
+    concurrency_limit: 1
+    schedules: [{ cron: "20 * * * *", timezone: America/Recife }]
+
   - name: manual-edl
     description: Importa as EDLs da GEVACZ. Por padrão ensaia e desfaz; a carga real exige autorização.
     entrypoint: aedes/flows.py:fluxo_gevacz_edl

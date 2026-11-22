@@ -22,6 +22,7 @@ ETAPAS = {
     "infodengue_gold": {"postgres": ("arboviroses", "executar_postgres"), "spark": ("arboviroses", "executar_spark")},
     "chuva_qc": {"postgres": ("chuva_qc", "executar_postgres"), "spark": ("chuva_qc", "executar_spark")},
     "chuva_superficie": {"postgres": ("postgres", "executar"), "spark": ("spark", "executar")},
+    "ovitrampas_gold": {"postgres": ("ovitrampas", "executar_postgres")},
 }
 
 
@@ -64,6 +65,10 @@ def executar_etapa(etapa: str, motor: str | None = None, municipio: str | None =
     escopo = Escopo(municipios) if municipios is not None else Escopo.resolver(municipio, uf)
     if escolhido == "postgres":
         return {"motor": "postgres", **executar_local(etapa, "postgres", escopo, **parametros)}
+    if "spark" not in ETAPAS[etapa]:
+        motivo = "etapa disponível só no motor padrão"
+        return {"motor": "postgres", "motor_solicitado": "spark", "motivo": motivo,
+                **executar_local(etapa, "postgres", escopo, solicitado="spark", mensagem=motivo, **parametros)}
     motivo = "serviço do PySpark parado"
     if _spark_disponivel():
         from prefect.deployments import run_deployment

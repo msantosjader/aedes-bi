@@ -6,6 +6,7 @@ const nomesEtapa: Record<string, string> = {
   chuva_qc: "QC da chuva",
   clima_gold: "Clima diário",
   infodengue_gold: "Consolidado do InfoDengue",
+  ovitrampas_gold: "Indicadores de ovitrampas",
 };
 
 export const nomeMotor = (m: string, etapa = "") => (m === "spark" ? "PySpark" : etapasPython.has(etapa) ? "Python" : "Postgres");
