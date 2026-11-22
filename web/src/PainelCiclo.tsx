@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { dataBR, num } from "./api";
+import BotaoExpandir from "./BotaoExpandir";
+import { useExpandida } from "./estado";
 import { chamar, dataHoraBR } from "./operacaoApi";
 
 export type PalhetaFase = { id: number; codigo: string; ds: string; bairro: string; logradouro: string | null; numero: string | null; lat: number | null; lon: number | null; situacao: string | null; ovos: number | null; contagens: number; tecnico: string | null; visita_em: string | null; apoio_em: string | null; laboratorio_em: string | null; leitura_em: string | null; devolucao: string | null; conflito: boolean; fase: string };
@@ -29,7 +31,7 @@ function Auditoria({ p, onFechar }: { p: PalhetaFase; onFechar: () => void }) {
 const imagemEdl = (preenchido: boolean) => {
   const t = 22, c = document.createElement("canvas"); c.width = c.height = t;
   const x = c.getContext("2d")!; x.beginPath(); x.moveTo(t / 2, 2); x.lineTo(t - 2, t / 2); x.lineTo(t / 2, t - 2); x.lineTo(2, t / 2); x.closePath();
-  x.fillStyle = preenchido ? "#05234b" : "#ffffff"; x.fill(); x.lineWidth = 2.5; x.strokeStyle = preenchido ? "#ffffff" : "#05234b"; x.stroke();
+  x.fillStyle = preenchido ? "#05234b" : "#ffffff"; x.fill(); x.lineWidth = 2.5; x.strokeStyle = "#05234b"; x.stroke();
   return x.getImageData(0, 0, t, t);
 };
 
@@ -40,12 +42,14 @@ function MapaFases({ lista, edls, onPonto }: { lista: PalhetaFase[]; edls: EdlPa
   const dados = () => ({ type: "FeatureCollection", features: atual.current.filter((p) => p.lat !== null).map((p) => ({ type: "Feature", properties: { id: p.id, fase: p.fase, codigo: p.codigo }, geometry: { type: "Point", coordinates: [Number(p.lon), Number(p.lat)] } })) });
   const enquadrar = () => { const f = dados().features; if (!f.length || !mapa.current) return; const x = f.map((p) => p.geometry.coordinates[0]), y = f.map((p) => p.geometry.coordinates[1]); mapa.current.fitBounds([[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]], { padding: 34, maxZoom: 16, duration: 250 }); };
   useEffect(() => {
-    let vivo = true;
+    let vivo = true, ajuste: ResizeObserver | undefined;
     Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")]).then(([g]) => {
       if (!vivo || !alvo.current) return;
       const ml = (g as any).default ?? g;
       const m = new ml.Map({ container: alvo.current, style: "https://tiles.openfreemap.org/styles/positron", bounds: [[-35.0167, -8.1551], [-34.859, -7.9292]], fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true } });
       mapa.current = m;
+      ajuste = new ResizeObserver(() => m.resize());
+      ajuste.observe(alvo.current);
       m.addControl(new ml.NavigationControl({ showCompass: false }), "top-right");
       m.on("load", () => {
         m.addSource("p", { type: "geojson", data: dados() });
@@ -64,16 +68,20 @@ function MapaFases({ lista, edls, onPonto }: { lista: PalhetaFase[]; edls: EdlPa
         pronto.current = true; enquadrar();
       });
     });
-    return () => { vivo = false; mapa.current?.remove(); mapa.current = null; pronto.current = false; };
+    return () => { vivo = false; ajuste?.disconnect(); mapa.current?.remove(); mapa.current = null; pronto.current = false; };
   }, []);
   useEffect(() => { if (pronto.current) { mapa.current.getSource("p").setData(dados()); enquadrar(); } }, [lista]);
   useEffect(() => { if (pronto.current) mapa.current.getSource("edl").setData(dadosEdl()); }, [edls]);
   return <div ref={alvo} class="op-mapa-fases" role="img" aria-label="Mapa das palhetas por fase" />;
 }
 
+type DicaFases = { x: number; topo?: number; base?: number; nome: string; total: number; ativa: string; fases: { k: string; nome: string; cor: string; v: number }[] };
+
 /** Visão do ciclo inteiro: onde cada palheta está e o que falta. */
 export default function PainelCiclo({ lista, titulo }: { lista: PalhetaFase[]; titulo: string }) {
   const [ds, setDs] = useState(""), [bairro, setBairro] = useState(""), [fase, setFase] = useState(""), [sel, setSel] = useState<PalhetaFase | null>(null);
+  const [expandida] = useExpandida(), [dica, setDica] = useState<DicaFases | null>(null);
+  useEffect(() => { if (!dica) return; const fechar = () => setDica(null); addEventListener("scroll", fechar, true); return () => removeEventListener("scroll", fechar, true); }, [!!dica]);
   const [edls, setEdls] = useState<EdlPainel[]>([]), [verEdls, setVerEdls] = useState(true), [erroEdls, setErroEdls] = useState(false);
   useEffect(() => { let vivo = true; chamar<EdlPainel[]>("/edls").then((x) => { if (vivo) setEdls(x); }).catch(() => { if (vivo) setErroEdls(true); }); return () => { vivo = false; }; }, []);
   const edlsTerritorio = useMemo(() => edls.filter((x) => (!ds || x.ds === ds) && (!bairro || x.bairro === bairro)), [edls, ds, bairro]);
@@ -91,17 +99,22 @@ export default function PainelCiclo({ lista, titulo }: { lista: PalhetaFase[]; t
   const grupos = useMemo(() => { const m = new Map<string, PalhetaFase[]>(); for (const p of noTerritorio) { const k = ds ? p.bairro : p.ds; m.set(k, [...(m.get(k) ?? []), p]); } return [...m.entries()].sort((a, b) => (ds ? a[0].localeCompare(b[0], "pt-BR") : dsNum(a[0]) - dsNum(b[0]))); }, [noTerritorio, ds]);
   const etapas: [string, number][] = [["Previstas", total], ["Visitadas", chegou.visitadas], ["No ponto de apoio", chegou.apoio], ["No laboratório", chegou.lab], ["Lidas", chegou.lidas]];
   const perdas = PERDAS.reduce((t, k) => t + conta(k), 0);
+  const mostrarDica = (el: Element, nome: string, l: PalhetaFase[], ativa = "") => {
+    const r = (el.closest(".op-barra") ?? el).getBoundingClientRect(), acima = r.bottom > innerHeight - 300;
+    setDica({ x: Math.max(8, Math.min(r.left, innerWidth - 288)), ...(acima ? { base: innerHeight - r.top + 6 } : { topo: r.bottom + 6 }), nome, total: l.length, ativa, fases: FASES.map(([k, n, c]) => ({ k, nome: n, cor: c, v: conta(k, l) })).filter((f) => f.v) });
+  };
   return <>
     <section class="cartao"><div class="op-cab"><div><h2>{titulo}: {num(chegou.lidas, 0)} de {num(total, 0)} palhetas lidas</h2><small>{num(conta("a_visitar"), 0)} ainda sem visita e {num(perdas, 0)} sem leitura possível</small></div>
       <div class="op-cal-acoes"><label class="op-filtro">Distrito Sanitário <select value={ds} onChange={(e) => { setDs((e.target as HTMLSelectElement).value); setBairro(""); }}><option value="">Todos</option>{dsLista.map((d) => <option key={d}>{d}</option>)}</select></label><label class="op-filtro">Bairro <select value={bairro} onChange={(e) => setBairro((e.target as HTMLSelectElement).value)}><option value="">Todos</option>{bairros.map((b) => <option key={b}>{b}</option>)}</select></label></div></div>
       <ol class="op-funil">{etapas.map(([n, v]) => <li key={n}><span>{n}</span><b>{num(v, 0)}</b><small>{total ? num((v * 100) / total, 1) : "0"}%</small><i><u style={{ width: `${total ? (v * 100) / total : 0}%` }} /></i></li>)}</ol>
       <div class="op-chips" role="group" aria-label="Filtrar por fase"><button type="button" aria-pressed={!fase} class={!fase ? "ativo" : ""} onClick={() => setFase("")}>Todas ({num(total, 0)})</button>{FASES.map(([k, n, c]) => { const v = conta(k); return v ? <button type="button" key={k} aria-pressed={fase === k} class={fase === k ? "ativo" : ""} onClick={() => setFase(fase === k ? "" : k)}><i style={{ background: c }} />{n} ({num(v, 0)})</button> : null; })}</div>
     </section>
-    <div class="op-painel"><section class="cartao"><div class="op-territorio-cab"><div><h2>Onde está cada palheta</h2><small>Visão atual: <b>{territorioAtual}</b>. Clique em um ponto para ver o histórico.</small></div>{(ds || bairro) && <button type="button" class="op-voltar-territorio" onClick={voltarTerritorio} aria-label={bairro ? `Voltar para ${ds}` : "Voltar para todos os distritos sanitários"}>‹ {bairro ? `Voltar para ${ds}` : "Todos os distritos sanitários"}</button>}</div><div class="op-edl-mapa"><label><input type="checkbox" checked={verEdls} onChange={(e) => setVerEdls((e.target as HTMLInputElement).checked)} />Mostrar EDLs</label><span><i class="com" aria-hidden="true" />com visita</span><span><i aria-hidden="true" />sem visita</span><small>{erroEdls ? "Não foi possível carregar as EDLs" : `${num(edlsVisitadas, 0)} de ${num(edlsTerritorio.length, 0)} locais com visita registrada, em qualquer data`}</small></div><MapaFases lista={filtrada} edls={edlsMapa} onPonto={(id) => setSel(lista.find((p) => p.id === id) ?? null)} /></section>
-      <section class="cartao"><div class="op-territorio-cab"><div><h2>Andamento por {ds ? "bairro" : "distrito sanitário"}</h2><small>Visão atual: <b>{territorioAtual}</b>. Barra mostra a fase atual das palhetas.</small></div>{(ds || bairro) && <button type="button" class="op-voltar-territorio" onClick={voltarTerritorio} aria-label={bairro ? `Voltar para ${ds}` : "Voltar para todos os distritos sanitários"}>‹ {bairro ? `Voltar para ${ds}` : "Todos os distritos sanitários"}</button>}</div><div class="rolavel op-andamento" tabIndex={0} role="region" aria-label="Andamento"><table><caption class="sr-only">Andamento por território</caption><thead><tr><th scope="col">{ds ? "Bairro" : "Distrito Sanitário"}</th><th scope="col" class="n">Total</th><th scope="col">Fases</th><th scope="col" class="n">Lidas</th></tr></thead><tbody>{grupos.map(([k, l]) => <tr key={k}><th scope="row"><button type="button" class="op-link" onClick={() => (ds ? setBairro(k) : setDs(k))}>{k}</button></th><td class="n">{num(l.length, 0)}</td><td><span class="op-barra" title={FASES.filter((f) => conta(f[0], l)).map((f) => `${f[1]}: ${conta(f[0], l)}`).join(", ")}>{FASES.map((f) => { const v = conta(f[0], l); return v ? <i key={f[0]} style={{ flexGrow: v, background: f[2] }} /> : null; })}</span></td><td class="n">{num(conta("lida", l), 0)}</td></tr>)}</tbody></table></div></section></div>
+    <div class={`op-painel${expandida ? " expandida" : ""}`}><section class="cartao"><div class="op-territorio-cab"><div><h2>Onde está cada palheta</h2><small>Visão atual: <b>{territorioAtual}</b>. Clique em um ponto para ver o histórico.</small></div>{(ds || bairro) && <button type="button" class="op-voltar-territorio" onClick={voltarTerritorio} aria-label={bairro ? `Voltar para ${ds}` : "Voltar para todos os distritos sanitários"}>‹ {bairro ? `Voltar para ${ds}` : "Todos os distritos sanitários"}</button>}</div><div class="op-edl-mapa"><label><input type="checkbox" checked={verEdls} onChange={(e) => setVerEdls((e.target as HTMLInputElement).checked)} />Mostrar EDLs</label><span><i class="com" aria-hidden="true" />com visita</span><span><i aria-hidden="true" />sem visita</span><small>{erroEdls ? "Não foi possível carregar as EDLs" : `${num(edlsVisitadas, 0)} de ${num(edlsTerritorio.length, 0)} locais com visita registrada, em qualquer data`}</small></div><div class="op-mapa-caixa"><MapaFases lista={filtrada} edls={edlsMapa} onPonto={(id) => setSel(lista.find((p) => p.id === id) ?? null)} /><BotaoExpandir /></div></section>
+      <section class="cartao"><div class="op-territorio-cab"><div><h2>Andamento por {ds ? "bairro" : "distrito sanitário"}</h2><small>Visão atual: <b>{territorioAtual}</b>. Barra mostra a fase atual das palhetas.</small></div>{(ds || bairro) && <button type="button" class="op-voltar-territorio" onClick={voltarTerritorio} aria-label={bairro ? `Voltar para ${ds}` : "Voltar para todos os distritos sanitários"}>‹ {bairro ? `Voltar para ${ds}` : "Todos os distritos sanitários"}</button>}</div><div class="rolavel op-andamento" tabIndex={0} role="region" aria-label="Andamento"><table><caption class="sr-only">Andamento por território</caption><thead><tr><th scope="col">{ds ? "Bairro" : "Distrito Sanitário"}</th><th scope="col" class="n">Total</th><th scope="col">Fases</th><th scope="col" class="n">Lidas</th></tr></thead><tbody>{grupos.map(([k, l]) => <tr key={k}><th scope="row"><button type="button" class="op-link" onClick={() => (ds ? setBairro(k) : setDs(k))}>{k}</button></th><td class="n">{num(l.length, 0)}</td><td><span class="op-barra" tabIndex={0} role="img" aria-label={`${k}: ${FASES.filter((f) => conta(f[0], l)).map((f) => `${f[1]}, ${conta(f[0], l)}`).join("; ")}`} onMouseLeave={() => setDica(null)} onFocus={(e) => mostrarDica(e.currentTarget, k, l)} onBlur={() => setDica(null)}>{FASES.map((f) => { const v = conta(f[0], l); return v ? <i key={f[0]} style={{ flexGrow: v, background: f[2] }} onMouseEnter={(e) => mostrarDica(e.currentTarget, k, l, f[0])} /> : null; })}</span></td><td class="n">{num(conta("lida", l), 0)}</td></tr>)}</tbody></table></div></section></div>
     <section class="cartao"><h2>{num(filtrada.length, 0)} palhetas{fase ? `: ${NOME[fase]}` : ""}</h2><small>Clique em uma linha para ver todo o histórico. Mostrando até 200</small>
       <div class="rolavel op-edls" tabIndex={0} role="region" aria-label="Palhetas"><table><caption class="sr-only">Palhetas e etapas</caption><thead><tr><th scope="col">Armadilha</th><th scope="col">Bairro</th><th scope="col">Distrito Sanitário</th><th scope="col">Fase</th><th scope="col">Visita</th><th scope="col">Apoio</th><th scope="col">Laboratório</th><th scope="col" class="n">Ovos</th><th scope="col" class="n">Contagens</th><th scope="col">Técnico</th></tr></thead>
       <tbody>{filtrada.slice(0, 200).map((p) => <tr key={p.id}><td><button type="button" class="op-link" onClick={() => setSel(p)}>{p.codigo}</button></td><td>{p.bairro}</td><td>{p.ds}</td><td><span class="op-fase" style={{ "--c": COR[p.fase] } as any}>{NOME[p.fase]}</span>{p.conflito && <small class="op-atipico">conflito</small>}</td><td>{dataHoraBR(p.visita_em)}</td><td>{dataHoraBR(p.apoio_em)}</td><td>{dataHoraBR(p.laboratorio_em)}</td><td class="n">{p.ovos === null ? "—" : num(p.ovos, 0)}</td><td class="n">{p.contagens || "—"}</td><td>{p.tecnico ?? "—"}</td></tr>)}</tbody></table></div></section>
+    {dica && <div class="op-dica-fases" role="tooltip" style={{ left: dica.x, top: dica.topo, bottom: dica.base }}><b>{dica.nome}</b><small>{num(dica.total, 0)} palhetas</small><ul>{dica.fases.map((f) => <li key={f.k} class={f.k === dica.ativa ? "ativa" : ""}><i style={{ background: f.cor }} /><span>{f.nome}</span><b>{num(f.v, 0)}</b><small>{num((f.v * 100) / dica.total, 1)}%</small></li>)}</ul></div>}
     {sel && <Auditoria key={sel.id} p={sel} onFechar={() => setSel(null)} />}
   </>;
 }
