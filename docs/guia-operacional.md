@@ -235,3 +235,9 @@ Ciclos importados mostram examinadas, IPO, IDO e IDV publicados no gold. As plan
 
 As tabelas de remessa e aprovação (O30, O31) também só existem na demonstração, de forma simplificada.
 
+## Como acompanhar as filas de histórico
+
+Em Administração, Importar, cada fonte tem **Ver o que já foi processado**, com etapa, período, situação, linhas e horário de cada bloco. Na tabela da importação, **Coletadas** soma as linhas dos blocos concluídos. **Novas** aparece vazia em etapas de fila, porque a coleta não informa quantas linhas eram inéditas.
+
+A Compesa publica só quando todos os blocos da mesma etapa terminam, para o painel não mostrar uma área parcial. O ritmo de um bloco por hora protege contra o bloqueio do servidor (WAF). Na importação #15, cada bloco levou cerca de 3 segundos.
+

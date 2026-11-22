@@ -76,3 +76,20 @@ func (a *App) cancelarFilaClima(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(204)
 }
+
+// blocosFila mostra bloco a bloco o que já foi coletado e o que falta. É só leitura.
+func (a *App) blocosFila(w http.ResponseWriter, r *http.Request) {
+	fonte := r.PathValue("fonte")
+	if fonte != "apac" && fonte != "openmeteo" && fonte != "compesa" && fonte != "infodengue" {
+		erro(w, 404, "fonte desconhecida")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	a.lista(w, r, `SELECT f.id, f.importacao_id, e.descricao etapa, f.tipo, f.inicio, f.fim, f.status, f.linhas, f.tentativas,
+	    cardinality(f.areas) areas, f.finalizado_em, left(f.mensagem, 160) mensagem
+	  FROM ops.fila_carga f JOIN ops.importacao_etapa e ON e.id = f.etapa_id
+	  WHERE f.fonte = $1
+	  ORDER BY CASE f.status WHEN 'rodando' THEN 0 WHEN 'falha' THEN 1 WHEN 'concluido' THEN 2 WHEN 'pendente' THEN 3 ELSE 4 END,
+	           f.finalizado_em DESC NULLS LAST, f.fim DESC, f.id
+	  LIMIT 200`, fonte)
+}
