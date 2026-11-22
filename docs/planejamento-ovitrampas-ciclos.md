@@ -65,7 +65,7 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Nenhuma carga de Pernambuco ou de leituras de ovos deve começar sem pedido explícito.
 
-**Próximo passo:** O14, conciliar a simulação com os consolidados da GEVACZ. As tarefas O01 a O13 e O38 a O40 estão concluídas.
+**Próximo passo:** O41, orquestrar o ETL completo no Prefect. As tarefas O01 a O14 e O38 a O40 estão concluídas.
 
 ## 4. Regras de dados
 
@@ -183,7 +183,7 @@ Fórmulas das [Diretrizes Nacionais de 2025](https://bvsms.saude.gov.br/bvs/publ
 | **IDO** | ovos / armadilhas positivas, **sem multiplicar por 100** |
 | **IDV** | ovos / armadilhas examinadas, positivas ou não |
 
-- O “× 100” do IDO no slide do treinamento não é usado. A fórmula sem multiplicação reproduz 93,8% das 1.214 células bairro-ciclo do consolidado de 2025.
+- O “× 100” do IDO no slide do treinamento não é usado. A fórmula sem multiplicação reproduz 93,15% das 3.035 células bairro-ciclo dos consolidados de 2024 e 2025.
 - **Positiva:** contagem maior que zero.
 - **Negativa:** contagem igual a zero. Entra como examinada, conforme as notas técnicas.
 - **Examinada:** palheta com contagem válida, inclusive zero.
@@ -364,6 +364,32 @@ AEDES_VERSAO=$(git rev-parse --short HEAD) docker compose run --rm --no-deps \
 - 178 grafias de pessoas ficam para revisão, sem impedir a carga das leituras.
 - O relatório não contém nomes nem matrículas.
 
+### Conciliação com a GEVACZ
+
+`python -m aedes.gevacz_conciliacao --saida <pasta>` compara as linhas das armadilhas com os rodapés das abas e com os consolidados. **A fonte de verdade são as linhas. Nenhum valor é ajustado para fechar com um resumo.** A lista de diferenças fica em `base/ovitrampas/simulacao/conciliacao_diferencas.csv`.
+
+| Comparação | Resultado |
+|---|---:|
+| IDO por bairro e ciclo igual ao consolidado | 2.827 de 3.035 (93,15%) |
+| Total de ovos igual ao rodapé da aba | 4.043 de 4.059 (99,61%) |
+| Ovos nos ciclos do consolidado | 19.452.741 nas linhas e 19.384.075 no consolidado (+0,35%) |
+| Armadilhas por bairro e ano iguais | 165 de 168 |
+
+| Causa das 208 diferenças de IDO | Células |
+|---|---:|
+| Consolidado sem leituras recuperadas presentes na planilha | 120 |
+| Consolidado difere do rodapé, que confere com as linhas | 46 |
+| Compatível com uma leitura a menos no consolidado | 21 |
+| Consolidado com zero em ciclo que tem leituras | 7 |
+| Resumo contou ovos de registro fechado ou extraviado | 4 |
+| IDO do rodapé incoerente com o total da aba | 3 |
+| Data digitada na coluna de ovos e somada como ovos | 2 |
+| Sem causa identificada | 5 |
+
+- As causas são testes numéricos. Elas indicam a explicação provável, sem confirmar o que ocorreu na digitação.
+- Os consolidados só cobrem até o ciclo 18 de 2024 e o ciclo 19 de 2025. Os ciclos seguintes são conferidos pelos rodapés.
+- A conciliação encontrou 16 abas com uma coluna a menos, que o leitor não lia. Após a correção, os totais passaram a 152.515 palhetas e 143.369 leituras válidas.
+
 ### ETL automático
 
 O pipeline decide sozinho o destino de cada registro, sem script manual:
@@ -460,7 +486,7 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 | O11 | Implementar a correção de datas | `feat/gevacz-datas` | Concluída: 144.385 datas tratadas em simulação, 99,87% utilizáveis e original preservado |
 | O12 | Implementar o mapeamento de status | `feat/gevacz-status` | Concluída: 152.515 registros com destino, 143.369 leituras válidas e 15 pendências |
 | O13 | Criar a simulação de importação | `feat/gevacz-simulacao` | Concluída: relatório completo, 11 verificações aprovadas e nada gravado nas tabelas finais |
-| O14 | Conciliar com os consolidados | `analise/gevacz-conciliacao` | Diferenças explicadas por bairro e ciclo |
+| O14 | Conciliar com os consolidados | `analise/gevacz-conciliacao` | Concluída: 93,15% das células iguais e 203 das 208 diferenças com causa provável |
 | O41 | Orquestrar o ETL completo no Prefect | `feat/gevacz-etl` | Executa sozinho do RustFS às tabelas, com simulação, idempotência, pendências e decisões manuais preservadas |
 | O15 | **Carregar as leituras pelo ETL, com autorização** | `feat/gevacz-carga` | 143.369 leituras válidas e pendências com origem rastreável, em carga idempotente |
 | O16 | Importar as EDLs | `feat/gevacz-edls` | Detalhe conciliado com o resumo da planilha (379 locais e 1.431 unidades) por DS, sem inventar datas de instalação ou retirada |
