@@ -729,7 +729,7 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 | O55 | Abrir o detalhe do bairro na linha do mapa de calor | `fix/calor-detalhe` | Concluída: a evolução abre na própria linha, sem alterar mapa, ranking nem rolagem |
 | O56 | Revisar títulos e textos | `fix/titulos-paineis` | Concluída: inventário no racional, títulos afirmam achados e não afirmam causa |
 | O57 | Dar leitura própria ao painel de EDLs | `feat/edl-alcance` | Pontos, alcance, categoria e IDO alto fora do raio, sem seletor de ciclo |
-| O58 | Trazer os gráficos úteis do `cesar-aedes-bi` | `feat/graficos-proximidade` | Perto × longe e leituras válidas e ausentes publicados |
+| O58 | Trazer os gráficos úteis do `cesar-aedes-bi` | `feat/graficos-proximidade` | Concluída: mediana de ovos perto × longe, com quartis, e leituras válidas e ausentes. Matriz distrito × ciclo e série de uma OVT ficam para depois |
 | O59 | Localizar os 12 pontos de EDL sem posição | `fix/edl-locais` | Candidatos aprovados e gravados com backup |
 | O60 | Validar a cobertura da rede com a GEVACZ | `analise/cobertura-rede` | Lacunas explicadas e avisadas no painel |
 | O61 | Revisar o critério de elevação sustentada | `fix/criterio-elevacao` | Picos não elevam a própria base, com efeito aceito pela GEVACZ |

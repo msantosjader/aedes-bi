@@ -183,6 +183,14 @@ export function tituloJanelas(nome: string, recente: number | null, exposicao: n
   return `${nome} teve ${inteiro(Math.round(recente))} mm de chuva nos 14 dias antes da instalação e ${inteiro(Math.round(exposicao))} mm durante a exposição.`;
 }
 
+/** Diferença entre perto e longe é descritiva. As EDLs podem estar onde já havia mais ovos. */
+export function tituloProximidade(ciclo: number, ano: number, raio: number, perto: number | null, longe: number | null) {
+  if (perto === null || longe === null) return `O ciclo ${ciclo} de ${ano} não tem ovitrampas nos dois grupos para comparar.`;
+  const r = `${inteiro(raio)} m`;
+  if (Math.round(perto) === Math.round(longe)) return `No ciclo ${ciclo} de ${ano}, a mediana foi igual perto e longe das EDLs: ${inteiro(Math.round(perto))} ovos, com raio de ${r}.`;
+  return `No ciclo ${ciclo} de ${ano}, a mediana foi de ${inteiro(Math.round(perto))} ovos até ${r} de uma EDL e ${inteiro(Math.round(longe))} além disso.`;
+}
+
 export type LeituraCiclo = { ano: number; ciclo: number; ciclo_id: number; palhetas: number; examinadas: number; recuperadas: number; sem_acesso: number; extraviadas: number; sem_informacao: number };
 
 /** Palheta fora do cálculo é perda de amostra, e não queda de infestação. */
