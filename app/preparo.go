@@ -4,7 +4,7 @@ import "net/http"
 
 // preparo resume a chuva observada na última semana, a previsão de 7 dias e o calendário programado de água.
 func (a *App) preparo(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "private, max-age=300")
+	w.Header().Set("Cache-Control", "no-store")
 	a.jsonSQL(w, r, `WITH h AS (SELECT (now() AT TIME ZONE 'America/Recife')::date hoje),
 	  clima AS (
 	    SELECT CASE WHEN c.status = 'previsto' THEN 'previsto' ELSE 'observado' END tipo, c.data,
