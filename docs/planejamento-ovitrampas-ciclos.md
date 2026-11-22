@@ -558,6 +558,22 @@ A O19 publica em `gold.ovt_contexto_ciclo`, nos mesmos níveis e ciclos dos indi
 - **Validação:** a publicação é recusada se linhas, palhetas ou totais por nível não fecharem. A chuva municipal dos 12 ciclos de 2026 foi recalculada por outra consulta, com resultado igual.
 - O cruzamento mostra **associação, não causa**.
 
+### Janelas de contexto (planejado em 22/11/2026)
+
+A chuva ou a falta de água de hoje não explica os ovos do ciclo atual. Os ovos vêm de fêmeas que se desenvolveram semanas antes, então o contexto passa a ter três janelas, contadas a partir da instalação do ciclo:
+
+| Janela | Período | O que representa |
+|---|---|---|
+| Exposição | Instalação até a coleta | Condições durante a postura. É a janela já publicada na O19 |
+| Recente | 14 dias antes da instalação | Criadouros e larvas que podem ter originado as fêmeas |
+| Anterior | 15 a 28 dias antes da instalação | Efeito mais lento do acúmulo de água |
+
+- As janelas são fixadas antes de olhar o resultado. Janelas livres ficam fora, para evitar achar padrão por acaso.
+- Os prazos biológicos ainda devem ser confirmados na literatura e com a GEVACZ.
+- A janela não é filtro global: ela muda o contexto, e não o IDO. Ovitrampas e Visão geral mostram as três lado a lado, e só o painel de Relações (O49) tem seletor.
+- A associação deve descontar a sazonalidade e continua sem provar causa.
+- O abastecimento só terá 2026, cerca de 12 ciclos: pode ser exibido, mas não sustenta conclusão sobre defasagem.
+
 ### Publicação automática
 
 A O20 colocou indicadores e contexto no contrato dos motores, como a etapa `ovitrampas_gold`. Palhetas, territórios e contexto são publicados **numa única transação**: se qualquer validação falhar, os dados anteriores continuam no ar.
@@ -690,6 +706,7 @@ A O45 criou `GET /api/v1/unidades/{chuva|temperatura|abastecimento}/{data}`, com
 | O18 | Agregar por hexágono, bairro, DS e município | `feat/ovt-territorio` | Concluída: processamento 251, totais fechados nos 60 ciclos em todos os níveis |
 | O19 | Cruzar clima, abastecimento e EDLs no período de exposição | `feat/ovt-contexto` | Concluída: processamento 266, lacunas identificadas e sem estimativa. Republicar após a carga histórica |
 | O20 | Integrar a etapa aos motores | `feat/ovt-motor` | Concluída: etapa `ovitrampas_gold`, publicação atômica e republicação automática quando os dados mudam |
+| O52 | Calcular as janelas de contexto antes da instalação | `feat/ovt-janelas-contexto` | Gold publica chuva, temperatura e abastecimento na exposição, nos 14 dias antes e de 15 a 28 dias antes, com validação e republicação automática |
 | O42 | Reprocessar os ciclos afetados por correção de local | `feat/ovt-reprocessamento` | Concluída: correção move o histórico, mudança preserva o passado e só os ciclos alterados sobem de versão, com testes de ponta a ponta |
 
 ### Fase 4. Painéis
@@ -708,7 +725,16 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 | O24 | Criar o painel de operação | `feat/painel-operacao` | Concluída: ciclos sem leitura, tempos por etapa e distrito, perdas e evolução. Datas de fluxo existem só em 2026 |
 | O25 | Criar o painel de EDLs | `feat/painel-edl` | Concluída: locais, densidade, proximidade das ovitrampas e prioridades sem EDL. Manutenção aparece como sem registro até haver visitas |
 | O48 | Revisar os painéis atuais pelo racional | `feat/revisao-paineis` | Chuva, Temperatura, Abastecimento e InfoDengue passam no critério de pronto |
-| O49 | Criar o painel de relações | `feat/painel-relacoes` | Defasagem e estratificação por distrito, identificadas como associação |
+| O54 | Separar as visões em Malha hexagonal, Distritos e Bairros | `feat/visoes-territoriais` | Vale em todas as telas com mapa, com distrito abrindo seus bairros |
+| O55 | Abrir o detalhe do bairro na linha do mapa de calor | `fix/calor-detalhe` | Clicar na tabela não altera a parte de cima da tela |
+| O56 | Revisar títulos e textos | `fix/titulos-paineis` | Títulos afirmam achados, sem causa não comprovada |
+| O57 | Dar leitura própria ao painel de EDLs | `feat/edl-alcance` | Pontos, alcance, categoria e IDO alto fora do raio, sem seletor de ciclo |
+| O58 | Trazer os gráficos úteis do `cesar-aedes-bi` | `feat/graficos-proximidade` | Perto × longe e leituras válidas e ausentes publicados |
+| O59 | Localizar os 12 pontos de EDL sem posição | `fix/edl-locais` | Candidatos aprovados e gravados com backup |
+| O60 | Validar a cobertura da rede com a GEVACZ | `analise/cobertura-rede` | Lacunas explicadas e avisadas no painel |
+| O61 | Revisar o critério de elevação sustentada | `fix/criterio-elevacao` | Picos não elevam a própria base, com efeito aceito pela GEVACZ |
+| O53 | Mostrar as três janelas de contexto em Ovitrampas e Visão geral | `feat/contexto-janelas` | Bloco lado a lado segue ciclo e território, compara com o normal da época e não afirma causa |
+| O49 | Criar o painel de relações | `feat/painel-relacoes` | Filtros de indicador, contexto, janela e território; dispersão, comparação das 3 defasagens descontando a sazonalidade e estratificação por distrito, identificadas como associação |
 | O50 | Fechar a auditoria de acessibilidade e o teste dos 5 segundos | `chore/auditoria-paineis` | Todos os painéis passam, com resultado registrado no racional |
 | O51 | Avaliar casos abertos por bairro | `analise/casos-bairro` | Uso agregado, sem dados pessoais, decidido e documentado |
 
@@ -716,12 +742,16 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
-| O26 | Definir e implementar o acesso | `feat/acesso-operacional` | Área operacional protegida e painéis sem dados pessoais |
+| O62 | Conferir o modelo contra a Ficha OVT e a Ficha de Recuperação | `analise/modelo-fichas` | Cada campo das fichas tem destino no banco |
+| O65 | Criar o modo de demonstração da operação | `feat/operacao-demo` | Sem login, só com `OPERACAO_DEMO=1`, em schema `demo`, sem escrita em `vig` ou `gold` |
+| O26 | (Adiada: perfis a definir) Implementar o acesso | `feat/acesso-operacional` | Área operacional com login, gestor abre e fecha ciclos, painéis sem dados pessoais. Outros perfis ficam para depois |
 | O27 | Criar a auditoria de eventos | `feat/auditoria-eventos` | Toda alteração registra autor, antes e depois |
-| O28 | Abrir e administrar ciclos | `feat/ciclos-admin` | Abertura gera as palhetas das armadilhas ativas |
-| O29 | Registrar instalação, coleta, visita e recuperação | `feat/ciclo-campo` | Funciona no celular e aplica as regras da ficha |
+| O28 | Abrir e administrar ciclos | `feat/ciclos-admin` | Abertura gera as palhetas das armadilhas ativas dos 8 DS e imprime a Ficha OVT no layout atual |
+| O29 | Registrar instalação, coleta, visita e recuperação | `feat/ciclo-campo` | Funciona no celular e cobre a Ficha OVT, a Ficha de Recuperação e as alterações de endereço. Vem depois do laboratório |
+| O63 | Criar o aplicativo de campo leve e instalável | `feat/campo-pwa` | Abre sem internet e cumpre as metas em 3G lento e celular simples |
+| O64 | Criar a fila offline e a sincronização | `feat/campo-offline` | Queda de rede, reenvio, duplicidade e conflito testados, sem perda de registro |
 | O30 | Criar remessas em lote e registrar leituras do laboratório | `feat/ciclo-laboratorio` | Tabelas de remessa criadas, com lançamento em lote e alerta de valor atípico |
-| O31 | Criar a aprovação e devolver leituras | `feat/ciclo-aprovacao` | Tabela de aprovação criada, autoaprovação bloqueada e motivo obrigatório na devolução |
+| O31 | Criar a aprovação e devolver leituras | `feat/ciclo-aprovacao` | Gestor confere antes de fechar, com motivo obrigatório na devolução. Aprovação por outra pessoa fica para quando houver mais perfis |
 | O32 | Fechar e publicar o ciclo | `feat/ciclo-fechamento` | Fluxo completo da seção 6, testado e idempotente |
 | O33 | Reabrir com nova versão | `feat/ciclo-reabertura` | Versão anterior preservada e painéis atualizados |
 | O34 | Criar a tela de pendências de cadastro | `feat/pendencias-cadastro` | Pendências do ETL podem ser resolvidas no app e viram decisões manuais |
@@ -731,11 +761,13 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
-| O35 | Fazer o piloto em um DS por 2 ou 3 ciclos | `chore/piloto-ds` | Resultado confere com a planilha paralela |
-| O36 | Expandir aos 8 DS | `chore/expansao-ds` | Todos os DS operando no app |
+| O35 | Implantar nos 8 DS, com a planilha em paralelo por 2 ou 3 ciclos | `chore/implantacao-ds` | Resultado de cada DS confere com a planilha paralela |
+| O36 | Encerrar a planilha paralela | `chore/encerra-planilha` | Gestor aprova a troca e todos os DS operam só no app |
 | O37 | Fechar guia operacional e treinamento | `docs/guia-ovitrampas` | Guia por papel publicado |
 
 ## 9. Ordem de execução
+
+A ordem vigente, com as tarefas O52 a O62, está em [`plano-proximas-etapas.md`](plano-proximas-etapas.md).
 
 1. **O01 a O03:** documentação e regras.
 2. **O04 a O09, O38 e O39:** estrutura versionada, locais e procedência.
@@ -744,9 +776,11 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 5. **O15 e O16:** somente com autorização.
 6. **O17 a O20 e O42:** processamento.
 7. **O44 a O46 e O21:** base visual e seletor territorial, que não dependem da carga de leituras.
-8. **O47, O22 a O25 e O48 a O51:** painéis.
-9. **O26 a O34 e O43:** operação.
-10. **O35 a O37:** piloto e expansão.
+8. **O47, O22 a O25, O48, O52, O53 e O49 a O51:** painéis, com as janelas de contexto antes do painel de relações.
+9. **O26, O27 e O28:** login do gestor, auditoria, abertura do ciclo e ficha impressa.
+10. **O30 a O33:** laboratório, conferência, fechamento e reabertura. Vêm antes do campo porque a maior dor relatada pela GEVACZ é contar, anotar e digitar.
+11. **O29, O34 e O43:** campo no celular, pendências e endereços.
+12. **O35 a O37:** implantação nos 8 DS, com planilha paralela.
 
 ## 10. Regras validadas
 
@@ -772,10 +806,11 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 |---|---|---|
 | Acesso à área operacional | Painel agregado aberto e área operacional com login | Antes da O26 |
 | Tratamento de dados pessoais | Validar com a Prefeitura (LGPD) | Antes da O26 |
-| Quem aprova leituras | Definir com os perfis | Antes da O31 |
-| Quem fecha e reabre ciclos | Definir com os perfis | Antes da O32 |
+| Quem aprova leituras | Decidido em 22/11/2026: o gestor confere nesta primeira versão | O31 |
+| Quem abre, fecha e reabre ciclos | Decidido em 22/11/2026: perfil gestor | O26 a O33 |
+| Implantação | Decidido em 22/11/2026: todos os DS juntos, sem piloto em um DS | O35 |
 | Publicação do ciclo | Parcial por DS, consolidado com os 8 fechados | Antes da O32 |
-| Uso em campo | Web responsiva, com modo offline avaliado após o piloto | Antes da O29 |
+| Uso em campo | Decidido em 22/11/2026: web instalável, leve e com funcionamento offline obrigatório | O63 e O64 |
 | Autorização da carga histórica | Somente após a conciliação | Na O15 |
 
 ## 12. Decisões e pontos em aberto

@@ -1,0 +1,204 @@
+# Plano das próximas etapas
+
+Criado em 22/11/2026, a partir da revisão dos painéis com o responsável pelo projeto. Este documento define a ordem de trabalho. O detalhe de cada regra continua em `planejamento-ovitrampas-ciclos.md`, `racional-dashboards.md` e `decisoes-dados.md`.
+
+A execução em cartões pequenos está em [`tarefas-implementacao.md`](tarefas-implementacao.md).
+
+## 1. Onde estamos
+
+| Frente | Situação |
+|---|---|
+| Carga | 152.515 palhetas, 143.375 leituras, 379 pontos e 1.430 EDLs carregados |
+| Processamento | Indicadores por hexágono, bairro, distrito e município, com republicação automática |
+| Painéis | Visão geral, Ovitrampas, Operação, EDLs e Contexto publicados na `main` |
+| Revisão de interface | Pronta na branch `fix/mapa-distritos`, **sem commit** |
+| Histórico de Compesa, chuva e clima | Na fila. Conferir ao terminar |
+| Operação real do ciclo | Planejada, sem telas construídas |
+
+### Feito na revisão, aguardando commit
+
+- **Navegação:** menu em Visão geral, Vigilância e Contexto.
+- **Layout:** telas de Vigilância com largura total, mapa acompanhando a altura da janela e sem a rolagem extra da página.
+- **Mapa:** nomes dos distritos, contorno dos bairros, destaque da seleção, troca direta de distrito, clique fora para voltar, botão de voltar no canto e botão de centralizar.
+- **Malha hexagonal:** novo nome, identificação como “Hexágono 402 · Várzea” e ranking próprio, que segue indicador e ciclo.
+- **Gráficos:** linhas com valores ao passar o mouse.
+- **Mapa de calor:** todas as classes, ordem alfabética, ordenação por ciclos, valor ao passar o mouse e colunas legíveis.
+- **Ranking:** amostra separada em grupos, com legenda desenhada.
+- **Visão geral:** 3 KPIs compactos e seletor de ciclo maior.
+- **EDLs:** raio ajustável de 50 m a 1 km, com ovitrampa cheia dentro do raio e vazada fora.
+- **Textos:** título da Operação como achado, empate sem vencedor e corte do mapa de calor declarado como não oficial.
+
+## 2. Decisões já tomadas
+
+| Decisão | Efeito |
+|---|---|
+| A malha não se chama H3 | É uma grade própria de 500 m de lado, chamada “Malha hexagonal” |
+| Hexágono não recebe nome próprio | Código fixo mais o bairro de maior área e, se cobrir ao menos 30%, o segundo |
+| Na malha, a tela usa a visão ampla de Recife | Distrito aberto é limpo ao entrar na malha |
+| Contexto considera o período antes do ciclo | Três janelas fixas: exposição, 14 dias antes e 15 a 28 dias antes |
+| A janela não é filtro global | Ela muda o contexto, e não o IDO |
+| Login e perfis ficam para depois | Operação é demonstrada sem login, só em ambiente local e com dados isolados |
+| App de campo leve | Pensado para 3G com sinal oscilante e funcionamento offline |
+| Implantação nos 8 DS juntos | Com planilha em paralelo por 2 ou 3 ciclos |
+| Laboratório vem antes do campo | Ataca a maior dor relatada: contar, anotar e digitar |
+
+## 3. Etapas
+
+### Etapa 1. Consolidar a interface
+
+| ID | Tarefa | Pronto quando |
+|---|---|---|
+| — | Commitar a revisão por assunto: mapa e distritos; malha hexagonal; gráficos e mapa de calor; ranking e KPIs; EDLs; menu e layout; documentação | `main` com testes de Go, narrativa e navegador aprovados |
+| O54 | Separar as visões em **Malha hexagonal, Distritos e Bairros** | Vale em todas as telas com mapa. Clicar em distrito abre seus bairros, e Bairros mostra os 94 sem filtro. Preferência antiga abre em Distritos |
+| O55 | Abrir o detalhe do bairro na própria linha do mapa de calor | Clicar na tabela não altera a parte de cima da tela |
+| O56 | Revisar todos os títulos e textos | Cada título afirma um achado, sem causa não comprovada. Ação fica em recomendação. Critério: apostila 5.3, ED2 aula 2 e Knaflic (2015) |
+| O48 | Concluir a revisão dos painéis de Contexto | Escalas fracas de InfoDengue e Abastecimento corrigidas e medidas |
+| O50 | Fechar acessibilidade e teste dos 5 segundos | Decisão sobre usar `axe-core` tomada e teste feito com pessoas que não construíram o painel |
+
+### Etapa 2. Fechar pendências de dados
+
+| ID | Tarefa | Pronto quando |
+|---|---|---|
+| — | Conferir o histórico após a fila | Compesa, chuva e clima completos, com contexto republicado |
+| O59 | Localizar os 12 pontos de EDL sem posição | Candidatos aprovados e gravados com backup testado, autor, fonte e motivo |
+| O60 | Validar a cobertura da rede com a GEVACZ | Resposta sobre os 8 bairros do DS IV sem leitura e os bairros que só têm dados a partir do ciclo 10 de 2026. Painel avisa quando um distrito cobre só parte dos bairros |
+| O61 | Revisar o critério de elevação sustentada (D26) | Picos anteriores não elevam a própria base, com efeito medido e aceito pela GEVACZ |
+
+**Situação dos 12 pontos:**
+
+| Situação | Pontos | Próximo passo |
+|---|---|---|
+| Forte, no shapefile | US União das Vilas, US Sítio São Braz | Confirmar o bairro, pois a planilha diverge |
+| Provável | Oficina Av. Beberibe 1722, Escola José Múcio Monteiro, USF Parque dos Milagres (2 linhas) | Confirmar, e tratar a provável duplicata da USF |
+| Revisar | BR 101 Sul, 04 | Verificar a feição ligada ao nº 483 |
+| Só a rua | Rua Carnijó, 165 | Obter o número no campo |
+| Não achados | Rua Rio Tambado 132, escolas Severina B. Teixeira, Futuro Feliz e Serra da Prata | Pedir à GEVACZ ou coletar em campo |
+
+### Etapa 3. Aprofundar a análise
+
+| ID | Tarefa | Pronto quando |
+|---|---|---|
+| O52 | Calcular as três janelas de contexto | Gold publica as janelas com validação. Prazos biológicos confirmados na literatura e com a GEVACZ |
+| O53 | Mostrar as janelas em Ovitrampas e Visão geral | Bloco lado a lado, comparado ao normal da época |
+| O57 | Dar ao painel de EDLs uma leitura própria | Sem seletor de ciclo. Mostra pontos, alcance, categoria e áreas de IDO alto fora do raio |
+| O58 | Trazer os gráficos úteis do `cesar-aedes-bi` | Distribuição perto × longe e perto × longe por ciclo em EDLs. Leituras válidas e ausentes em Operação. Depois, matriz distrito × ciclo e série de uma OVT, esta com login |
+| O49 | Criar o painel de Relações | Filtros de indicador, contexto, janela e território. Dispersão, comparação das defasagens sem sazonalidade e distritos |
+| O51 | Avaliar casos por bairro | Uso agregado, sem dados pessoais, decidido e documentado |
+
+**Limites:** proximidade não prova eficácia da EDL, porque elas podem ter sido instaladas onde já havia mais ovos. Só 16 dos 379 pontos têm data confirmada. O abastecimento terá cerca de 12 ciclos, insuficientes para concluir sobre defasagem.
+
+### Etapa 4. Operação real do ciclo
+
+| Ordem | ID | Tarefa | Pronto quando |
+|---:|---|---|---|
+| 1 | O62 | Conferir o modelo contra as fichas | Cada campo da Ficha OVT e da Ficha de Recuperação tem destino no banco |
+| 2 | O65 | Modo de demonstração isolado | `OPERACAO_DEMO=1`, schema `demo`, sem escrita em `vig` ou `gold` |
+| 3 | O27 | Auditoria | Toda alteração registra autor, antes e depois |
+| 4 | O28 | Abrir ciclo e imprimir a ficha | Gera as palhetas ativas dos 8 DS e a Ficha OVT no layout atual |
+| 5 | O30 | Remessas e contagem do laboratório | Lançamento em lote, com alerta de valor atípico |
+| 6 | O31 | Conferência pelo gestor | Devolução com motivo obrigatório |
+| 7 | O32 | Fechar e processar | Fluxo da seção 6 do planejamento, testado e idempotente |
+| 8 | O33 | Reabrir com nova versão | Versão anterior preservada |
+| 9 | O63, O64, O29 | Campo no celular, offline | Visitas, recuperação e alterações de endereço funcionam sem internet e sincronizam |
+| 10 | O34, O43 | Pendências e endereços | Resolvidas no app, com histórico |
+| Depois | O26 | Login e perfis | Definidos pelo responsável, com LGPD validada. Obrigatório antes de uso público ou real |
+
+**Campos a conferir na O62:**
+
+- **Ficha OVT:** ciclo, bairro, DS, supervisor e matrícula, nº de ordem, data da visita, armadilha, quarteirão, logradouro, número e tipo do imóvel, visitado, fechado, recusado, observações, ciclo recuperado, nº de ovos, total, alterações de endereço, agente e matrícula, data da leitura e laboratorista.
+- **Observações da ficha:** OVT seca, OVT extraviada, palheta extraviada e palheta recuperada.
+- **Ficha de Recuperação:** data do recolhimento, armadilha, ciclo, quarteirão, logradouro, número e tipo do imóvel, visitado, nº de ovos, matrícula, supervisor, data da leitura e laboratorista.
+
+### Etapa 5. Implantação
+
+| ID | Tarefa | Pronto quando |
+|---|---|---|
+| O35 | Implantar nos 8 DS, com planilha em paralelo por 2 ou 3 ciclos | Resultado de cada DS confere com a planilha |
+| O36 | Encerrar a planilha paralela | Gestor aprova a troca |
+| O37 | Fechar guia e treinamento | Guia por papel publicado |
+
+## 4. Telas da operação
+
+Requisito definido em 22/11/2026: **o trabalho de campo deve carregar rápido em rede fraca e funcionar sem internet**, enviando os dados quando a conexão voltar.
+
+### Menu
+
+O menu lateral ganha a seção **Operação**, separada da análise. O painel que hoje se chama Operação mede o fluxo e passa a se chamar **Fluxo do ciclo**, dentro de Vigilância.
+
+```text
+Visão geral
+VIGILÂNCIA   Ovitrampas · EDLs · Fluxo do ciclo
+CONTEXTO     Chuva · Temperatura · Abastecimento · InfoDengue
+OPERAÇÃO     Ciclos · Laboratório · Conferência · Pendências
+Administração
+```
+
+A seção só aparece após o login. **O agente de campo não usa este menu:** ele entra em um aplicativo próprio, em `/campo`.
+
+### Telas por uso
+
+| Quem | Tela | Função | Tarefa |
+|---|---|---|---|
+| Gestor | Ciclos | Abrir, acompanhar, fechar e reabrir, e imprimir fichas | O28, O32, O33 |
+| Laboratório | Laboratório | Receber remessas e digitar a contagem em lote, com teclado | O30 |
+| Gestor | Conferência | Revisar valores atípicos e devolver com motivo | O31 |
+| Gestor | Pendências | Resolver cadastro, conflitos e endereços | O34, O43 |
+| Agente | Minha rota | Armadilhas do ciclo, na ordem da ficha, com o que falta | O29, O63 |
+| Agente | Registro da visita | Data, visitado, fechado, recusado, observação e alteração de endereço | O29, O63 |
+| Agente | Recuperação | Equivalente à Ficha de Recuperação | O29, O63 |
+| Agente | Envio | O que está salvo no aparelho, enviado ou com erro | O64 |
+
+### Aplicativo de campo
+
+| Tema | Definição |
+|---|---|
+| Formato | Web instalável (PWA), sem loja de aplicativos |
+| Peso | Pacote próprio, sem mapa e sem gráficos. Meta inicial: até 100 KB comprimidos na primeira carga |
+| Velocidade | Meta inicial: abrir em até 5 s em 3G lento na primeira vez e em até 1 s nas seguintes |
+| Sem internet | Interface guardada por service worker e rota do ciclo baixada para o aparelho (IndexedDB) |
+| Salvamento | Cada registro é salvo primeiro no aparelho e entra em uma fila de envio |
+| Envio | Automático ao reconectar e ao abrir o app, com botão manual. Não depender só de sincronização em segundo plano, que não existe em todos os navegadores |
+| Duplicidade | Cada registro tem identificador gerado no aparelho. Reenviar não duplica |
+| Conflito | Nada é sobrescrito. Registros divergentes da mesma palheta vão para Pendências |
+| Datas | Guarda a data da visita e a data de envio separadamente |
+| Clareza | Mostra sempre “Salvo no aparelho”, “Enviado” ou “Falta enviar” |
+| Privacidade | O aparelho guarda só a rota do agente. Sair da conta só apaga os dados depois de enviar tudo, e a rota expira ao fim do ciclo |
+
+**Consequência para o backend:** as APIs da operação já nascem idempotentes e baseadas em eventos, desde a O28, para o offline não exigir refazer o fluxo depois.
+
+**Login e perfis adiados (decisão de 22/11/2026):** a operação será construída e demonstrada **sem login**. Perfis, entrada sem internet e a rota por agente serão definidos depois pelo responsável pelo projeto. Enquanto isso:
+
+- A operação só fica disponível com `OPERACAO_DEMO=1`, em ambiente local. Sem essa variável, as rotas e telas ficam desligadas, porque mostram endereços e nomes.
+- A demonstração grava em um schema separado (`demo`) e nunca altera `vig` nem `gold`.
+- O celular guarda a rota escolhida na tela, e não a de um agente autenticado. A expiração ao fim do ciclo continua valendo.
+- Antes de qualquer uso público ou com dados reais, a O26 é obrigatória.
+
+**Tarefas novas:**
+
+| ID | Tarefa | Pronto quando |
+|---|---|---|
+| O63 | Criar o aplicativo de campo leve e instalável | Abre sem internet e cumpre as metas em 3G lento simulado e em celular simples |
+| O64 | Criar a fila offline e a sincronização | Testes de queda de rede, reenvio, duplicidade e conflito aprovados, sem perda de registro |
+
+## 5. O que depende de decisão
+
+| Decisão | Responsável | Antes de |
+|---|---|---|
+| Aprovar a gravação dos locais confirmados | Responsável pelo projeto | O59 |
+| Usar ou não `axe-core` na auditoria | Responsável pelo projeto | O50 |
+| Cobertura da rede no DS IV e novos bairros | GEVACZ | O60 |
+| Critério de elevação sustentada | GEVACZ | O61 |
+| Prazos biológicos das janelas | GEVACZ e literatura | O52 |
+| Tratamento de dados pessoais (LGPD) | Prefeitura | O26 |
+| Perfis, login e entrada sem internet (adiados) | Responsável pelo projeto | Uso público ou com dados reais |
+| Aparelhos usados em campo (próprios ou da Prefeitura, modelos) | GEVACZ | O63 |
+
+## 6. Regras que seguem valendo
+
+- Uma tarefa por branch, com merge `--no-ff` na `main`. Sem push sem pedido.
+- `base/` e segredos não entram no Git.
+- Nova carga real exige autorização. Correção permanente exige backup completo e restauração testada.
+- Respeitar os limites da Compesa e não acelerar a fila.
+- Não inventar metas nem ajustar valores para bater com resumos.
+- Painel aberto não mostra endereço, morador, agente ou matrícula. Pontos exatos ficam atrás de login antes de qualquer uso público.
+- Associação não é apresentada como causa.
