@@ -494,10 +494,16 @@ func (a *App) demoEventos(w http.ResponseWriter, r *http.Request) {
 	defer c()
 	saida := make([]resultadoEvento, 0, len(corpo.Eventos))
 	agora := time.Now()
+	sessao := sessaoDe(r)
+	usuario, perfil := autorDoEvento(sessao)
 	for _, e := range corpo.Eventos {
 		// Cada evento é independente: um registro ruim não pode impedir o envio dos outros.
 		if err := validarEvento(e, agora); err != nil {
 			saida = append(saida, resultadoEvento{e.ID, "rejeitado", err.Error()})
+			continue
+		}
+		if !permiteEvento(sessao, e.Tipo) {
+			saida = append(saida, resultadoEvento{e.ID, "rejeitado", "seu perfil não pode fazer este registro"})
 			continue
 		}
 		if e.Tipo == "edl_visita" {
@@ -515,11 +521,11 @@ func (a *App) demoEventos(w http.ResponseWriter, r *http.Request) {
 		           $3::text IN ('etapa', 'leitura') AND v.fase = 'substituida' substituida
 		    FROM demo.palheta p JOIN demo.ciclo c ON c.id = p.ciclo_id JOIN demo.v_palheta v ON v.id = p.id WHERE p.id = $2
 		  ), novo AS (
-		    INSERT INTO demo.evento (id, palheta_id, tipo, ocorrido_em, dados)
+		    INSERT INTO demo.evento (id, palheta_id, tipo, ocorrido_em, dados, usuario_id, perfil)
 		    SELECT $1::uuid, id, $3::text, $4::timestamptz,
 		      CASE WHEN status = 'fechado' AND $3::text = 'visita'
 		           THEN $5::jsonb || jsonb_build_object('ciclo_recuperacao', (SELECT a.numero || '/' || a.ano FROM demo.ciclo a WHERE a.status = 'aberto'))
-		           ELSE $5::jsonb END
+		           ELSE $5::jsonb END, $6::bigint, $7::text
 		    FROM alvo WHERE pode
 		      AND NOT ($3::text = 'leitura' AND (SELECT count(*) FROM demo.evento x WHERE x.palheta_id = $2 AND x.tipo = 'leitura') >= 3)
 		    ON CONFLICT (id) DO NOTHING RETURNING id
@@ -529,7 +535,7 @@ func (a *App) demoEventos(w http.ResponseWriter, r *http.Request) {
 		              WHEN NOT EXISTS (SELECT 1 FROM alvo) THEN 'sem_palheta'
 		              WHEN EXISTS (SELECT 1 FROM alvo WHERE substituida) THEN 'substituida'
 		              WHEN $3::text = 'leitura' AND EXISTS (SELECT 1 FROM alvo WHERE pode) THEN 'limite'
-		              ELSE 'ciclo_fechado' END`, e.ID, e.PalhetaID, e.Tipo, e.OcorridoEm, string(dados)).Scan(&status)
+		              ELSE 'ciclo_fechado' END`, e.ID, e.PalhetaID, e.Tipo, e.OcorridoEm, string(dados), usuario, perfil).Scan(&status)
 		switch {
 		case err != nil:
 			saida = append(saida, resultadoEvento{e.ID, "erro", "falha ao gravar"})
@@ -720,18 +726,19 @@ func (a *App) gravarVisitaEdl(r *http.Request, e eventoDemo) resultadoEvento {
 	if v, ok := e.Dados["tela_trocada"].(bool); ok {
 		tela = v
 	}
+	autor, perfilAutor := autorDoEvento(sessaoDe(r))
 	var quantidade any
 	if v, ok := e.Dados["quantidade"].(float64); ok {
 		quantidade = int(v)
 	}
 	var status string
 	err := a.db.QueryRow(ctx, `WITH alvo AS (SELECT id FROM vig.edl_ponto WHERE id = $2 AND ativa), novo AS (
-	    INSERT INTO demo.edl_visita (id, edl_ponto_id, ocorrido_em, resultado, agua, tela_trocada, observacao, quantidade_encontrada)
-	    SELECT $1::uuid, id, $3::timestamptz, $4, $5, $6::boolean, $7, $8::int FROM alvo
+	    INSERT INTO demo.edl_visita (id, edl_ponto_id, ocorrido_em, resultado, agua, tela_trocada, observacao, quantidade_encontrada, usuario_id, perfil)
+	    SELECT $1::uuid, id, $3::timestamptz, $4, $5, $6::boolean, $7, $8::int, $9::bigint, $10::text FROM alvo
 	    ON CONFLICT (id) DO NOTHING RETURNING id)
 	  SELECT CASE WHEN EXISTS (SELECT 1 FROM novo) THEN 'gravado'
 	              WHEN EXISTS (SELECT 1 FROM demo.edl_visita WHERE id = $1::uuid) THEN 'duplicado'
-	              ELSE 'sem_edl' END`, e.ID, e.EdlPontoID, e.OcorridoEm, e.Dados["resultado"], texto("agua"), tela, texto("observacao"), quantidade).Scan(&status)
+	              ELSE 'sem_edl' END`, e.ID, e.EdlPontoID, e.OcorridoEm, e.Dados["resultado"], texto("agua"), tela, texto("observacao"), quantidade, autor, perfilAutor).Scan(&status)
 	switch {
 	case err != nil:
 		return resultadoEvento{e.ID, "erro", "falha ao gravar"}

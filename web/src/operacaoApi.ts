@@ -2,6 +2,7 @@ const novoId = () => crypto.randomUUID?.() ?? "10000000-1000-4000-8000-100000000
 
 export async function chamar<T>(url: string, corpo?: unknown): Promise<T> {
   const r = await fetch(`/api/v1/demo${url}`, corpo === undefined ? undefined : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+  if (r.status === 401) location.reload();
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.erro ?? "Não foi possível concluir.");
   return j;

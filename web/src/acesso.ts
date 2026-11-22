@@ -1,0 +1,30 @@
+export type Sessao = { email: string; perfil: string; perfis: { id: string; nome: string }[]; capacidades: string[]; admin_real: boolean; mascarado: boolean; sem_login: boolean };
+
+let atual: Sessao | null = null;
+
+export const sessao = () => atual;
+
+/** A tela só esconde o que o perfil não usa. A permissão de verdade é conferida no servidor. */
+export const pode = (...c: string[]) => !!atual && c.some((x) => atual!.capacidades.includes(x));
+
+export async function carregarSessao(): Promise<Sessao | null> {
+  const r = await fetch("/api/v1/auth/sessao", { cache: "no-store" });
+  if (r.status === 401) { atual = null; return null; }
+  if (!r.ok) throw new Error("Não foi possível verificar o acesso.");
+  atual = await r.json();
+  return atual;
+}
+
+async function enviarAcesso(url: string, method: string, corpo?: unknown) {
+  const r = await fetch(`/api/v1/auth/${url}`, { method, headers: { "Content-Type": "application/json" }, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+  if (!r.ok) {
+    const j = await r.json().catch(() => null);
+    throw new Error(j?.erro ?? "Não foi possível concluir.");
+  }
+}
+
+export const pedirAcesso = (email: string) => enviarAcesso("pedir", "POST", { email });
+export const entrarComToken = (token: string) => enviarAcesso("entrar", "POST", { token });
+export const entrarComCodigo = (email: string, codigo: string) => enviarAcesso("entrar", "POST", { email, codigo });
+export const escolherPerfil = (perfil: string) => enviarAcesso("perfil", "PUT", { perfil });
+export const sair = () => enviarAcesso("sair", "POST");

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
+import { pode } from "./acesso";
 import { api, num } from "./api";
 import { CATEGORIA } from "./camadasPontos";
 import { useRaioProximidade, useVisual } from "./estado";
@@ -126,7 +127,7 @@ export default function Edls() {
             <p>200 m é a referência de ação da Nota Técnica nº 3/2025 para ovitrampas. Não há alcance oficial de EDL nos materiais, então ajuste para testar cenários.</p>
           </section>
           <section class="cartao edl-filtro-mapa" aria-label="Filtro de locais do mapa"><label><span>Locais exibidos no mapa</span><select value={categoria ?? ""} onChange={(e) => setCategoria((e.target as HTMLSelectElement).value || null)}><option value="">Todos os tipos</option>{r.categorias.map((c) => <option key={c.categoria} value={c.categoria}>{PLURAL[c.categoria] ?? c.categoria} ({num(c.pontos, 0)})</option>)}</select></label><p>O tipo filtra os pontos e os raios do mapa. Os indicadores e a lista de prioridades consideram todas as EDLs.</p></section>
-          <MapaOvt cicloId={null} comPontos categoriaEdl={categoria} raio={raio} pontosIniciais={{ edl: true, ovt: true }} externo={externo} titulo="Alcance das EDLs sobre as ovitrampas" />
+          <MapaOvt cicloId={null} comPontos={pode("pontos")} categoriaEdl={categoria} raio={raio} pontosIniciais={{ edl: true, ovt: true }} externo={externo} titulo="Alcance das EDLs sobre as ovitrampas" />
         </div>
         <Prioridades r={r} />
       </div>

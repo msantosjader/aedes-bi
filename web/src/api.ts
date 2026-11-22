@@ -11,6 +11,7 @@ export type MetaAnalise = {
 
 export async function api<T = any>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, init);
+  if (r.status === 401) location.reload();
   if (!r.ok) {
     const corpo = await r.json().catch(() => null);
     throw new Error(corpo?.erro ?? `Erro ${r.status}`);

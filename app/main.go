@@ -29,6 +29,7 @@ type App struct {
 	s3      *minio.Client
 	bucket  string
 	prefect string
+	auth    configAuth
 }
 
 func main() {
@@ -50,8 +51,9 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	a := &App{db: db, s3: s3, bucket: os.Getenv("S3_BUCKET"), prefect: strings.TrimRight(os.Getenv("PREFECT_API_URL"), "/")}
+	a := &App{db: db, s3: s3, bucket: os.Getenv("S3_BUCKET"), prefect: strings.TrimRight(os.Getenv("PREFECT_API_URL"), "/"), auth: carregarAuth()}
 	m := http.NewServeMux()
+	a.rotasAcesso(m)
 	a.rotasDemo(m)
 	m.HandleFunc("GET /api/v1/meta", a.meta)
 	m.HandleFunc("GET /api/v1/mapa/{camada}/{data}", a.mapa)
@@ -135,7 +137,7 @@ func main() {
 		arquivos.ServeHTTP(w, r)
 	})
 	log.Println("ouvindo em :8080")
-	log.Fatal((&http.Server{Addr: ":8080", Handler: m, ReadHeaderTimeout: 10 * time.Second}).ListenAndServe())
+	log.Fatal((&http.Server{Addr: ":8080", Handler: a.protegido(m), ReadHeaderTimeout: 10 * time.Second}).ListenAndServe())
 }
 
 func erro(w http.ResponseWriter, cod int, msg string) {
