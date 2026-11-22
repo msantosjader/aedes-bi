@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { api, num } from "./api";
 import { abrirGrupo, adicionarPontos, CATEGORIA, comDistanciaEdl, desenharAcao, mostrarModoRaio, mostrarPontos, pintarRaio, pontoEm, SITUACAO as SITUACAO_PONTO, type TipoPonto } from "./camadasPontos";
 import { adicionarDestaqueDistrito, atualizarDestaqueDistrito } from "./camadasDistrito";
+import { grupoEdl } from "./categoriasEdl";
 import { useVisual } from "./estado";
 import { ControleEnquadrar } from "./mapaBase";
 import { carregarNomesHexagono, nomeHexagono } from "./hexagonos";
@@ -79,7 +80,7 @@ export default function MapaOvt({ categoriaEdl = null, raio, externo, pontosInic
   const raioAtual = useRef(raio);
   raioAtual.current = raio;
   const [dadosPontos, setDadosPontos] = useState(0);
-  const edlVisiveis = () => { const e = brutos.current.edl; return e && categoriaEdl ? { ...e, features: e.features.filter((f: any) => f.properties.categoria === categoriaEdl) } : e; };
+  const edlVisiveis = () => { const e = brutos.current.edl; return e && categoriaEdl ? { ...e, features: e.features.filter((f: any) => grupoEdl(f.properties.categoria) === categoriaEdl) } : e; };
 
   function fecharPopup() {
     popup.current?.remove();

@@ -11,7 +11,7 @@ type Bairro = { id: number; nome: string; ds: string; armadilhas: number };
 const SIT: [string, string][] = [["visitado", "Visitado"], ["fechado", "Fechado"], ["recusado", "Recusado"], ["ovt_seca", "OVT seca"], ["ovt_extraviada", "OVT extraviada"], ["palheta_extraviada", "Palheta extraviada"]];
 const NOME: Record<string, string> = { ...Object.fromEntries(SIT), recuperada: "Recuperada", sem_acesso: "Sem acesso", lida: "Lida" };
 const RES_EDL: [string, string][] = [["realizada", "Realizada"], ["fechado", "Fechado"], ["recusado", "Recusado"], ["nao_localizada", "Não localizada"]];
-const CAT: Record<string, string> = { ponto_estrategico: "Ponto Estratégico", outros_equipamentos: "Outros Equipamentos", unidade_saude_apoio: "Unidade de Saúde / Ponto de Apoio", demais_unidades_saude: "Demais Unidades de Saúde" };
+const CAT: Record<string, string> = { ponto_estrategico: "Ponto Estratégico", outros_equipamentos: "Outros Equipamentos", unidade_saude_apoio: "Unidade de Saúde", demais_unidades_saude: "Unidade de Saúde" };
 const LOTE = 20, ESPERA = 15000, VALIDADE_DIAS = 45;
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

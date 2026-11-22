@@ -172,7 +172,7 @@ function Fichas({ ciclo, lista, bairro, tipo }: { ciclo: Ciclo; lista: Palheta[]
 }
 
 type LocalEdl = { id: number; categoria: string; tipo_local: string | null; bairro: string | null; ds: string; quantidade: number | null; endereco: string | null; numero: string | null; lat: number | null; lon: number | null; ultima_visita: string | null; agua: string | null; tela_trocada: boolean | null; ultima_tentativa: string | null; ultimo_resultado: string | null };
-const CATEGORIA: Record<string, string> = { ponto_estrategico: "Ponto Estratégico", outros_equipamentos: "Outros Equipamentos", unidade_saude_apoio: "Unidade de Saúde / Ponto de Apoio", demais_unidades_saude: "Demais Unidades de Saúde" };
+const CATEGORIA: Record<string, string> = { ponto_estrategico: "Ponto Estratégico", outros_equipamentos: "Outros Equipamentos", unidade_saude_apoio: "Unidade de Saúde", demais_unidades_saude: "Unidade de Saúde" };
 const RESULTADO: Record<string, string> = { realizada: "Realizada", fechado: "Fechado", recusado: "Recusado", nao_localizada: "Não localizada" };
 const AGUA: Record<string, string> = { ok: "Água ok", baixa: "Água baixa", seca: "Seca" };
 const diasDesde = (s: string) => Math.max(0, Math.floor((Date.now() - Date.parse(s)) / 86400000));
