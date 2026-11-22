@@ -40,6 +40,9 @@ export default function DigitarFichas({ lista, pendentes, pessoas, ciclo, onMudo
     l.querySelector<HTMLSelectElement>("select")?.focus();
   }, [destaque, bairro]);
 
+  // Outra ficha pode ser de outro agente, então a autoria não é herdada.
+  const novaFicha = (b: string) => { setBairro(b); setAgenteId(String(agentes.find((p) => p.id === sessao()?.usuario_id)?.id ?? "")); setSupervisorId(""); };
+
   const irPara = (texto: string) => {
     const q = texto.trim().toUpperCase();
     setAvisoBusca("");
@@ -47,7 +50,7 @@ export default function DigitarFichas({ lista, pendentes, pessoas, ciclo, onMudo
     const achadas = lista.filter((p) => p.codigo.toUpperCase().includes(q)), p = lista.find((x) => x.codigo.toUpperCase() === q) ?? (achadas.length === 1 ? achadas[0] : undefined);
     if (!p) { setAvisoBusca(achadas.length ? `${achadas.length} OVTs encontradas. Digite mais do código.` : "OVT não encontrada neste ciclo."); return; }
     if (p.bairro === bairro) setDestaque(p.id);
-    else trocar(() => { setBairro(p.bairro); setDestaque(p.id); });
+    else trocar(() => { novaFicha(p.bairro); setDestaque(p.id); });
   };
 
   const salvar = async (e: Event) => {
@@ -72,13 +75,16 @@ export default function DigitarFichas({ lista, pendentes, pessoas, ciclo, onMudo
       <div class="dg-salvar"><span role="status">{msg}</span><button type="submit" class="primario" disabled={!sujas.length || salvando}>{salvando ? "Salvando…" : `Salvar ficha${sujas.length ? ` (${sujas.length})` : ""}`}</button></div></div>
     <div class="op-campos">
       <label>Buscar OVT<input class="dg-busca" list="dg-codigos" placeholder="Código" autoComplete="off" value={busca} onInput={(e) => { const t = (e.target as HTMLInputElement).value; setBusca(t); setAvisoBusca(""); if (lista.some((p) => p.codigo.toUpperCase() === t.trim().toUpperCase())) irPara(t); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); irPara(busca); } }} /><datalist id="dg-codigos">{lista.map((p) => <option key={p.id} value={p.codigo} />)}</datalist></label>
-      <label>Bairro<select value={bairro} onChange={(e) => { const c = e.target as HTMLSelectElement, v = c.value; c.value = bairro; trocar(() => { setBairro(v); setDestaque(null); }); }}><option value="">Escolher</option>{bairros.map(([b, d]) => <option key={b} value={b}>{d} · {b}</option>)}</select></label>
-      <label>Agente<select required value={agenteId} onChange={(e) => setAgenteId((e.target as HTMLSelectElement).value)}><option value="">Selecionar</option>{agentes.map((a) => <option key={a.id} value={a.id}>{a.nome}{a.matricula ? ` · ${a.matricula}` : ""}</option>)}</select></label>
-      <label>Supervisor <small>(opcional)</small><select value={supervisorId} onChange={(e) => setSupervisorId((e.target as HTMLSelectElement).value)}><option value="">Não informado</option>{supervisores.map((a) => <option key={a.id} value={a.id}>{a.nome}{a.matricula ? ` · ${a.matricula}` : ""}</option>)}</select></label>
-      <label>Data da visita<input class="dg-data" inputMode="numeric" maxLength={10} placeholder="dd/mm/aaaa" value={dataVisita} onInput={(e) => setDataVisita(mascaraData((e.target as HTMLInputElement).value))} /></label>
+      <label>Bairro<select value={bairro} onChange={(e) => { const c = e.target as HTMLSelectElement, v = c.value; c.value = bairro; trocar(() => { novaFicha(v); setDestaque(null); }); }}><option value="">Escolher</option>{bairros.map(([b, d]) => <option key={b} value={b}>{d} · {b}</option>)}</select></label>
     </div>
     {avisoBusca && <p class="dg-aviso" role="status">{avisoBusca}</p>}
     {!bairros.length ? <p class="vazio">Nenhuma palheta neste ciclo.</p> : !bairro ? <p class="vazio">Escolha o bairro ou busque uma OVT pelo código.</p> :
+    <>
+    <fieldset class="op-campos dg-ficha"><legend>Dados da ficha de {bairro}</legend>
+      <label>Agente<select required value={agenteId} onChange={(e) => setAgenteId((e.target as HTMLSelectElement).value)}><option value="">Selecionar</option>{agentes.map((a) => <option key={a.id} value={a.id}>{a.nome}{a.matricula ? ` · ${a.matricula}` : ""}</option>)}</select></label>
+      <label>Supervisor (opcional)<select value={supervisorId} onChange={(e) => setSupervisorId((e.target as HTMLSelectElement).value)}><option value="">Não informado</option>{supervisores.map((a) => <option key={a.id} value={a.id}>{a.nome}{a.matricula ? ` · ${a.matricula}` : ""}</option>)}</select></label>
+      <label>Data da visita<input class="dg-data" inputMode="numeric" maxLength={10} placeholder="dd/mm/aaaa" value={dataVisita} onInput={(e) => setDataVisita(mascaraData((e.target as HTMLInputElement).value))} /></label>
+    </fieldset>
     <div class="rolavel op-edls" tabIndex={0} role="region" aria-label={`Ficha de ${bairro}`}><table><caption class="sr-only">Linhas da ficha de {bairro}</caption><thead><tr><th scope="col" class="n">Nº</th><th scope="col">Armadilha</th><th scope="col">Local</th><th scope="col">Ficha</th><th scope="col">Data</th><th scope="col">Situação</th><th scope="col">Novo endereço</th></tr></thead>
       <tbody>{ficha.map((p, i) => { const v = valor(p), ant = anteriores.get(p.codigo), rec = recuperavel(p), diverge = !eRecuperacao(v.opcao) && !!p.situacao && p.situacao !== "recuperada" && !!v.opcao && v.opcao !== p.situacao; return <tr key={p.id} id={`dg-linha-${p.id}`} class={`${alterada(p) ? "dg-suja " : ""}${destaque === p.id ? "dg-achada" : ""}`}>
         <td class="n">{p.ordem}</td><th scope="row">{p.codigo}</th>
@@ -87,6 +93,7 @@ export default function DigitarFichas({ lista, pendentes, pessoas, ciclo, onMudo
         <td><input id={`dg-data-${i}`} class="dg-data" aria-label={`Data de ${p.codigo}`} inputMode="numeric" maxLength={10} value={v.data ?? dataVisita} onInput={(e) => mudar(p, { data: mascaraData((e.target as HTMLInputElement).value) })} onKeyDown={(e) => enter(e, "data", i)} /></td>
         <td><select id={`dg-sit-${i}`} class="dg-situacao" aria-label={`Situação de ${p.codigo}`} value={v.opcao} onChange={(e) => mudar(p, { opcao: (e.target as HTMLSelectElement).value })} onKeyDown={(e) => enter(e, "sit", i)}><option value="">Selecionar</option>{rec ? <><optgroup label={ant ? `Recuperação do ciclo ${ant.ciclo_origem}` : "Recuperação"}>{RECUPERACAO.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</optgroup><optgroup label="Não é recuperação">{NORMAL.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</optgroup></> : NORMAL.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>{diverge && <small class="op-atipico">Difere do registro: vai para Pendências</small>}{p.conflito && <small class="op-atipico">Em conflito</small>}</td>
         <td><input id={`dg-end-${i}`} aria-label={`Novo endereço de ${p.codigo}`} maxLength={120} value={v.end} onInput={(e) => mudar(p, { end: (e.target as HTMLInputElement).value })} onKeyDown={(e) => enter(e, "end", i)} /></td>
-      </tr>; })}</tbody></table></div>}
+      </tr>; })}</tbody></table></div>
+    </>}
   </form>;
 }
