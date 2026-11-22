@@ -64,6 +64,7 @@ const tirarEvento = (id: string) => banco("fila", "readwrite", (s) => s.delete(i
 
 let rota: Rota | undefined, fila: Evento[] = [], tela: "rota" | "mapa" | "edls" | "envio" = "rota", enviando = false, avisoEnvio = "", bairros: Bairro[] = [], cicloAberto: Rota["ciclo"] | null = null, minhaPos: [number, number] | null = null, avisoGps = "", vista: { x: number; y: number; z: number } = { x: 0, y: 0, z: 1 }, baixando = false;
 let incluirEdls = false;
+let estadoRota: "carregando" | "pronto" | "sem_ciclo" | "sem_sinal" | "falha" = "carregando";
 
 async function pedir<T>(url: string, init?: RequestInit): Promise<T> {
   const c = new AbortController(), t = setTimeout(() => c.abort(), ESPERA);
@@ -197,7 +198,7 @@ function pintar() {
     m.innerHTML = `<h1>Envio</h1><p class="sub">${fila.length ? `${fila.length} registros guardados neste aparelho. Eles são enviados sozinhos quando houver sinal.` : "Nenhum registro aguardando envio."}</p>${avisoEnvio ? `<p class="err" role="alert">${esc(avisoEnvio)}</p>` : ""}${fila.map((e) => `<div class="item salvo"><b>${esc(e.codigo ?? e.palheta_id)}</b><span class="est">${e.estado === "erro" ? "Erro" : "Salvo"}</span><small>${esc(e.tipo === "edl_visita" ? `Visita ${RES_EDL.find((r) => r[0] === e.dados.resultado)?.[1] ?? ""}` : NOME[String(e.dados.situacao)])} · ${br(iso(new Date(e.ocorrido_em)))}${e.motivo ? ` · ${esc(e.motivo)}` : ""}</small></div>`).join("")}<button class="pri" id="enviar" ${!fila.length || enviando ? "disabled" : ""}>Enviar agora</button><button class="sec" id="atualizar">Atualizar rota</button>`;
     return;
   }
-  if (!rota) { m.innerHTML = `<p class="demo">Uso restrito. Contém endereços.</p><h1>Sem rota no aparelho</h1><p class="sub">${cicloAberto ? `Ciclo ${cicloAberto.numero} de ${cicloAberto.ano}. Escolha o bairro enquanto há sinal. Depois a rota funciona sem internet.` : "Conecte-se com um ciclo aberto para baixar a rota."}</p>${seletorBairro()}${baixando ? '<p class="sub" role="status">Baixando…</p>' : ""}<button class="sec" id="atualizar">Tentar de novo</button>`; return; }
+  if (!rota) { m.innerHTML = `<p class="demo">Uso restrito. Contém endereços.</p><h1>Sem rota no aparelho</h1>${telaSemRota()}`; return; }
   const feitas = rota.palhetas.filter((p) => estado(p).sit).length;
   const ordenar = (l: Palheta[]) => minhaPos ? [...l].sort((a, b) => metros(minhaPos!, [a.lat, a.lon]) - metros(minhaPos!, [b.lat, b.lon])) : l;
   const gps = `<button class="sec" id="gps">${minhaPos ? "Atualizar minha localização" : "Usar minha localização"}</button>${avisoGps ? `<p class="err" role="alert">${esc(avisoGps)}</p>` : ""}`;
@@ -316,18 +317,30 @@ async function baixarBairro(c: Rota["ciclo"], bairro: number) {
     vista = { x: 0, y: 0, z: 1 };
   } catch { avisoEnvio = "Não foi possível baixar a rota. Tente quando houver sinal."; } finally { baixando = false; }
 }
+function telaSemRota() {
+  const botao = (t: string) => `<button class="sec" id="atualizar">${t}</button>`;
+  if (estadoRota === "carregando") return '<p class="sub" role="status">Buscando o ciclo aberto…</p>';
+  if (estadoRota === "sem_sinal") return `<p class="sub" role="status">Sem internet. A rota será buscada quando o sinal voltar.</p>${botao("Tentar agora")}`;
+  if (estadoRota === "falha") return `<p class="err" role="alert">Não foi possível falar com o servidor. Tentando de novo automaticamente.</p>${botao("Tentar agora")}`;
+  if (estadoRota === "sem_ciclo") return `<p class="sub">Nenhum ciclo aberto no momento.</p>${botao("Verificar novamente")}`;
+  if (!bairros.length) return `<p class="sub">O ciclo ${cicloAberto?.numero} de ${cicloAberto?.ano} não tem bairros disponíveis.</p>${botao("Verificar novamente")}`;
+  return `<p class="sub">Ciclo ${cicloAberto?.numero} de ${cicloAberto?.ano}. Escolha o bairro enquanto há sinal. Depois a rota funciona sem internet.</p>${seletorBairro()}${baixando ? '<p class="sub" role="status">Baixando…</p>' : ""}`;
+}
 async function baixarRota() {
-  if (!navigator.onLine) return;
+  const repintar = () => { if (!rota && !$("#f")) pintar(); };
+  if (!navigator.onLine) { estadoRota = "sem_sinal"; repintar(); return; }
+  if (!rota && estadoRota !== "pronto") { estadoRota = "carregando"; repintar(); }
   try {
     const e = await pedir<{ ciclos: { id: number; ano: number; numero: number; coleta: string; status: string }[] }>("/api/v1/demo/estado");
     const c = e.ciclos.find((x) => x.status === "aberto") ?? null;
     cicloAberto = c;
-    if (!c) { bairros = []; if (rota && !fila.length) { await apagarRota(); rota = undefined; } if (!$("#f")) pintar(); return; }
+    if (!c) { bairros = []; estadoRota = "sem_ciclo"; if (rota && !fila.length) { await apagarRota(); rota = undefined; } if (!$("#f")) pintar(); return; }
     bairros = await pedir<Bairro[]>(`/api/v1/demo/ciclos/${c.id}/bairros`);
     if (rota && (rota.ciclo.id !== c.id ? !fila.length : true) && bairros.some((b) => b.id === rota!.bairro)) await baixarBairro(c, rota.bairro);
     else if (rota && !fila.length) { await apagarRota(); rota = undefined; }
+    estadoRota = "pronto";
     if (!$("#f")) pintar();
-  } catch { /* Sem sinal: continua com a rota guardada. */ }
+  } catch { estadoRota = navigator.onLine ? "falha" : "sem_sinal"; repintar(); } // Com rota guardada, o trabalho continua.
 }
 
 async function sincronizar() {
@@ -373,9 +386,10 @@ document.addEventListener("change", async (e) => {
   if (t.id === "bairro" && t.value && cicloAberto) { await baixarBairro(cicloAberto, Number(t.value)); pintar(); }
 });
 addEventListener("online", () => { sincronizar(); baixarRota(); });
-addEventListener("offline", pintarRede);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) sincronizar(); });
+addEventListener("offline", () => { pintarRede(); if (!rota) baixarRota(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) return; sincronizar(); if (!rota && estadoRota !== "pronto") baixarRota(); });
 setInterval(sincronizar, 30000);
+setInterval(() => { if (!rota && estadoRota === "falha" && !document.hidden) baixarRota(); }, 15000);
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/campo-sw.js", { scope: "/campo" }).catch(() => {});
   // Versão nova só recarrega fora de um formulário, para não perder o que está sendo digitado.
