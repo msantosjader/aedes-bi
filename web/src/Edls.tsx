@@ -19,8 +19,9 @@ const PLURAL = PLURAL_EDL;
 function Prioridades({ r }: { r: ResumoEdl }) {
   const pior = r.prioridades.find((p) => Number(p.ovt) > 0);
   return <section class="cartao edl-prioridades" aria-label="Bairros prioritários e EDLs">
-    <h2>{!pior ? "Nenhum bairro prioritário neste ciclo" : `${pior.nome} é o prioritário com menos ovitrampas perto de EDL`}</h2>
-    <small>Prioridades do ciclo {r.ciclo.numero} de {r.ciclo.ano}, em raio de {num(r.raio, 0)} m. Proximidade não prova eficácia</small>
+    <h2>{!pior ? "Nenhum bairro prioritário neste ciclo" : `${pior.nome} tem a menor proporção de ovitrampas perto de EDL entre os bairros prioritários`}</h2>
+    <small>Ciclo {r.ciclo.numero} de {r.ciclo.ano} · raio de {num(r.raio, 0)} m. Prioritários são bairros com IDO pelo menos 25% acima da média dos seis ciclos anteriores, com pelo menos 10 palhetas examinadas. Dois ciclos seguidos nessa condição indicam elevação sustentada; apenas o atual indica alta neste ciclo.</small>
+    <small>A lista considera todas as EDLs e está ordenada pela proporção de ovitrampas no raio. Proximidade não prova eficácia.</small>
     <ol>{r.prioridades.map((p) => <li key={p.id} class={Number(p.ovt_perto) * 2 >= Number(p.ovt) ? "com-edl" : "sem-edl"}>
       <b>{p.nome}</b>
       <span class="dir"><b>{num(p.ovt_perto, 0)} de {num(p.ovt, 0)}</b><small>ovitrampas no raio · {num(p.edls, 0)} EDLs no bairro</small></span>
@@ -123,10 +124,8 @@ export default function Edls() {
           <section class="cartao edl-raio" aria-label="Raio de proximidade">
             <label><span>Raio de proximidade</span><strong>{num(raio, 0)} m</strong><input type="range" min={50} max={1000} step={50} value={raio} onInput={(e) => setRaio(Number((e.target as HTMLInputElement).value))} /></label>
             <p>200 m é a referência de ação da Nota Técnica nº 3/2025 para ovitrampas. Não há alcance oficial de EDL nos materiais, então ajuste para testar cenários.</p>
-            <label class="edl-categoria"><span>Tipo de local no mapa</span><select value={categoria ?? ""} onChange={(e) => setCategoria((e.target as HTMLSelectElement).value || null)}><option value="">Todos</option>{r.categorias.map((c) => <option key={c.categoria} value={c.categoria}>{PLURAL[c.categoria] ?? c.categoria} ({num(c.pontos, 0)})</option>)}</select></label>
-            {categoria && <p>O filtro muda só o mapa. Os números da página continuam com todas as EDLs.</p>}
-            <p>Mapa com o cadastro atual de EDLs. As prioridades ao lado são do ciclo {r.ciclo.numero} de {r.ciclo.ano}.</p>
           </section>
+          <section class="cartao edl-filtro-mapa" aria-label="Filtro de locais do mapa"><label><span>Locais exibidos no mapa</span><select value={categoria ?? ""} onChange={(e) => setCategoria((e.target as HTMLSelectElement).value || null)}><option value="">Todos os tipos</option>{r.categorias.map((c) => <option key={c.categoria} value={c.categoria}>{PLURAL[c.categoria] ?? c.categoria} ({num(c.pontos, 0)})</option>)}</select></label><p>O tipo filtra os pontos e os raios do mapa. Os indicadores e a lista de prioridades consideram todas as EDLs.</p></section>
           <MapaOvt cicloId={null} comPontos categoriaEdl={categoria} raio={raio} pontosIniciais={{ edl: true, ovt: true }} externo={externo} titulo="Alcance das EDLs sobre as ovitrampas" />
         </div>
         <Prioridades r={r} />
