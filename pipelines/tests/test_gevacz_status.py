@@ -26,13 +26,14 @@ class TestLeitura(unittest.TestCase):
         s = t("", 12.0, tem_data=False)
         self.assertEqual((s.n_ovos, s.destino, s.motivo), (12, "aceito_alerta", "leitura_sem_data"))
 
-    def test_sem_contagem_vai_para_pendencia(self):
+    def test_sem_contagem_fica_como_sem_leitura(self):
         s = t("", None)
-        self.assertEqual((s.situacao, s.examinada, s.destino, s.motivo), ("recolhida", False, "pendencia", "sem_contagem"))
+        self.assertEqual((s.situacao, s.examinada, s.destino, s.motivo), ("recolhida", False, "aceito_alerta", "sem_contagem"))
 
     def test_ovos_em_texto(self):
         s = t("", None, "646.")
         self.assertEqual((s.n_ovos, s.ovos_original, s.destino, s.motivo), (646, "646.", "aceito_alerta", "ovos_em_texto"))
+        self.assertEqual(t("", None, "30.0").n_ovos, 30)
         self.assertIn("ovos_texto", s.regras)
 
 
@@ -46,10 +47,10 @@ class TestSemAcesso(unittest.TestCase):
         s = t("E", None, tem_data=False)
         self.assertEqual((s.situacao, s.resultado, s.examinada, s.destino), ("ovt_extraviada", "ovt_extraviada", False, "aceito"))
 
-    def test_contradicao_nao_conta_mas_preserva_valor(self):
+    def test_status_sem_palheta_com_ovos_conta_com_alerta(self):
         for codigo in ("F", "E"):
             s = t(codigo, 291.0)
-            self.assertEqual((s.n_ovos, s.ovos_original, s.examinada, s.destino, s.motivo), (None, "291", False, "pendencia", "status_sem_palheta_com_ovos"))
+            self.assertEqual((s.situacao, s.n_ovos, s.examinada, s.destino, s.motivo), ("lida", 291, True, "aceito_alerta", "status_sem_palheta_com_ovos"))
             self.assertIn("status_contradicao", s.regras)
 
 
@@ -57,11 +58,11 @@ class TestRecuperada(unittest.TestCase):
     def test_com_ovos(self):
         s = t("REC-2026", 44.0)
         self.assertEqual((s.situacao, s.tipo_visita, s.recuperada, s.ano_recuperacao, s.n_ovos, s.examinada, s.destino),
-                         ("lida", "recuperacao", True, 2026, 44, True, "aceito"))
+                         ("lida", "recuperacao", True, 2026, 44, False, "aceito"))
 
     def test_com_zero(self):
         s = t("REC", 0.0)
-        self.assertEqual((s.situacao, s.recuperada, s.examinada, s.positiva), ("lida", True, True, False))
+        self.assertEqual((s.situacao, s.recuperada, s.n_ovos, s.examinada, s.positiva), ("lida", True, 0, False, False))
 
     def test_sem_contagem_fica_fora_do_denominador(self):
         s = t("REC-2025", None)
@@ -75,9 +76,9 @@ class TestColunasEObservacoes(unittest.TestCase):
             s = t(obs, 45.0)
             self.assertEqual((s.n_ovos, s.examinada, s.destino, s.motivo), (45, True, "aceito_alerta", "observacao_fora_da_legenda"), obs)
 
-    def test_observacao_invalida_sem_contagem_e_pendencia(self):
+    def test_observacao_invalida_sem_contagem_fica_como_sem_leitura(self):
         s = t("0", None, tem_data=False)
-        self.assertEqual((s.situacao, s.destino, s.motivo), ("planejada", "pendencia", "observacao_fora_da_legenda"))
+        self.assertEqual((s.situacao, s.destino, s.motivo), ("planejada", "aceito_alerta", "observacao_fora_da_legenda"))
 
     def test_status_na_coluna_de_ovos(self):
         s = t("", None, "E")
@@ -87,9 +88,10 @@ class TestColunasEObservacoes(unittest.TestCase):
         s = t("", None, None, True, "REC")
         self.assertEqual((s.situacao, s.recuperada, s.motivo), ("recuperada", True, "status_em_coluna_trocada"))
 
-    def test_status_conflitante_vai_para_pendencia(self):
+    def test_conflito_com_rec_vira_recuperada_sem_contagem(self):
         s = t("F", None, "REC")
-        self.assertEqual((s.situacao, s.destino, s.motivo, s.ovos_original), ("sem_acesso", "pendencia", "status_conflitante", "REC"))
+        self.assertEqual((s.situacao, s.recuperada, s.examinada, s.destino, s.motivo, s.ovos_original),
+                         ("recuperada", True, False, "aceito_alerta", "status_conflitante", "REC"))
 
 
 if __name__ == "__main__":

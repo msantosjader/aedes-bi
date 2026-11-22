@@ -5,7 +5,8 @@ import argparse
 import csv
 import json
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import date
 from pathlib import Path
 
 from openpyxl.utils import get_column_letter
@@ -13,7 +14,7 @@ from openpyxl.utils import get_column_letter
 from .ciclos import ler_calendario
 from .comum import conectar
 from .gevacz_cadastro import _bairros_oficiais, resolver_posicoes
-from .gevacz_datas import DataTratada, alertas_fluxo, tratar_data
+from .gevacz_datas import DataTratada, alertas_fluxo, eh_recuperada, tratar_data
 from .gevacz_leitores import Fonte, LinhaGeorreferenciamento, LinhaLarga, LinhaLonga, PontoShapefile
 from .gevacz_normaliza import normalizar_bairro, normalizar_codigo, texto_chave
 from .gevacz_status import StatusTratado, tratar_status
@@ -21,7 +22,14 @@ from .pessoas import consolidar, separar
 from .procedencia import processamento
 
 ROMANOS = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII")
-ESPERADO = {"armadilhas": 2871, "codigos_originais": 3149, "leituras": 143369, "registros": 152515}
+MINIMO_VIZINHAS = 3
+MOTIVOS_AJUSTE = {
+    "status_sem_palheta_com_ovos": "Status sem palheta com ovos: contagem mantida",
+    "sem_contagem": "Sem contagem: registrada como sem leitura",
+    "observacao_fora_da_legenda": "Observação fora da legenda",
+    "status_conflitante": "Status conflitante com REC: tratada como recuperada",
+}
+ESPERADO = {"armadilhas": 2871, "codigos_originais": 3149, "leituras": 143375, "registros": 152515}
 
 
 @dataclass(frozen=True)
@@ -39,6 +47,7 @@ class Registro:
     alertas: tuple[str, ...] = ()
     colunas: tuple[int, int, int] | None = None
     observacao: str = ""
+    bairro: str = ""
 
     @property
     def assinatura(self) -> tuple:
@@ -56,7 +65,8 @@ def registros_largos(linhas: list[LinhaLarga], referencias: dict) -> list[Regist
             status = tratar_status(c.observacao, c.ovos, c.ovos_texto, bool(c.data or c.data_texto), c.data_texto)
             saida.append(Registro(codigo.codigo, linha.ano, c.ciclo, linha.arquivo, linha.aba, linha.linha, data, status,
                                   linha.agente, "", (c.alerta,) if c.alerta else (),
-                                  (c.coluna_data, c.coluna_data + 1, c.coluna_data + 2) if c.coluna_data is not None else None, c.observacao))
+                                  (c.coluna_data, c.coluna_data + 1, c.coluna_data + 2) if c.coluna_data is not None else None, c.observacao,
+                                  linha.aba))
     return saida
 
 
@@ -72,7 +82,7 @@ def registros_longos(linhas: list[LinhaLonga], referencias: dict) -> list[Regist
                                "entrega_laboratorio": linha.entrega_laboratorio, "leitura": linha.leitura,
                                "digitacao": linha.digitacao, "envio_ds": linha.envio_ds})
         saida.append(Registro(codigo.codigo, linha.ano, linha.ciclo, linha.arquivo, linha.aba, linha.linha, data, status,
-                              linha.agente, linha.tecnico, tuple(fluxo), linha.colunas, linha.observacao))
+                              linha.agente, linha.tecnico, tuple(fluxo), linha.colunas, linha.observacao, linha.bairro))
     return saida
 
 
@@ -131,6 +141,91 @@ def celulas_excel(r: Registro) -> dict:
             "celula_obs": observacao, "valor_obs": r.observacao}
 
 
+def _data_dominante(contagem: Counter | None) -> tuple | None:
+    """Exige ao menos 3 vizinhas e maioria na mesma data."""
+    if not contagem:
+        return None
+    data, iguais = contagem.most_common(1)[0]
+    total = sum(contagem.values())
+    return (data, iguais, total) if total >= MINIMO_VIZINHAS and iguais / total >= 0.5 else None
+
+
+def primeira_data_depois(data: date, referencia: date) -> date:
+    """Recuperação ocorre depois do ciclo: mantém dia e mês e usa o primeiro ano possível."""
+    for ano in (referencia.year, referencia.year + 1):
+        try:
+            candidata = data.replace(year=ano)
+        except ValueError:
+            continue
+        if candidata >= referencia:
+            return candidata
+    return data
+
+
+def propor_datas(registros: list[Registro], referencias: dict) -> dict[tuple[str, int, int], dict]:
+    """Calcula a data proposta para cada pendência, sem alterar o registro."""
+    por_agente: dict[tuple, Counter] = defaultdict(Counter)
+    por_bairro: dict[tuple, Counter] = defaultdict(Counter)
+    for r in registros:
+        if r.data.valor and r.data.classe == "aceita":
+            por_bairro[(r.ano, r.ciclo, r.bairro)][r.data.valor] += 1
+            if r.agente:
+                por_agente[(r.ano, r.ciclo, r.bairro, r.agente)][r.data.valor] += 1
+    saida = {}
+    for r in registros:
+        if r.data.classe != "revisar":
+            continue
+        calendario = referencias.get((r.ano, r.ciclo))
+        if eh_recuperada(r.observacao) and r.data.original and calendario:
+            proposta, base, apoio = primeira_data_depois(r.data.original, calendario), "mantida_recuperada", ""
+        else:
+            agente = _data_dominante(por_agente.get((r.ano, r.ciclo, r.bairro, r.agente)))
+            bairro = _data_dominante(por_bairro.get((r.ano, r.ciclo, r.bairro)))
+            escolhida, base = (agente, "mesmo_agente") if agente else (bairro, "mesmo_bairro") if bairro else (None, "calendario")
+            proposta = escolhida[0] if escolhida else calendario
+            apoio = f"{escolhida[1]} de {escolhida[2]}" if escolhida else ""
+        saida[(r.codigo, r.ano, r.ciclo)] = {"data_calendario": calendario or "", "data_proposta": proposta or "",
+                                             "base_proposta": base, "vizinhas_na_data": apoio}
+    return saida
+
+
+def aplicar_datas_propostas(registros: list[Registro], referencias: dict) -> list[Registro]:
+    """Resolve a data fora do ciclo sem perder o original. A recuperada mantém a data digitada."""
+    propostas = propor_datas(registros, referencias)
+    saida = []
+    for r in registros:
+        proposta = propostas.get((r.codigo, r.ano, r.ciclo))
+        if not proposta or not proposta["data_proposta"]:
+            saida.append(r)
+        elif proposta["base_proposta"] == "mantida_recuperada":
+            saida.append(replace(r, data=replace(r.data, valor=proposta["data_proposta"], classe="recuperacao_tardia", confianca="baixa")))
+        else:
+            saida.append(replace(r, data=replace(r.data, valor=proposta["data_proposta"], classe="estimada", confianca="baixa",
+                                                  regras=r.data.regras + ("data_estimada_ciclo",))))
+    return saida
+
+
+def preparar_registros(brutos: list[Registro], referencias: dict) -> tuple[list[Registro], int, list[tuple[Registro, Registro]]]:
+    registros, removidas, divergentes = consolidar_registros(brutos)
+    return aplicar_datas_propostas(registros, referencias), removidas, divergentes
+
+
+def listar_ajustes(brutos: list[Registro], referencias: dict) -> list[dict]:
+    """Lista para conferência opcional. Nenhum item impede a carga."""
+    registros, _, _ = consolidar_registros(brutos)
+    propostas = propor_datas(registros, referencias)
+    saida = []
+    for r in registros:
+        base = {"codigo": r.codigo, "ano": r.ano, "ciclo": r.ciclo, "arquivo": r.arquivo, "aba": r.aba, "linha": r.linha, **celulas_excel(r)}
+        if r.data.classe == "revisar":
+            dias = r.data.dias_da_referencia
+            saida.append({"tipo": "data_ajustada", **base, **propostas[(r.codigo, r.ano, r.ciclo)],
+                          "detalhe": f"{dias:+d} dias da data do ciclo" if dias is not None else "data não reconhecida"})
+        if r.status.motivo in MOTIVOS_AJUSTE:
+            saida.append({"tipo": r.status.motivo, **base, "detalhe": MOTIVOS_AJUSTE[r.status.motivo]})
+    return sorted(saida, key=lambda x: (x["tipo"], x["ano"], x["ciclo"], x["codigo"]))
+
+
 def verificar(valor, esperado) -> dict:
     return {"obtido": valor, "esperado": esperado, "ok": valor == esperado}
 
@@ -138,7 +233,7 @@ def verificar(valor, esperado) -> dict:
 def planejar(largas: list[LinhaLarga], longas: list[LinhaLonga], geo: list[LinhaGeorreferenciamento],
              pontos: list[PontoShapefile], bairros: dict, distritos: dict[str, str], referencias: dict) -> tuple[dict, list[dict]]:
     brutos = registros_largos(largas, referencias) + registros_longos(longas, referencias)
-    registros, identicas, divergentes = consolidar_registros(brutos)
+    registros, identicas, divergentes = preparar_registros(brutos, referencias)
     posicoes, conflitos = resolver_posicoes(geo, pontos, bairros)
 
     originais = {}
@@ -165,11 +260,11 @@ def planejar(largas: list[LinhaLarga], longas: list[LinhaLonga], geo: list[Linha
 
     destinos, situacoes, visitas, classes, regras, alertas = Counter(), Counter(), Counter(), Counter(), Counter(), Counter()
     leituras_ano, palhetas_ano = Counter(), Counter()
-    sem_ciclo = 0
+    sem_ciclo = no_indicador = 0
     for r in registros:
         palhetas_ano[r.ano] += 1
         destino = "pendencia" if r.status.destino == "pendencia" or r.data.classe == "revisar" else (
-            "aceito_alerta" if r.status.destino == "aceito_alerta" or r.data.classe in ("alerta", "recuperacao_tardia") or r.alertas else "aceito")
+            "aceito_alerta" if r.status.destino == "aceito_alerta" or r.data.classe in ("alerta", "recuperacao_tardia", "estimada") or r.alertas else "aceito")
         destinos[destino] += 1
         situacoes[r.status.situacao] += 1
         classes[r.data.classe] += 1
@@ -181,10 +276,11 @@ def planejar(largas: list[LinhaLarga], longas: list[LinhaLonga], geo: list[Linha
             sem_ciclo += 1
         if r.status.n_ovos is not None:
             leituras_ano[r.ano] += 1
+        no_indicador += r.status.examinada
         if r.status.destino == "pendencia":
             pendencia(r, r.status.motivo or "status", f"valor original: {r.status.ovos_original or ''}")
         if r.data.classe == "revisar":
-            pendencia(r, "data_fora_do_ciclo", f"original: {r.data.original or r.data.texto_original}; sugerida: {r.data.sugerida or ''}")
+            pendencia(r, "data_fora_do_ciclo", "ciclo sem calendário")
     for atual, outro in divergentes:
         pendencia(outro, "registro_divergente", f"difere de {atual.arquivo}#{atual.aba}:{atual.linha}")
 
@@ -228,6 +324,8 @@ def planejar(largas: list[LinhaLarga], longas: list[LinhaLonga], geo: list[Linha
         },
         "palhetas_por_ano": {str(a): n for a, n in sorted(palhetas_ano.items())},
         "leituras_por_ano": {str(a): n for a, n in sorted(leituras_ano.items())},
+        "leituras_nos_indicadores": no_indicador,
+        "leituras_recuperadas_fora": n_leituras - no_indicador,
         "destinos": dict(sorted(destinos.items())),
         "situacoes": dict(sorted(situacoes.items())),
         "classes_de_data": dict(sorted(classes.items())),
@@ -252,8 +350,11 @@ def _distritos_oficiais() -> dict[str, str]:
 def simular(saida: str | Path | None = None) -> dict:
     fonte = Fonte()
     referencias = {(c.ano, c.numero): c.coleta for c in ler_calendario()}
-    relatorio, pendencias = planejar(fonte.planilhas_largas(), fonte.planilha_longa(), fonte.georreferenciamento(),
-                                     fonte.shapefiles_ovitrampas(), _bairros_oficiais(), _distritos_oficiais(), referencias)
+    largas, longas = fonte.planilhas_largas(), fonte.planilha_longa()
+    relatorio, pendencias = planejar(largas, longas, fonte.georreferenciamento(), fonte.shapefiles_ovitrampas(),
+                                     _bairros_oficiais(), _distritos_oficiais(), referencias)
+    ajustes = listar_ajustes(registros_largos(largas, referencias) + registros_longos(longas, referencias), referencias)
+    relatorio["ajustes_para_conferencia"] = dict(sorted(Counter(a["tipo"] for a in ajustes).items()))
     with processamento("gevacz-simulacao", "simulacao", insumos={"arquivos": len(fonte.catalogo)}) as p:
         p.totais.update(relatorio)
     relatorio = {**relatorio, "processamento": p.id}
@@ -262,9 +363,16 @@ def simular(saida: str | Path | None = None) -> dict:
         (pasta / "simulacao_importacao.json").write_text(json.dumps(relatorio, ensure_ascii=False, indent=2), encoding="utf-8")
         with (pasta / "simulacao_pendencias.csv").open("w", newline="", encoding="utf-8-sig") as f:
             escritor = csv.DictWriter(f, fieldnames=["tipo", "codigo", "ano", "ciclo", "arquivo", "aba", "linha", "celula_data", "valor_data",
-                                                       "celula_ovos", "valor_ovos", "celula_obs", "valor_obs", "detalhe"])
+                                                       "celula_ovos", "valor_ovos", "celula_obs", "valor_obs", "data_calendario",
+                                                       "data_proposta", "base_proposta", "vizinhas_na_data", "detalhe"])
             escritor.writeheader()
             escritor.writerows(sorted(pendencias, key=lambda x: (x["tipo"], x["ano"], x["ciclo"], x["codigo"])))
+        with (pasta / "simulacao_ajustes.csv").open("w", newline="", encoding="utf-8-sig") as f:
+            escritor = csv.DictWriter(f, fieldnames=["tipo", "codigo", "ano", "ciclo", "arquivo", "aba", "linha", "celula_data", "valor_data",
+                                                     "celula_ovos", "valor_ovos", "celula_obs", "valor_obs", "data_calendario",
+                                                     "data_proposta", "base_proposta", "vizinhas_na_data", "detalhe"])
+            escritor.writeheader()
+            escritor.writerows(ajustes)
     return relatorio
 
 

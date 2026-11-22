@@ -30,8 +30,7 @@ UNIDADES = {
 CAUSAS = {
     "data_na_coluna_ovos": "Resumo somou uma data digitada na coluna de ovos",
     "linha_duplicada": "Resumo contou uma armadilha repetida",
-    "status_com_ovos": "Resumo contou ovos de registro fechado ou extraviado",
-    "recuperadas_fora": "Consolidado não inclui leituras recuperadas presentes na planilha",
+    "recuperadas_incluidas": "Resumo inclui palhetas recuperadas, que ficam fora do nosso indicador",
     "rodape_incoerente": "IDO do rodapé não corresponde ao total da própria aba",
     "consolidado_zerado": "Consolidado com zero em ciclo que tem leituras",
     "consolidado_desatualizado": "Consolidado difere do rodapé, e o rodapé confere com as linhas",
@@ -87,26 +86,25 @@ def classificar(valor: float, itens: list[Item], rodape: Rodape | None = None) -
     """Testa as causas em ordem fixa e nunca altera o valor calculado."""
     rodape = rodape or Rodape()
     unicos = sem_repetidas(itens)
-    nossos = [i.status.n_ovos for i in unicos]
-    calculado = ido(nossos)
+    calculado = ido(i.status.n_ovos for i in unicos if i.status.examinada)
     if perto(valor, calculado):
         return "igual"
+    nossos = [i.status.n_ovos for i in unicos]
+    com_recuperadas = ido(nossos)
+    if any(i.status.recuperada for i in unicos) and perto(valor, com_recuperadas):
+        return "recuperadas_incluidas"
     if any(i.data_deslocada for i in unicos):
         com_data = [serial_excel(i.data_deslocada) if i.data_deslocada else i.status.n_ovos for i in unicos]
         if perto(valor, ido(com_data)):
             return "data_na_coluna_ovos"
     if len(itens) != len(unicos) and perto(valor, ido(i.status.n_ovos for i in itens)):
         return "linha_duplicada"
-    if perto(valor, ido(i.ovos_brutos for i in unicos)):
-        return "status_com_ovos"
-    if any(i.status.recuperada for i in unicos) and perto(valor, ido(i.status.n_ovos for i in unicos if not i.status.recuperada)):
-        return "recuperadas_fora"
     total = sum(v for v in nossos if v)
     if perto(valor, rodape.ido) and rodape.total is not None and abs(rodape.total - total) < 0.5:
         return "rodape_incoerente"
     if valor == 0:
         return "consolidado_zerado"
-    if perto(rodape.ido, calculado):
+    if perto(rodape.ido, com_recuperadas):
         return "consolidado_desatualizado"
     positivos = [v for v in nossos if v]
     if len(positivos) > 1 and any(perto(valor, (total - v) / (len(positivos) - 1)) for v in positivos):
@@ -183,7 +181,7 @@ def conciliar_dados(itens: dict, rodapes: dict, consolidado: dict, anual: dict) 
     sem_linhas = 0
     for chave, valor in sorted(consolidado.items()):
         grupo = itens.get(chave)
-        if not grupo or ido(i.status.n_ovos for i in sem_repetidas(grupo)) is None:
+        if not grupo or ido(i.status.n_ovos for i in sem_repetidas(grupo) if i.status.examinada) is None:
             sem_linhas += 1
             continue
         rodape = rodapes.get(chave)
@@ -191,7 +189,7 @@ def conciliar_dados(itens: dict, rodapes: dict, consolidado: dict, anual: dict) 
         causas[causa] += 1
         por_ano[str(chave[0])][causa] += 1
         if causa != "igual":
-            calculado = ido(i.status.n_ovos for i in sem_repetidas(grupo))
+            calculado = ido(i.status.n_ovos for i in sem_repetidas(grupo) if i.status.examinada)
             diferencas.append({"ano": chave[0], "unidade": chave[1], "ciclo": chave[2], "ido_consolidado": round(valor, 2),
                                "ido_linhas": round(calculado, 2), "ido_rodape": round(rodape.ido, 2) if rodape and rodape.ido is not None else "",
                                "causa": causa, "explicacao": CAUSAS[causa]})
@@ -211,8 +209,6 @@ def conciliar_dados(itens: dict, rodapes: dict, consolidado: dict, anual: dict) 
         elif any(i.data_deslocada for i in unicos) and abs(total - sum(i.status.n_ovos or 0 for i in unicos if i.data_deslocada)
                                                            + sum(serial_excel(i.data_deslocada) for i in unicos if i.data_deslocada) - rodape.total) < 0.5:
             totais_rodape["data_na_coluna_ovos"] += 1
-        elif abs(sum(i.ovos_brutos or 0 for i in unicos) - rodape.total) < 0.5:
-            totais_rodape["status_com_ovos"] += 1
         else:
             totais_rodape["sem_causa"] += 1
 
