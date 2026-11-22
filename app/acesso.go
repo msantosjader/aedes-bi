@@ -39,16 +39,17 @@ const (
 	maxPedidosIP    = 30
 )
 
-var perfisDemo = [][2]string{{"administrador", "Administrador"}, {"gestor", "Gestor"}, {"analista", "Analista"}, {"supervisor", "Supervisor"}, {"laboratorio", "Laboratório"}, {"agente", "Agente"}, {"consulta", "Consulta"}}
+var perfisDemo = [][2]string{{"administrador", "Administrador"}, {"gestor", "Gestor"}, {"analista", "Analista"}, {"supervisor", "Supervisor"}, {"apoio", "Apoio"}, {"laboratorio", "Laboratório"}, {"agente", "Agente"}, {"consulta", "Consulta"}}
 
 // capacidadesPerfil é a matriz de docs/proposta-login-perfis.md. Quem não está aqui não acessa.
 var capacidadesPerfil = map[string][]string{
-	"administrador": {"paineis", "pontos", "ocorrencias", "operacao_ver", "ciclos", "laboratorio", "conferencia", "conferencia_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "config", "sistema_ver", "digitar"},
-	"gestor":        {"paineis", "pontos", "ocorrencias", "operacao_ver", "ciclos", "laboratorio", "conferencia", "conferencia_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "config", "digitar"},
+	"administrador": {"paineis", "pontos", "ocorrencias", "operacao_ver", "ciclos", "laboratorio", "conferencia", "conferencia_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "config", "sistema_ver", "digitar", "apoio"},
+	"gestor":        {"paineis", "pontos", "ocorrencias", "operacao_ver", "ciclos", "laboratorio", "conferencia", "conferencia_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "config", "digitar", "apoio"},
 	"analista":      {"paineis", "pontos", "ocorrencias", "operacao_ver", "conferencia_ver", "pendencias_ver", "edl_ver", "digitar"},
-	"supervisor":    {"paineis", "pontos", "ocorrencias", "operacao_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "digitar"},
+	"supervisor":    {"paineis", "pontos", "ocorrencias", "operacao_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "digitar", "apoio"},
+	"apoio":         {"paineis", "operacao_ver", "digitar", "apoio", "edl_ver"},
 	"laboratorio":   {"paineis", "operacao_ver", "laboratorio"},
-	"agente":        {"campo", "digitar"},
+	"agente":        {"campo", "digitar", "edl_ver"},
 	"consulta":      {"paineis"},
 }
 
@@ -222,13 +223,16 @@ func permitido(s *sessaoAtual, regras []string) bool {
 }
 
 // permiteEvento confere o tipo de registro, porque a rota de eventos recebe todos os tipos.
-func permiteEvento(s *sessaoAtual, tipo string) bool {
+func permiteEvento(s *sessaoAtual, tipo, etapa string) bool {
 	switch tipo {
-	case "visita":
+	case "visita", "edl_visita":
 		return permitido(s, []string{"campo", "pendencias", "digitar"})
-	case "edl_visita":
-		return permitido(s, []string{"campo", "pendencias"})
-	case "etapa", "leitura":
+	case "etapa":
+		if etapa == "apoio" {
+			return permitido(s, []string{"apoio"})
+		}
+		return etapa == "laboratorio" && permitido(s, []string{"laboratorio"})
+	case "leitura":
 		return permitido(s, []string{"laboratorio"})
 	case "devolucao", "conferencia":
 		return permitido(s, []string{"conferencia"})
@@ -361,7 +365,7 @@ func (a *App) responderMascarado(w http.ResponseWriter, r *http.Request, prox ht
 			erro(w, 500, "falha ao preparar os dados")
 			return
 		}
-		saida, err := json.Marshal(mascarar(v, !permitido(s, []string{"pontos", "campo"}), a.auth.chave))
+		saida, err := json.Marshal(mascarar(v, !permitido(s, []string{"pontos", "campo", "digitar"}), a.auth.chave))
 		if err != nil {
 			erro(w, 500, "falha ao preparar os dados")
 			return

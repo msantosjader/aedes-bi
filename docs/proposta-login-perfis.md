@@ -91,6 +91,7 @@ Hoje a API não tem autenticação. Em um endereço público, qualquer pessoa po
 | **Gestor** | Coordenação da GEVACZ | Abre, fecha e reabre ciclos, confere leituras, define o prazo das EDLs, exporta e gerencia usuários, exceto administradores |
 | **Analista** | Análise e apoio à gestão | Vê todos os painéis, pontos, ocorrências e andamento da cidade, e digita fichas em papel. Não abre ou fecha ciclos nem resolve pendências |
 | **Supervisor** | Supervisão de distrito | Acompanha e resolve pendências do seu distrito |
+| **Apoio** | Ponto de apoio | Digita fichas de OVT e EDL e registra a chegada ao ponto de apoio |
 | **Laboratório** | Laboratoristas | Recebimento, contagem e devoluções |
 | **Agente** | Equipe de campo | App de campo, com a rota dos seus bairros |
 | **Consulta** | Padrão ao entrar | Painéis agregados, sem endereço |
@@ -119,7 +120,7 @@ Hoje a API não tem autenticação. Em um endereço público, qualquer pessoa po
 - **Gestor** cria e atualiza todos, **exceto o Administrador**. Não pode promover ninguém a Administrador nem alterar o próprio perfil.
 - O sistema tem **um único Administrador**, cujo perfil, email e situação não mudam pela tela.
 - Na demonstração, gerenciar pessoas depende do **perfil cadastrado**, e não do perfil escolhido no menu.
-- O cadastro inicial tem pessoas fictícias: 1 Gestor e 3 de cada um dos demais perfis.
+- O cadastro inicial tem pessoas fictícias: 1 Gestor e 3 de cada um dos demais perfis, incluindo Apoio.
 - Usuário é **desativado, e não apagado**, para preservar a autoria do histórico.
 - Toda alteração fica na auditoria, com autor, antes e depois.
 - Essas regras são conferidas no backend.

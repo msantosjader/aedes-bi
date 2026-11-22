@@ -6,6 +6,7 @@ const DESCRICAO: Record<string, string> = {
   gestor: "Abre e fecha ciclos, confere leituras e define prazos.",
   analista: "Acompanha toda a cidade e digita as fichas em papel.",
   supervisor: "Acompanha o campo e resolve pendências.",
+  apoio: "Digita fichas e recebe palhetas no ponto de apoio.",
   laboratorio: "Recebe palhetas e registra as contagens.",
   agente: "Usa o app de campo para registrar visitas.",
   consulta: "Vê os painéis agregados.",

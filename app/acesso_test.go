@@ -79,20 +79,34 @@ func TestMatrizDeAcesso(t *testing.T) {
 }
 
 func TestPermiteEvento(t *testing.T) {
-	if permiteEvento(&sessaoAtual{Perfil: "agente"}, "leitura") || !permiteEvento(&sessaoAtual{Perfil: "agente"}, "visita") {
+	if permiteEvento(&sessaoAtual{Perfil: "agente"}, "leitura", "") || !permiteEvento(&sessaoAtual{Perfil: "agente"}, "visita", "") {
 		t.Error("agente")
 	}
-	if permiteEvento(&sessaoAtual{Perfil: "laboratorio"}, "visita") || !permiteEvento(&sessaoAtual{Perfil: "laboratorio"}, "leitura") {
+	if permiteEvento(&sessaoAtual{Perfil: "laboratorio"}, "visita", "") || !permiteEvento(&sessaoAtual{Perfil: "laboratorio"}, "leitura", "") {
 		t.Error("laboratório")
 	}
-	if permiteEvento(&sessaoAtual{Perfil: "supervisor"}, "leitura") || !permiteEvento(&sessaoAtual{Perfil: "gestor"}, "etapa") || permiteEvento(&sessaoAtual{Perfil: "agente"}, "etapa") || !permiteEvento(&sessaoAtual{Perfil: "gestor"}, "conferencia") || permiteEvento(&sessaoAtual{Perfil: "laboratorio"}, "conferencia") {
+	if permiteEvento(&sessaoAtual{Perfil: "supervisor"}, "leitura", "") || !permiteEvento(&sessaoAtual{Perfil: "gestor"}, "etapa", "apoio") || permiteEvento(&sessaoAtual{Perfil: "agente"}, "etapa", "apoio") || !permiteEvento(&sessaoAtual{Perfil: "gestor"}, "conferencia", "") || permiteEvento(&sessaoAtual{Perfil: "laboratorio"}, "conferencia", "") {
 		t.Error("digitação de contagem")
 	}
-	if !permiteEvento(&sessaoAtual{Perfil: "analista"}, "visita") || permiteEvento(&sessaoAtual{Perfil: "analista"}, "leitura") || permiteEvento(&sessaoAtual{Perfil: "analista"}, "edl_visita") {
+	if !permiteEvento(&sessaoAtual{Perfil: "analista"}, "visita", "") || permiteEvento(&sessaoAtual{Perfil: "analista"}, "leitura", "") || !permiteEvento(&sessaoAtual{Perfil: "analista"}, "edl_visita", "") {
 		t.Error("digitação do analista")
 	}
-	if permiteEvento(&sessaoAtual{Perfil: "analista"}, "devolucao") || permiteEvento(&sessaoAtual{Perfil: "consulta"}, "visita") {
+	if permiteEvento(&sessaoAtual{Perfil: "analista"}, "devolucao", "") || permiteEvento(&sessaoAtual{Perfil: "consulta"}, "visita", "") {
 		t.Error("somente leitura")
+	}
+}
+
+func TestPermiteEtapa(t *testing.T) {
+	for _, c := range []struct {
+		perfil, etapa string
+		pode          bool
+	}{{"apoio", "apoio", true}, {"apoio", "laboratorio", false}, {"laboratorio", "laboratorio", true}, {"laboratorio", "apoio", false}, {"gestor", "apoio", true}, {"gestor", "laboratorio", true}, {"agente", "apoio", false}, {"gestor", "outra", false}} {
+		if permiteEvento(&sessaoAtual{Perfil: c.perfil}, "etapa", c.etapa) != c.pode {
+			t.Errorf("%s em %s", c.perfil, c.etapa)
+		}
+	}
+	if !permiteEvento(&sessaoAtual{Perfil: "apoio"}, "visita", "") || !permiteEvento(&sessaoAtual{Perfil: "apoio"}, "edl_visita", "") || permiteEvento(&sessaoAtual{Perfil: "apoio"}, "leitura", "") {
+		t.Error("perfil apoio")
 	}
 }
 

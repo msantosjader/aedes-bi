@@ -9,7 +9,7 @@ export async function chamar<T>(url: string, corpo?: unknown): Promise<T> {
 }
 
 export type PessoaOperacao = { id: number; nome: string; matricula: string | null; perfil: string; distritos: number[] };
-export type NovoEvento = { id?: string; palheta_id: number; tipo: string; dados: Record<string, unknown>; ocorrido_em?: string };
+export type NovoEvento = { id?: string; palheta_id?: number; edl_ponto_id?: number; tipo: string; dados: Record<string, unknown>; ocorrido_em?: string };
 
 /** Envia em lotes. Cada evento tem identificador próprio, então repetir não duplica. */
 export async function enviar(eventos: NovoEvento[]) {
