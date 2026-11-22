@@ -30,7 +30,7 @@ Atualizado em 22/11/2026, ao fim da execução autônoma.
 | O60, cobertura da rede | Resposta da GEVACZ. O aviso no painel já existe |
 | O61, critério de elevação | Muda a priorização e depende da GEVACZ |
 | O49, Relações | **Estudo interno** em `metodologia-relacoes.md`. Fila concluída e análise repetida em 22/11/2026. O app mostra só “em estudo”; falta validar prazos com a GEVACZ |
-| O50, acessibilidade | Decisão sobre `axe-core` e teste com pessoas |
+| O50, acessibilidade | `axe-core` adotado. Faltam corrigir as 3 regras da primeira auditoria e o teste com pessoas |
 | O51, casos por bairro | **Adiada por decisão do responsável (22/11/2026):** a base demora a ser atualizada. Ver a nota na Etapa 3 |
 | O26 e versão real de O28 a O34, O43, O63 e O64 | Perfis, login e LGPD. Também falta o nº de ordem da ficha no modelo |
 | O35 a O37, implantação | Depende da operação real, de HTTPS e de teste em celular físico |
@@ -202,13 +202,47 @@ A seção só aparece após o login. **O agente de campo não usa este menu:** e
 | Decisão | Responsável | Antes de |
 |---|---|---|
 | Confirmar posição, endereço e bairro dos 12 locais | GEVACZ ou campo | O59 |
-| Usar ou não `axe-core` na auditoria | Responsável pelo projeto | O50 |
 | Cobertura da rede no DS IV e novos bairros | GEVACZ | O60 |
 | Critério de elevação sustentada | GEVACZ | O61 |
 | Prazos biológicos das janelas | GEVACZ e literatura | O52 |
 | Tratamento de dados pessoais (LGPD) | Prefeitura | O26 |
 | Perfis, login e entrada sem internet (adiados) | Responsável pelo projeto | Uso público ou com dados reais |
 | Aparelhos usados em campo (próprios ou da Prefeitura, modelos) | GEVACZ | O63 |
+
+### Perguntas para a GEVACZ
+
+Registradas em 22/11/2026, **sem efeito por enquanto**. As respostas viram um trabalho de correção posterior.
+
+| Tema | Pergunta | Tarefa |
+|---|---|---|
+| Contagem | Como tratar recontagem e qual valor prevalece? | Regras de leitura |
+| Recuperação | A palheta recuperada conta no ciclo seguinte ou no ciclo de origem? | D20 |
+| Recuperadas sem contagem | Por que os ciclos 10, 11 e 12 de 2026 não têm contagem nas recuperadas: ainda não foram digitadas ou deixaram de ser contadas? | D20 |
+| Fórmula | O IDO é mesmo sem “× 100”, ao contrário do slide de treinamento? | IDO |
+| Priorização | O critério de elevação sustentada está adequado? | D26, O61 |
+| Cobertura | Os 8 bairros do DS IV sem OVT estão fora da rede de propósito? E os bairros com dados só a partir do ciclo 10 de 2026? | O60 |
+| EDLs | Existe prazo oficial de manutenção? | Manutenção EDL |
+| EDLs | Qual é a posição dos 12 locais, o endereço de 8 e o bairro de 2? | O59 |
+| Datas | O que houve nas 59 leituras de 2026 com data anterior à coleta e nas 9 com mais de 60 dias depois dela? | Qualidade |
+| Contexto | Quais janelas e prazos biológicos usar em Relações? | O49, O52 |
+| Ocorrências | Recuperada deve contar como ocorrência por padrão? | Ocorrências |
+
+### Antes de publicar online
+
+- **Não publicar com `OPERACAO_DEMO=1`.** Sem login, essa opção expõe endereços reais, ocorrências e a tela de operação a quem tiver o link.
+- Um teste online da operação exige login (O26) ou, no mínimo, acesso restrito por rede ou autenticação na entrada, além de HTTPS.
+
+### Acessibilidade (O50)
+
+`axe-core` adotado em 22/11/2026. Rodar com `node web/scripts/auditar-acessibilidade.mjs`, que analisa 25 telas em tema claro e escuro, no desktop e no celular, sem gravar dados. Primeira rodada: 3 regras a corrigir.
+
+| Regra | Onde |
+|---|---|
+| Área rolável sem acesso por teclado | EDLs, InfoDengue, Processamento e Qualidade |
+| Controle interativo dentro de outro | Mapa do Painel do ciclo |
+| Contraste de cor insuficiente | Importar, e botões primários no tema escuro (Visão geral e Ciclos) |
+
+O teste dos 5 segundos com pessoas de fora do projeto continua pendente.
 
 ## 6. Regras que seguem valendo
 
