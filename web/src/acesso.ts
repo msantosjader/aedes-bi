@@ -1,4 +1,4 @@
-export type Sessao = { email: string; perfil: string; perfis: { id: string; nome: string }[]; capacidades: string[]; admin_real: boolean; mascarado: boolean; sem_login: boolean };
+export type Sessao = { usuario_id: number; nome: string; email: string; perfil: string; perfis: { id: string; nome: string }[]; capacidades: string[]; admin_real: boolean; mascarado: boolean; sem_login: boolean };
 
 let atual: Sessao | null = null;
 

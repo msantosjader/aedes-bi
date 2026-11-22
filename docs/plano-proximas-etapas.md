@@ -17,7 +17,7 @@ Atualizado em 22/11/2026, ao fim da execução autônoma.
 | Operação do ciclo | **Concluída como demonstração:** ciclos, ficha impressa, campo offline, laboratório, conferência, pendências, fechamento e reabertura, com dados fictícios |
 | Seletor de ciclo | **Concluído:** barra fixa única em Visão geral, Ovitrampas e Fluxo do ciclo. O ciclo acompanha a troca de aba |
 | Manutenção EDL | **Concluída:** prazo opcional na própria tela, com 0 = sem prazo (padrão). Sem prazo, nenhum local é classificado como atrasado |
-| Painel do ciclo | **Concluído:** EDLs no mapa, filtro de reincidentes, detalhe das fases e atualização a cada 30 segundos |
+| Painel do ciclo | **Concluído:** abas Andamento e Pendências, EDLs no mapa, filtro de reincidentes, detalhe das fases e atualização a cada 30 segundos. O histórico mostra quem preencheu e quem registrou |
 | Ocorrências | **Concluída em modo local:** Ovitrampas > Ocorrências, por malha, distrito e bairro, com os tipos da ficha, ordenação e CSV. Padrão: 3 ou mais em 12 ciclos. Contém endereços |
 | Apoio | **Concluído em demonstração:** Digitar fichas e chegada ao ponto de apoio. A digitação usa a regra do app de campo para reconhecer recuperação, busca OVT pelo código e registra a origem `ficha_papel`. Manutenção EDL também aceita a ficha digitada |
 | Laboratório | **Concluído em demonstração:** abas Recebimento (chegada ao laboratório), Contagem e Conferência. Conferido por leitura ou em lote. Leitura atípica sem conferência exige motivo para fechar o ciclo |

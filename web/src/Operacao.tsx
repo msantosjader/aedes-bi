@@ -105,7 +105,7 @@ export default function Operacao() {
     <div class="pagina vigilancia">
       <header class="vig-topo">
         <div>
-          <p class="vig-sobre">Fluxo do ciclo em Recife</p>
+          <p class="vig-sobre">Fluxo em Recife</p>
           <h1 aria-live="polite">{tituloOperacao(r)}</h1>
           {temFluxo && <p class="vig-sub">{subtituloOperacao(r)}</p>}
         </div>

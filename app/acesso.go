@@ -65,6 +65,7 @@ type configAuth struct {
 type sessaoAtual struct {
 	ID, UsuarioID    int64
 	Email, Perfil    string
+	Nome             string
 	AdminReal        bool
 	PerfilCadastrado string
 	Local            bool
@@ -390,7 +391,7 @@ func (a *App) protegido(prox http.Handler) http.Handler {
 				http.Error(w, "Acesso indisponível: login desativado fora do ambiente local.", http.StatusServiceUnavailable)
 				return
 			}
-			s := &sessaoAtual{Email: "local", Perfil: "administrador", PerfilCadastrado: "administrador", AdminReal: true, Local: true}
+			s := &sessaoAtual{Email: "local", Nome: "Uso local", Perfil: "administrador", PerfilCadastrado: "administrador", AdminReal: true, Local: true}
 			prox.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), chaveContexto{}, s)))
 			return
 		}
@@ -443,8 +444,8 @@ func (a *App) lerSessao(r *http.Request) (*sessaoAtual, error) {
 	ctx, c := ctxCurto(r)
 	defer c()
 	s := &sessaoAtual{}
-	err = a.db.QueryRow(ctx, `SELECT s.id, u.id, u.email, COALESCE(s.perfil_ativo, ''), u.perfil FROM acesso.sessao s JOIN acesso.usuario u ON u.id = s.usuario_id
-	  WHERE s.token_hash = $1 AND s.revogada_em IS NULL AND s.expira_em > now() AND u.ativo`, hashToken(k.Value)).Scan(&s.ID, &s.UsuarioID, &s.Email, &s.Perfil, &s.PerfilCadastrado)
+	err = a.db.QueryRow(ctx, `SELECT s.id, u.id, u.email, COALESCE(s.perfil_ativo, ''), u.perfil, COALESCE(u.nome, split_part(u.email, '@', 1)) FROM acesso.sessao s JOIN acesso.usuario u ON u.id = s.usuario_id
+	  WHERE s.token_hash = $1 AND s.revogada_em IS NULL AND s.expira_em > now() AND u.ativo`, hashToken(k.Value)).Scan(&s.ID, &s.UsuarioID, &s.Email, &s.Perfil, &s.PerfilCadastrado, &s.Nome)
 	if err != nil {
 		return nil, err
 	}
@@ -524,7 +525,7 @@ func (a *App) authSessao(w http.ResponseWriter, r *http.Request) {
 	if caps == nil {
 		caps = []string{}
 	}
-	responderJSON(w, map[string]any{"email": s.Email, "perfil": s.Perfil, "perfis": perfis, "capacidades": caps, "admin_real": s.AdminReal, "mascarado": !s.AdminReal, "sem_login": s.Local})
+	responderJSON(w, map[string]any{"usuario_id": s.UsuarioID, "nome": s.Nome, "email": s.Email, "perfil": s.Perfil, "perfis": perfis, "capacidades": caps, "admin_real": s.AdminReal, "mascarado": !s.AdminReal, "sem_login": s.Local})
 }
 
 func (a *App) authPedir(w http.ResponseWriter, r *http.Request) {

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { sessao } from "./acesso";
 import { agoraBR, enviar, mascaraData, momentoISO, novoId, type NovoEvento, type PessoaOperacao } from "./operacaoApi";
 import type { PalhetaFase } from "./PainelCiclo";
 
@@ -13,10 +14,11 @@ const quando = (d: string) => { const a = agoraBR(); return momentoISO(d, d === 
 /** Digitação da ficha em papel. Usa a regra do app de campo para reconhecer a recuperação. */
 export default function DigitarFichas({ lista, pendentes, pessoas, ciclo, onMudou, setErro }: { lista: PalhetaFicha[]; pendentes: PalhetaFicha[]; pessoas: PessoaOperacao[]; ciclo: { numero: number; ano: number }; onMudou: () => void; setErro: (s: string) => void }) {
   const hoje = agoraBR().data;
-  const [bairro, setBairro] = useState(""), [linhas, setLinhas] = useState<Record<number, Valor>>({}), [agenteId, setAgenteId] = useState(""), [dataVisita, setDataVisita] = useState(hoje);
+  const [bairro, setBairro] = useState(""), [linhas, setLinhas] = useState<Record<number, Valor>>({}), [agenteId, setAgenteId] = useState(""), [supervisorId, setSupervisorId] = useState(""), [dataVisita, setDataVisita] = useState(hoje);
   const [msg, setMsg] = useState(""), [salvando, setSalvando] = useState(false), [busca, setBusca] = useState(""), [avisoBusca, setAvisoBusca] = useState(""), [destaque, setDestaque] = useState<number | null>(null);
   const ids = useRef(new Map<string, string>());
-  const agentes = pessoas.filter((p) => p.perfil === "agente"), agente = agentes.find((p) => String(p.id) === agenteId);
+  const agentes = pessoas.filter((p) => p.perfil === "agente"), agente = agentes.find((p) => String(p.id) === agenteId), supervisores = pessoas.filter((p) => p.perfil === "supervisor"), supervisor = supervisores.find((p) => String(p.id) === supervisorId);
+  useEffect(() => { const eu = pessoas.find((p) => p.perfil === "agente" && p.id === sessao()?.usuario_id); if (eu) setAgenteId((v) => v || String(eu.id)); }, [pessoas]);
   const anteriores = useMemo(() => new Map(pendentes.map((p) => [p.codigo, p])), [pendentes]);
   const bairros = useMemo(() => [...new Map(lista.map((p) => [p.bairro, p.ds])).entries()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR", { numeric: true }) || a[0].localeCompare(b[0], "pt-BR")), [lista]);
   const ficha = useMemo(() => lista.filter((p) => p.bairro === bairro).sort((a, b) => a.ordem - b.ordem), [lista, bairro]);
@@ -55,8 +57,8 @@ export default function DigitarFichas({ lista, pendentes, pessoas, ciclo, onMudo
     for (const p of sujas) {
       const v = valor(p), data = v.data ?? dataVisita, ocorrido = quando(data), end = v.end.trim(), rec = eRecuperacao(v.opcao), alvo = rec ? anteriores.get(p.codigo) ?? p : p;
       if (!ocorrido) { setErro(`${p.codigo}: data inválida ou no futuro.`); return; }
-      const dados = { situacao: rec ? "recuperada" : v.opcao, origem: "ficha_papel", agente_id: agente.id, agente: agente.nome, ...(agente.matricula ? { matricula: agente.matricula } : {}), ...(rec ? { contar: v.opcao === "contar" } : {}), ...(end ? { endereco_novo: end } : {}) };
-      lote.push({ id: idDe(alvo, `${v.opcao}:${data}:${agente.id}:${end}`), palheta_id: alvo.id, tipo: "visita", ocorrido_em: ocorrido, dados });
+      const dados = { situacao: rec ? "recuperada" : v.opcao, origem: "ficha_papel", agente_id: agente.id, agente: agente.nome, ...(agente.matricula ? { matricula: agente.matricula } : {}), ...(supervisor ? { supervisor_id: supervisor.id, supervisor: supervisor.nome, ...(supervisor.matricula ? { supervisor_matricula: supervisor.matricula } : {}) } : {}), ...(rec ? { contar: v.opcao === "contar" } : {}), ...(end ? { endereco_novo: end } : {}) };
+      lote.push({ id: idDe(alvo, `${v.opcao}:${data}:${agente.id}:${supervisor?.id ?? ""}:${end}`), palheta_id: alvo.id, tipo: "visita", ocorrido_em: ocorrido, dados });
     }
     if (!lote.length) return;
     setSalvando(true);
@@ -72,6 +74,7 @@ export default function DigitarFichas({ lista, pendentes, pessoas, ciclo, onMudo
       <label>Buscar OVT<input class="dg-busca" list="dg-codigos" placeholder="Código" autoComplete="off" value={busca} onInput={(e) => { const t = (e.target as HTMLInputElement).value; setBusca(t); setAvisoBusca(""); if (lista.some((p) => p.codigo.toUpperCase() === t.trim().toUpperCase())) irPara(t); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); irPara(busca); } }} /><datalist id="dg-codigos">{lista.map((p) => <option key={p.id} value={p.codigo} />)}</datalist></label>
       <label>Bairro<select value={bairro} onChange={(e) => { const c = e.target as HTMLSelectElement, v = c.value; c.value = bairro; trocar(() => { setBairro(v); setDestaque(null); }); }}><option value="">Escolher</option>{bairros.map(([b, d]) => <option key={b} value={b}>{d} · {b}</option>)}</select></label>
       <label>Agente<select required value={agenteId} onChange={(e) => setAgenteId((e.target as HTMLSelectElement).value)}><option value="">Selecionar</option>{agentes.map((a) => <option key={a.id} value={a.id}>{a.nome}{a.matricula ? ` · ${a.matricula}` : ""}</option>)}</select></label>
+      <label>Supervisor <small>(opcional)</small><select value={supervisorId} onChange={(e) => setSupervisorId((e.target as HTMLSelectElement).value)}><option value="">Não informado</option>{supervisores.map((a) => <option key={a.id} value={a.id}>{a.nome}{a.matricula ? ` · ${a.matricula}` : ""}</option>)}</select></label>
       <label>Data da visita<input class="dg-data" inputMode="numeric" maxLength={10} placeholder="dd/mm/aaaa" value={dataVisita} onInput={(e) => setDataVisita(mascaraData((e.target as HTMLInputElement).value))} /></label>
     </div>
     {avisoBusca && <p class="dg-aviso" role="status">{avisoBusca}</p>}

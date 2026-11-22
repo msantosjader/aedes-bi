@@ -7,14 +7,15 @@ import { chamar, dataHoraBR } from "./operacaoApi";
 
 export type PalhetaFase = { id: number; codigo: string; ds: string; bairro: string; logradouro: string | null; numero: string | null; lat: number | null; lon: number | null; situacao: string | null; ovos: number | null; contagens: number; tecnico: string | null; visita_em: string | null; apoio_em: string | null; laboratorio_em: string | null; leitura_em: string | null; devolucao: string | null; conflito: boolean; fase: string };
 type EdlPainel = { id: number; bairro: string | null; ds: string; quantidade: number | null; endereco: string | null; numero: string | null; lat: number | null; lon: number | null; ultima_visita: string | null };
-type Evento = { id: string; tipo: string; ocorrido_em: string; recebido_em: string; dados: Record<string, any> };
+type Evento = { id: string; tipo: string; ocorrido_em: string; recebido_em: string; dados: Record<string, any>; perfil?: string | null; registrado_por?: string | null };
+const NOME_PERFIL: Record<string, string> = { administrador: "Administrador", gestor: "Gestor", analista: "Analista", supervisor: "Supervisor", apoio: "Apoio", laboratorio: "Laboratório", agente: "Agente", consulta: "Consulta" };
 
 export const FASES: [string, string, string][] = [["a_visitar", "A visitar", "#c4ccd6"], ["visitada", "Visitada", "#8fc1ee"], ["apoio", "No ponto de apoio", "#3f8fd6"], ["laboratorio", "No laboratório", "#125a9e"], ["lida", "Lida", "#0d8a65"], ["fechado", "Fechado", "#f0a468"], ["recusado", "Recusado", "#d9701f"], ["ovt_seca", "OVT seca", "#b9a13a"], ["ovt_extraviada", "OVT extraviada", "#b13f0c"], ["palheta_extraviada", "Palheta extraviada", "#7a2b08"], ["recuperada", "Recuperada, para contagem", "#6d4bb0"], ["substituida", "Substituída, sem contagem", "#a99bd0"]];
 const NOME = Object.fromEntries(FASES.map((f) => [f[0], f[1]])), COR = Object.fromEntries(FASES.map((f) => [f[0], f[2]]));
 const PERDAS = ["fechado", "recusado", "ovt_seca", "ovt_extraviada", "palheta_extraviada", "recuperada", "substituida"];
 const dsNum = (s: string) => ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"].indexOf(s.replace("DS ", ""));
 const textoEvento = (e: Evento, n: number) => e.tipo === "visita" ? `Visita: ${e.dados.situacao === "recuperada" ? (e.dados.contar ? "recuperada, enviada para contagem" : "recuperada e substituída, sem contagem") : NOME[e.dados.situacao] ?? e.dados.situacao}${e.dados.ciclo_recuperacao ? ` no ciclo ${e.dados.ciclo_recuperacao}` : ""}${e.dados.resolucao ? " (decisão de conflito)" : ""}${e.dados.endereco_novo ? `. Novo endereço: ${e.dados.endereco_novo}` : ""}`
-  : e.tipo === "etapa" ? `Chegou ${e.dados.etapa === "apoio" ? "ao ponto de apoio" : "ao laboratório"}${e.dados.responsavel ? `. Responsável: ${e.dados.responsavel}` : ""}`
+  : e.tipo === "etapa" ? `Chegou ${e.dados.etapa === "apoio" ? "ao ponto de apoio" : "ao laboratório"}${e.dados.responsavel ?? e.registrado_por ? `. Recebido por: ${e.dados.responsavel ?? e.registrado_por}` : ""}`
   : e.tipo === "conferencia" ? "Leitura conferida"
   : e.tipo === "leitura" ? `${n}ª contagem: ${num(e.dados.ovos, 0)} ovos${e.dados.tecnico ? `. Técnico: ${e.dados.tecnico}` : ""}` : `Devolvida ao laboratório: ${e.dados.motivo}`;
 
@@ -26,7 +27,7 @@ function Auditoria({ p, onFechar }: { p: PalhetaFase; onFechar: () => void }) {
   return <dialog ref={caixa} class="op-dialogo op-auditoria" aria-label={`Histórico de ${p.codigo}`} onClose={onFechar}>
     <header><div><h2>{p.codigo}</h2><small>{p.logradouro}{p.numero ? `, ${p.numero}` : ""} · {p.bairro} · {p.ds}</small></div><button type="button" aria-label="Fechar" onClick={() => caixa.current?.close()}>×</button></header>
     <p><span class="op-fase" style={{ "--c": COR[p.fase] } as any}>{NOME[p.fase]}</span>{p.ovos !== null && <b> {num(p.ovos, 0)} ovos</b>}</p>
-    {!ev ? <p class="vazio">Carregando…</p> : !ev.length ? <p class="vazio">Nenhum registro neste ciclo.</p> : <ol class="op-linha-tempo">{ev.map((e) => { if (e.tipo === "leitura") n++; return <li key={e.id}><b>{textoEvento(e, n)}</b><small>Ocorreu em {dataHoraBR(e.ocorrido_em)} · registrado em {dataHoraBR(e.recebido_em)}</small></li>; })}</ol>}
+    {!ev ? <p class="vazio">Carregando…</p> : !ev.length ? <p class="vazio">Nenhum registro neste ciclo.</p> : <ol class="op-linha-tempo">{ev.map((e) => { if (e.tipo === "leitura") n++; return <li key={e.id}><b>{textoEvento(e, n)}</b>{e.tipo === "visita" && e.dados.agente && <small>Preenchida por {e.dados.agente}{e.dados.matricula ? ` (${e.dados.matricula})` : ""}{e.dados.supervisor ? ` · Supervisor: ${e.dados.supervisor}` : ""}</small>}<small>Ocorreu em {dataHoraBR(e.ocorrido_em)} · {e.dados.origem === "ficha_papel" ? "digitado" : "registrado"} em {dataHoraBR(e.recebido_em)}{e.registrado_por ? ` por ${e.registrado_por}${e.perfil ? `, como ${NOME_PERFIL[e.perfil] ?? e.perfil}` : ""}` : ""}</small></li>; })}</ol>}
   </dialog>;
 }
 
