@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { api, num } from "./api";
 import { CATEGORIA } from "./camadasPontos";
-import { useVisual } from "./estado";
+import { useRaioProximidade, useVisual } from "./estado";
 import { PLURAL_EDL } from "./categoriasEdl";
 import { SimboloEdl } from "./LegendaEdl";
 import GraficoLinhas from "./GraficoLinhas";
@@ -35,7 +35,7 @@ function Distritos({ r }: { r: ResumoEdl }) {
     <h2>{lista[0].nome} tem cerca de {num(Number(lista[0].densidade) / Math.max(Number(lista[lista.length - 1].densidade), 0.1), 0)} vezes a densidade do {lista[lista.length - 1].nome}</h2>
     <small>Ordenado por EDLs por km². A área inclui morros, mangues e áreas verdes, então compare com cautela</small>
     <div class="rolavel" tabIndex={0} role="region" aria-label="Tabela de EDLs por distrito"><table><caption class="sr-only">Pontos, EDLs, densidade e ovitrampas próximas por distrito</caption>
-      <thead><tr><th scope="col">Distrito</th><th scope="col" class="n">Pontos</th><th scope="col" class="n">EDLs</th><th scope="col" class="n">EDLs/km²</th><th scope="col" class="n">Ovitrampas a {num(r.raio, 0)} m</th><th scope="col" class="n">Sem posição</th></tr></thead>
+      <thead><tr><th scope="col">Distrito Sanitário</th><th scope="col" class="n">Pontos</th><th scope="col" class="n">EDLs</th><th scope="col" class="n">EDLs/km²</th><th scope="col" class="n">Ovitrampas a {num(r.raio, 0)} m</th><th scope="col" class="n">Sem posição</th></tr></thead>
       <tbody>{lista.map((d) => <tr key={d.id}><th scope="row">{d.nome}</th><td class="n">{num(d.pontos, 0)}</td><td class="n">{num(d.edls, 0)}</td><td class={`n${Number(d.densidade) === max ? " max" : ""}`} style={{ background: `color-mix(in srgb, var(--destaque) ${Math.round((Number(d.densidade) * 32) / max)}%, transparent)` }}>{fx(Number(d.densidade))}</td><td class="n">{fx(pct(d.ovt_perto, d.ovt))}%</td><td class="n">{num(d.sem_posicao, 0)}</td></tr>)}</tbody>
     </table></div>
   </section>;
@@ -83,9 +83,9 @@ function Proximidade({ raio }: { raio: number }) {
 export default function Edls() {
   const [r, setR] = useState<ResumoEdl | null>(null);
   const [erro, setErro] = useState("");
-  const [raio, setRaio] = useState(200);
+  const [raio, setRaio] = useRaioProximidade();
   const [categoria, setCategoria] = useState<string | null>(null);
-  const [raioPedido, setRaioPedido] = useState(200);
+  const [raioPedido, setRaioPedido] = useState(raio);
   const [valores, setValores] = useState<MapaExterno["valores"] | null>(null);
   const { visual, distrito } = useVisual();
   const nivel: NivelOvt = visual === "hexagonos" ? "hexagono" : visual === "bairros" || distrito ? "bairro" : "distrito";

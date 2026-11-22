@@ -2,7 +2,7 @@ import maplibregl, { type Map as MLMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, num } from "./api";
-import { abrirGrupo, adicionarPontos, CATEGORIA, comDistanciaEdl, desenharAcao, mostrarModoRaio, mostrarPontos, pintarRaio, pontoEm, SITUACAO as SITUACAO_PONTO, type TipoPonto } from "./camadasPontos";
+import { abrirGrupo, adicionarPontos, CATEGORIA, comDistanciaEdl, desenharAcao, mostrarModoRaio, mostrarPontos, pintarRaio, pontoEm, RAIO_ACAO_M, SITUACAO as SITUACAO_PONTO, type TipoPonto } from "./camadasPontos";
 import { adicionarDestaqueDistrito, atualizarDestaqueDistrito } from "./camadasDistrito";
 import LegendaEdl from "./LegendaEdl";
 import { useVisual } from "./estado";
@@ -42,9 +42,9 @@ export function useValoresOvt(ciclo: number | null | undefined, nivel: NivelOvt,
 }
 
 export type MapaExterno = { nome: string; sufixo: string; escala: { readonly quebras: readonly number[]; readonly cores: readonly string[] }; rotuloHachura: string; rotuloClasse?: string; valores: Record<string, { valor: number | null; pontos: number; edls: number; nome?: string | null }> };
-type Props = { recuperadas?: boolean; categoriaEdl?: string | null; raio?: number; externo?: MapaExterno | null; pontosIniciais?: Partial<EstadoPontos>; cicloId: number | null; indicador?: Indicador; titulo: string; foco?: { id: number | string; nivel?: string } | null; onLimparFoco?: () => void; onSelecionar?: (u: UnidadeSelecionada) => void; comPontos?: boolean };
+type Props = { recuperadas?: boolean; categoriaEdl?: string | null; raio?: number; raioAcao?: number; externo?: MapaExterno | null; pontosIniciais?: Partial<EstadoPontos>; cicloId: number | null; indicador?: Indicador; titulo: string; foco?: { id: number | string; nivel?: string } | null; onLimparFoco?: () => void; onSelecionar?: (u: UnidadeSelecionada) => void; comPontos?: boolean };
 
-export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio, externo, pontosIniciais, cicloId, indicador = "ido", titulo, foco, onLimparFoco, onSelecionar, comPontos }: Props) {
+export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio, raioAcao = RAIO_ACAO_M, externo, pontosIniciais, cicloId, indicador = "ido", titulo, foco, onLimparFoco, onSelecionar, comPontos }: Props) {
   const alvo = useRef<HTMLDivElement>(null);
   const mapa = useRef<MLMap | null>(null);
   const geo = useRef<{ distritos: any[]; bairros: any[] }>({ distritos: [], bairros: [] });
@@ -79,6 +79,8 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
   const brutos = useRef<{ ovt?: any; edl?: any }>({});
   const raioAtual = useRef(raio);
   raioAtual.current = raio;
+  const raioAcaoAtual = useRef(raioAcao);
+  raioAcaoAtual.current = raioAcao;
   const [dadosPontos, setDadosPontos] = useState(0);
   const edlVisiveis = () => { const e = brutos.current.edl; return e && categoriaEdl ? { ...e, features: e.features.filter((f: any) => f.properties.categoria === categoriaEdl) } : e; };
 
@@ -86,7 +88,7 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
     popup.current?.remove();
     popup.current = null;
     centro.current = null;
-    if (mapa.current?.getSource("acao")) desenharAcao(mapa.current, null);
+    if (mapa.current?.getSource("acao")) desenharAcao(mapa.current, null, raioAcaoAtual.current);
   }
 
   function abrirPopup(m: MLMap, lngLat: any, linhas: [string, string][]) {
@@ -94,7 +96,7 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
     const el = document.createElement("div");
     for (const [tag, texto] of linhas) { const x = document.createElement(tag); x.textContent = texto; el.append(x); }
     const novo = new maplibregl.Popup({ maxWidth: "240px", closeOnClick: false, offset: 8 });
-    novo.on("close", () => { if (popup.current === novo) { popup.current = null; centro.current = null; desenharAcao(m, null); } });
+    novo.on("close", () => { if (popup.current === novo) { popup.current = null; centro.current = null; desenharAcao(m, null, raioAcaoAtual.current); } });
     popup.current = novo;
     novo.setLngLat(lngLat).setDOMContent(el).addTo(m);
   }
@@ -104,10 +106,10 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
     const linhas: [string, string][] = f.source === "ovt" || f.source === "ovt-raio"
       ? [["strong", `Ovitrampa ${p.id}`], ["div", p.situacao ? SITUACAO_PONTO[p.situacao] ?? p.situacao : "Sem leitura"], ["small", `${p.bairro} · ${p.distrito}`], ...(p.ciclo ? [["small", `Último ciclo: ${p.ciclo} de ${p.ano}`] as [string, string]] : []), ...(p.d_edl != null ? [["small", `EDL mais próxima: ${num(p.d_edl, 0)} m`] as [string, string]] : [])]
       : [["strong", "Estação disseminadora"], ["div", CATEGORIA[p.categoria] ?? p.categoria], ["small", `${p.bairro ?? "Bairro não identificado"} · ${p.distrito}`], ...(p.quantidade != null ? [["small", `${num(p.quantidade, 0)} EDLs de referência`] as [string, string]] : [])];
-    if (pontosAtual.current.acao && raioAtual.current === undefined) linhas.push(["small", "Área de ação: raio de 200 m"]);
+    if (pontosAtual.current.acao && raioAtual.current === undefined) linhas.push(["small", `Raio de ação: ${num(raioAcaoAtual.current, 0)} m`]);
     abrirPopup(m, c, linhas);
     centro.current = c;
-    if (pontosAtual.current.acao && raioAtual.current === undefined) desenharAcao(m, c);
+    if (pontosAtual.current.acao && raioAtual.current === undefined) desenharAcao(m, c, raioAcaoAtual.current);
   }
 
   useEffect(() => {
@@ -254,8 +256,8 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
     if (raio !== undefined) {
       desenharAcao(m, pontos.acao && pontos.edl && brutos.current.edl ? edlVisiveis().features.map((f: any) => f.geometry.coordinates) : null, raio);
       pintarRaio(m, raio);
-    } else desenharAcao(m, pontos.acao ? centro.current : null);
-  }, [pronto, pontos, comPontos, raio, dadosPontos, categoriaEdl]);
+    } else desenharAcao(m, pontos.acao ? centro.current : null, raioAcao);
+  }, [pronto, pontos, comPontos, raio, raioAcao, dadosPontos, categoriaEdl]);
 
   useEffect(() => {
     const m = mapa.current;
@@ -268,7 +270,7 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
   const ind = externo ? { nome: externo.nome, escala: externo.escala, sufixo: externo.rotuloClasse ?? "" } : INDICADORES[indicador];
   return <section class="cartao vig-mapa" aria-label={`Mapa de ${ind.nome}`}>
     <div class="cab"><div><h2>{titulo}</h2><small>{nivel === "hexagono" ? "Hexágonos de 500 m de lado" : distrito ? `Bairros do ${distrito.nome}` : visual === "bairros" ? "Os 94 bairros de Recife" : "Distritos. Selecione um para abrir os bairros"}</small></div><SeletorVisual /></div>
-    {comPontos && <SeletorPontos valor={pontos} total={totalPontos} rotuloAcao={raio === undefined ? undefined : `Mostrar raio de ${num(raio, 0)} m`} onChange={(v) => setPontos(!v.ovt && !v.edl ? { ...v, acao: false } : v)} />}
+    {comPontos && <SeletorPontos valor={pontos} total={totalPontos} rotuloAcao={`Mostrar raio de ${num(raio ?? raioAcao, 0)} m`} descricaoAcao={raio === undefined ? `Usa o raio salvo na tela EDL (${num(raioAcao, 0)} m). A referência de ação da Nota Técnica nº 3/2025 é 200 m.` : `Raio de proximidade escolhido na tela EDL: ${num(raio, 0)} m.`} onChange={(v) => setPontos(!v.ovt && !v.edl ? { ...v, acao: false } : v)} />}
     <div class="vig-mapa-corpo">
       <div ref={alvo} class="mapa" role="application" aria-label={`Mapa de ${ind.nome}. Os valores estão no ranking e nas tabelas desta página.`} />
       {distrito && <button type="button" class="mapa-voltar" aria-label="Voltar para todos os distritos" onClick={() => { onLimparFoco?.(); setDistrito(null); }}><span aria-hidden="true">‹</span> Todos os distritos <b>· {distrito.nome}</b></button>}

@@ -32,7 +32,7 @@ function TabelaDistritos({ r }: { r: ResumoOperacao }) {
     <h2>{linhas[0]?.v[campo] != null ? `${lideres.join(" e ")} ${lideres.length > 1 ? "levam" : "leva"} mais tempo: ${dia(linhas[0].v[campo])} dias até ${campo === "d_coleta_envio" ? "o envio" : "a leitura"}` : "Tempo por distrito"}</h2>
     <small>Mediana em dias, ordenada pelo total. Quanto mais escura a célula, maior a espera naquela etapa</small>
     <div class="rolavel" tabIndex={0} role="region" aria-label="Tabela de tempos por distrito"><table><caption class="sr-only">Mediana de dias por etapa e distrito</caption>
-      <thead><tr><th scope="col">Distrito</th>{COLUNAS.map(([k, n]) => <th key={k} scope="col" class="n">{n}</th>)}<th scope="col" class="n">Total</th><th scope="col" class="n" title="9 em cada 10 palhetas chegam até este prazo">P90</th></tr></thead>
+      <thead><tr><th scope="col">Distrito Sanitário</th>{COLUNAS.map(([k, n]) => <th key={k} scope="col" class="n">{n}</th>)}<th scope="col" class="n">Total</th><th scope="col" class="n" title="9 em cada 10 palhetas chegam até este prazo">P90</th></tr></thead>
       <tbody>{linhas.map((d) => <tr key={d.id}><th scope="row">{d.nome}</th>{COLUNAS.map(([k]) => <>{cel(k, d.v)}</>)}{cel(campo, d.v)}<td class="n">{dia(d.v[p90])}</td></tr>)}</tbody>
     </table></div>
   </section>;
