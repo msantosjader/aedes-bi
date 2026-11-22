@@ -734,7 +734,7 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 | O60 | Validar a cobertura da rede com a GEVACZ | `analise/cobertura-rede` | Lacunas explicadas e avisadas no painel |
 | O61 | Revisar o critério de elevação sustentada | `fix/criterio-elevacao` | Picos não elevam a própria base, com efeito aceito pela GEVACZ |
 | O53 | Mostrar as três janelas de contexto em Ovitrampas e Visão geral | `feat/contexto-janelas` | Concluída: bloco lado a lado segue ciclo e território e não afirma causa. Comparação com o normal da época adiada, pois há só 3 anos de dados |
-| O49 | Criar o painel de relações | `feat/painel-relacoes` | Concluída como análise preliminar: filtros, dispersão, 3 defasagens sem sazonalidade e distritos. Em Recife, chuva 14 dias antes × IDO: r = 0,48 (n = 59). Associação a validar com a GEVACZ e após o fim da fila |
+| O49 | Criar o painel de relações | `feat/painel-relacoes` | Estudo interno em andamento, em `metodologia-relacoes.md`. O app mostra só que o tema está em estudo |
 | O50 | Fechar a auditoria de acessibilidade e o teste dos 5 segundos | `chore/auditoria-paineis` | Todos os painéis passam, com resultado registrado no racional |
 | O51 | Avaliar casos abertos por bairro | `analise/casos-bairro` | Uso agregado, sem dados pessoais, decidido e documentado |
 
