@@ -28,9 +28,11 @@ export default function VisaoGeral() {
   const [erro, setErro] = useState("");
   const [foco, setFoco] = useState<Prioridade | null>(null);
   const [cicloAbertoDemo, setCicloAbertoDemo] = useState<{ ano: number; numero: number } | null>(null);
+  const [manutencao, setManutencao] = useState<{ sem_registro: number; atrasada: number; em_dia: number } | null>(null);
   const [raioAcao] = useRaioProximidade();
   const { setVisual, setDistrito } = useVisual();
   useEffect(() => { fetch("/api/v1/demo/estado").then((x) => x.ok ? x.json() : null).then((x) => setCicloAbertoDemo(x?.ciclos?.find((c: any) => c.status === "aberto") ?? null)).catch(() => setCicloAbertoDemo(null)); }, []);
+  useEffect(() => { api<{ manutencao: { sem_registro: number; atrasada: number; em_dia: number } }>("/api/v1/edl/resumo").then((x) => setManutencao(x.manutencao)).catch(() => setManutencao(null)); }, []);
   useEffect(() => {
     let vivo = true;
     api<ResumoVigilancia>(`/api/v1/vigilancia/resumo${cicloId ? `?ciclo=${cicloId}` : ""}`).then((x) => { if (vivo) { setR(x); setErro(""); setFoco(null); } }).catch((e) => { if (vivo) setErro(e.message); });
@@ -57,15 +59,17 @@ export default function VisaoGeral() {
           <button type="button" disabled={!anterior} aria-label="Ciclo anterior" onClick={() => setCicloId(anterior.id)}>‹</button>
           <select aria-label="Ciclo" value={r.ciclo.id} onChange={(e) => setCicloId(Number((e.target as HTMLSelectElement).value))}>{[...r.ciclos].reverse().map((c) => <option key={c.id} value={c.id}>Ciclo {c.numero} de {c.ano}</option>)}</select>
           <button type="button" disabled={!proximo} aria-label="Próximo ciclo" onClick={() => setCicloId(proximo.id)}>›</button>
-        </div><div class="vig-ciclo-atalhos"><button type="button" disabled={!ultimoFechado || r.ciclo.id === ultimoFechado.id} onClick={() => ultimoFechado && setCicloId(ultimoFechado.id)}>{ultimoFechado ? `Último fechado · ${ultimoFechado.numero}/${ultimoFechado.ano}` : "Último ciclo fechado"}</button>{cicloAbertoDemo && <a href="#painel">Acompanhar ciclo aberto · {cicloAbertoDemo.numero}/{cicloAbertoDemo.ano}</a>}</div></div>
+        </div><div class="vig-ciclo-atalhos"><button type="button" disabled={!ultimoFechado || r.ciclo.id === ultimoFechado.id} onClick={() => ultimoFechado && setCicloId(ultimoFechado.id)}>{ultimoFechado ? `Último publicado · ${ultimoFechado.numero}/${ultimoFechado.ano}` : "Último ciclo publicado"}</button>{cicloAbertoDemo && <a href="#painel">Acompanhar ciclo aberto · {cicloAbertoDemo.numero}/{cicloAbertoDemo.ano}</a>}</div></div>
       </header>
       {erro && <p class="alerta" role="alert">{erro}</p>}
+      <p class="vig-contexto-ciclo">Os indicadores abaixo usam o ciclo {r.ciclo.numero} de {r.ciclo.ano}, já publicado. Eles ajudam a preparar as ações; o andamento do ciclo aberto fica no Painel do ciclo.</p>
       <div class="kpi-grade tres">
         <Kpi principal rotulo={`IDO do ciclo ${r.ciclo.numero} de ${r.ciclo.ano}`} valor={m.ido === null ? null : Number(m.ido)} anterior={m.ido_anterior === null ? null : Number(m.ido_anterior)} comparacao="contra o ciclo anterior" subirE="pior" nota={m.variacao_ano_pct === null ? `Sem ciclo ${r.ciclo.numero} de ${r.ciclo.ano - 1} para comparar` : `${Number(m.variacao_ano_pct) > 0 ? "▲" : Number(m.variacao_ano_pct) < 0 ? "▼" : "="} ${formatarVariacao(Number(m.variacao_ano_pct))} contra o ciclo ${r.ciclo.numero} de ${r.ciclo.ano - 1}`} />
         <Kpi rotulo="Bairros em elevação sustentada" valor={r.contagem.sustentada} casas={0} unidade={`de ${r.contagem.bairros - r.contagem.amostra_baixa} avaliados`} aviso={r.contagem.atencao ? `+ ${r.contagem.atencao} com alta neste ciclo` : undefined} />
         <Kpi rotulo="Cobertura do ciclo" valor={Number(m.cobertura)} unidade="%" anterior={r.cobertura_anterior === null ? null : Number(r.cobertura_anterior)} comparacao="contra o ciclo anterior" subirE="melhor" emPontos={3} n={m.palhetas} nome_n="palhetas previstas" />
       </div>
       <Preparo />
+      <section class="cartao preparo-operacao"><h2>Pontos de atenção para a equipe</h2><div class="preparo-operacao-grade"><div><h3>Leituras do ciclo {r.ciclo.numero} de {r.ciclo.ano}</h3>{r.dificuldades?.length ? <><p>Mais registros de sem acesso ou extravio:</p><ul>{r.dificuldades.map((d) => <li key={d.nome}><b>{d.nome}</b> · {d.distrito}: {num(d.sem_acesso, 0)} sem acesso, {num(d.extraviadas, 0)} extraviadas <small>de {num(d.palhetas, 0)} palhetas</small></li>)}</ul><small>Ordenado pela quantidade; não inclui recuperadas ou registros sem informação.</small></> : <p>Não há registros de sem acesso ou extravio neste ciclo.</p>}<a href="#operacao">Ver fluxo do ciclo →</a></div><div><h3>Manutenção das EDLs</h3>{manutencao ? <><p><b>{num(manutencao.atrasada, 0)}</b> pontos com manutenção atrasada · <b>{num(manutencao.sem_registro, 0)}</b> sem registro de visita.</p><small>Dados oficiais disponíveis; sem registro não significa que a visita não ocorreu.</small></> : <p>Dados de manutenção indisponíveis.</p>}<a href="#edls">Ver painel de EDLs →</a>{cicloAbertoDemo && <> · <a href="#manutencao">Visitas no modo de demonstração →</a></>}</div></div></section>
       <div class="vig-corpo">
         <MapaOvt cicloId={r.ciclo.id} raioAcao={raioAcao} titulo={`Onde o IDO está mais alto · ciclo ${r.ciclo.numero} de ${r.ciclo.ano}`} foco={foco} onLimparFoco={() => setFoco(null)} />
         <section class="cartao vig-prioridades" aria-label="Bairros prioritários">
