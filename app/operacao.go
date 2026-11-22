@@ -51,3 +51,14 @@ func (a *App) operacaoResumo(w http.ResponseWriter, r *http.Request) {
 	    'sem_dados', COALESCE((SELECT json_agg(json_build_object('id', id, 'ano', ano, 'numero', numero, 'coleta', coleta_prevista) ORDER BY ano, numero) FROM atraso), '[]')
 	  )::text`, c.ciclo)
 }
+
+// operacaoLeituras separa, nos últimos 24 ciclos, as palhetas examinadas das que ficaram fora do cálculo.
+func (a *App) operacaoLeituras(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, max-age=60")
+	a.jsonSQL(w, r, `SELECT COALESCE(json_agg(x ORDER BY ano, ciclo), '[]')::text FROM (
+	    SELECT ano, ciclo, ciclo_id, palhetas, examinadas,
+	           recuperadas_com_contagem + recuperadas_sem_contagem recuperadas, sem_acesso, extraviadas, sem_informacao
+	    FROM gold.ovt_territorio_ciclo
+	    WHERE nivel = 'municipio' AND municipio_ibge = '2611606'
+	    ORDER BY ano DESC, ciclo DESC LIMIT 24) x`)
+}

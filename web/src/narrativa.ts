@@ -165,6 +165,16 @@ export function pendenciasOperacao(r: ResumoOperacao) {
   return saida;
 }
 
+export type LeituraCiclo = { ano: number; ciclo: number; ciclo_id: number; palhetas: number; examinadas: number; recuperadas: number; sem_acesso: number; extraviadas: number; sem_informacao: number };
+
+/** Palheta fora do cálculo é perda de amostra, e não queda de infestação. */
+export function tituloLeituras(s: LeituraCiclo[]) {
+  if (!s.length) return "Sem palhetas para comparar.";
+  const pct = (x: LeituraCiclo) => ((x.palhetas - x.examinadas) * 100) / x.palhetas;
+  const pior = s.reduce((a, b) => (pct(b) > pct(a) ? b : a));
+  return `O ciclo ${pior.ciclo} de ${pior.ano} teve a maior perda de amostra: ${n1(pct(pior))}% das palhetas ficaram fora do cálculo.`;
+}
+
 export type ResumoEdl = {
   raio: number; pontos: number; edls: number; sem_posicao: number; baixa_confianca: number; area_km2: number; ovt: number; ovt_perto: number; bairros: number; bairros_sem_edl: number;
   manutencao: { sem_registro: number; em_dia: number; atrasada: number };

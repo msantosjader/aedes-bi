@@ -60,6 +60,7 @@ export default function Edls() {
   const [r, setR] = useState<ResumoEdl | null>(null);
   const [erro, setErro] = useState("");
   const [raio, setRaio] = useState(200);
+  const [categoria, setCategoria] = useState<string | null>(null);
   const [raioPedido, setRaioPedido] = useState(200);
   const [valores, setValores] = useState<MapaExterno["valores"] | null>(null);
   const { visual, distrito } = useVisual();
@@ -98,8 +99,11 @@ export default function Edls() {
           <section class="cartao edl-raio" aria-label="Raio de proximidade">
             <label><span>Raio de proximidade</span><strong>{num(raio, 0)} m</strong><input type="range" min={50} max={1000} step={50} value={raio} onInput={(e) => setRaio(Number((e.target as HTMLInputElement).value))} /></label>
             <p>200 m é a referência de ação da Nota Técnica nº 3/2025 para ovitrampas. Não há alcance oficial de EDL nos materiais, então ajuste para testar cenários.</p>
+            <label class="edl-categoria"><span>Tipo de local no mapa</span><select value={categoria ?? ""} onChange={(e) => setCategoria((e.target as HTMLSelectElement).value || null)}><option value="">Todos</option>{r.categorias.map((c) => <option key={c.categoria} value={c.categoria}>{PLURAL[c.categoria] ?? c.categoria} ({num(c.pontos, 0)})</option>)}</select></label>
+            {categoria && <p>O filtro muda só o mapa. Os números da página continuam com todas as EDLs.</p>}
+            <p>Mapa com o cadastro atual de EDLs. As prioridades ao lado são do ciclo {r.ciclo.numero} de {r.ciclo.ano}.</p>
           </section>
-          <MapaOvt cicloId={null} comPontos raio={raio} pontosIniciais={{ edl: true, ovt: true }} externo={externo} titulo="Alcance das EDLs sobre as ovitrampas" />
+          <MapaOvt cicloId={null} comPontos categoriaEdl={categoria} raio={raio} pontosIniciais={{ edl: true, ovt: true }} externo={externo} titulo="Alcance das EDLs sobre as ovitrampas" />
         </div>
         <Prioridades r={r} />
       </div>
