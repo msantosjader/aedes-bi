@@ -67,7 +67,7 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Novas cargas históricas de Pernambuco ou de leituras de ovos exigem pedido explícito.
 
-**Próximo passo:** O20, integrar a etapa aos motores. As cargas O15 e O16 e as publicações da O17 a O19 foram concluídas. A carga histórica de contexto ainda não foi feita. Migrações novas começam na `053`.
+**Próximo passo:** O42, depois os painéis da fase 4. As cargas O15 e O16 e as tarefas O17 a O20 foram concluídas. A carga histórica de chuva, clima e Compesa está na fila. Migrações novas começam na `053`.
 
 ## 4. Regras de dados
 
@@ -539,7 +539,7 @@ A O18 soma as palhetas em cada nível e recalcula IPO, IDO e IDV. **Não há mé
 
 A O19 publica em `gold.ovt_contexto_ciclo`, nos mesmos níveis e ciclos dos indicadores, o que as **palhetas examinadas** viveram entre a instalação e a coleta. Publicação de 22/11/2026: `vig.processamento.id = 266`, versão `f7a2d73`.
 
-**A carga histórica ainda não foi feita.** Por isso, as lacunas abaixo descrevem os dados atuais e devem diminuir quando ela rodar. Depois de cada carga, basta republicar com `python -m aedes.ovt_contexto --modo reprocessamento`.
+**A carga histórica está na fila.** As lacunas abaixo descrevem os dados de 22/11/2026 e devem diminuir quando ela terminar. A republicação é automática.
 
 | Dado | 2024 | 2025 | 2026 | Situação |
 |---|---:|---:|---:|---|
@@ -556,6 +556,18 @@ A O19 publica em `gold.ovt_contexto_ciclo`, nos mesmos níveis e ciclos dos indi
 - **EDLs:** ponto sem data aparece como “sem data”, porque não se sabe se estava ativo no ciclo. A quantidade não entra, pois só existe a atual. Doze pontos sem posição não entram em hexágono.
 - **Validação:** a publicação é recusada se linhas, palhetas ou totais por nível não fecharem. A chuva municipal dos 12 ciclos de 2026 foi recalculada por outra consulta, com resultado igual.
 - O cruzamento mostra **associação, não causa**.
+
+### Publicação automática
+
+A O20 colocou indicadores e contexto no contrato dos motores, como a etapa `ovitrampas_gold`. Palhetas, territórios e contexto são publicados **numa única transação**: se qualquer validação falhar, os dados anteriores continuam no ar.
+
+- O deployment `ovitrampas-gold/horaria-ovitrampas` roda no minuto 20 de cada hora.
+- Ele só publica se, desde a última publicação, mudaram chuva, clima, abastecimento, leituras, visitas, locais ou instalações de EDL. Caso contrário, termina como `sem_mudancas`.
+- Ele cede a vez à rodada diária e não altera as filas de importação. Uma falha aqui não derruba um bloco de coleta.
+- A execução aparece em Administração → Processamento como “Indicadores de ovitrampas”.
+- A etapa roda sempre no Postgres, mesmo com o PySpark ligado, porque são cerca de 150 mil palhetas e a publicação leva cerca de 10 segundos.
+- **Cuidado operacional:** ela exige `AEDES_VERSAO`. Recrie os workers com `AEDES_VERSAO=$(git rev-parse --short HEAD) docker compose up -d --build`. Sem a variável, a publicação falha de forma visível e mantém os dados anteriores.
+- Primeira publicação automática: `vig.processamento.id = 281`, versão `64496ee`, com os mesmos totais da publicação manual.
 
 ## 6. Fluxo do ciclo
 
@@ -647,7 +659,7 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 | O17 | Calcular os indicadores por palheta e território | `feat/ovt-gold` | Concluída: processamento 230, 152.515 palhetas publicadas, 138.675 no denominador e todas iguais às planilhas |
 | O18 | Agregar por hexágono, bairro, DS e município | `feat/ovt-territorio` | Concluída: processamento 251, totais fechados nos 60 ciclos em todos os níveis |
 | O19 | Cruzar clima, abastecimento e EDLs no período de exposição | `feat/ovt-contexto` | Concluída: processamento 266, lacunas identificadas e sem estimativa. Republicar após a carga histórica |
-| O20 | Integrar a etapa aos motores | `feat/ovt-motor` | Validação e publicação atômica no contrato atual |
+| O20 | Integrar a etapa aos motores | `feat/ovt-motor` | Concluída: etapa `ovitrampas_gold`, publicação atômica e republicação automática quando os dados mudam |
 | O42 | Reprocessar os ciclos afetados por correção de local | `feat/ovt-reprocessamento` | Correção recalcula o histórico, e mudança de local preserva o passado |
 
 ### Fase 4. Painéis

@@ -30,9 +30,10 @@ class TestMotor(unittest.TestCase):
     def test_spark_conclui_no_postgres(self):
         with patch.object(motores, "executar_local", return_value={"linhas": 1}) as local:
             r = motores.executar_etapa("ovitrampas_gold", "spark", municipios=("2611606",))
-        self.assertEqual((r["motor"], r["motor_solicitado"], r["linhas"]), ("postgres", "spark", 1))
+        self.assertEqual((r["motor"], r["linhas"]), ("postgres", 1))
+        self.assertNotIn("motor_solicitado", r)
         self.assertEqual(local.call_args.args[:2], ("ovitrampas_gold", "postgres"))
-        self.assertEqual(local.call_args.kwargs["solicitado"], "spark")
+        self.assertNotIn("solicitado", local.call_args.kwargs)
 
     def test_outro_municipio_nao_publica(self):
         with patch.object(o, "execucao_exclusiva") as trava:
