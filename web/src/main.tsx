@@ -29,7 +29,7 @@ const ANALISE = [["visao", "Visão geral"], ["ovitrampas", "Ovitrampas"], ["edls
 const PAINEIS = ANALISE.slice(1);
 const GRUPOS_MENU = [["Vigilância", PAINEIS.slice(0, 3)], ["Contexto", PAINEIS.slice(3)]] as const;
 const ADMIN = [["importar", "Importar", Importar], ["dados", "Dados", Dados], ["arquivos", "Arquivos", Arquivos], ["processamento", "Processamento", Processamento], ["qualidade", "Qualidade", Qualidade]] as const;
-const TRABALHO = [["painel", "Painel do ciclo"], ["ciclos", "Ciclos"], ["recebimento", "Recebimento"], ["laboratorio", "Laboratório"], ["conferencia", "Conferência"], ["pendencias", "Pendências"], ["manutencao", "Visitas às EDLs"]] as const;
+const TRABALHO = [["painel", "Painel do ciclo"], ["ciclos", "Ciclos"], ["recebimento", "Recebimento"], ["laboratorio", "Laboratório"], ["conferencia", "Conferência"], ["pendencias", "Pendências"], ["manutencao", "Manutenção EDL"]] as const;
 const CAMADAS = ["chuva", "temperatura", "abastecimento"];
 const VALIDAS: string[] = [...ANALISE.map((a) => a[0]), "chuva", "temperatura", ...TRABALHO.map((a) => a[0]), "administracao", ...ADMIN.map((a) => a[0])];
 const lerAba = () => {
@@ -149,7 +149,7 @@ function App() {
         <nav class="lateral-admin" aria-label="Administração">{item("administracao", "Administração", "", aba === "administracao" || !!secaoAdmin)}</nav>
         <div class="lateral-base">
           <BotaoTema />
-          <span class="local rotulo">Pernambuco</span>
+          <span class="lateral-espaco" />
           <button class="lateral-alternar" aria-expanded={!recolhido} aria-label={recolhido ? "Expandir menu" : "Recolher menu"} title={recolhido ? "Expandir menu" : "Recolher menu"} onClick={alternar}><Icone d={recolhido ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6"} /></button>
         </div>
       </aside>

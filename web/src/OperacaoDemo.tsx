@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { dataBR, num } from "./api";
+import { api, dataBR, enviar as enviarApi, num } from "./api";
 import { agoraBR, chamar, enviar, mascaraData, mascaraHora, momentoISO } from "./operacaoApi";
 import PainelCiclo, { type PalhetaFase } from "./PainelCiclo";
 import { NOME_EDL } from "./categoriasEdl";
@@ -224,12 +224,35 @@ function MapaLocal({ x, onFechar }: { x: LocalEdl; onFechar: () => void }) {
   </dialog>;
 }
 
-/** Não há prazo obrigatório: o painel só mostra há quanto tempo cada local foi visitado. */
+/** Prazo opcional. Desligado, nenhum local é classificado como atrasado. */
+function PrazoEdl({ prazo, onSalvo, setErro }: { prazo: number | null; onSalvo: (p: number | null) => void; setErro: (s: string) => void }) {
+  const [ligado, setLigado] = useState(prazo !== null), [dias, setDias] = useState(String(prazo ?? 30)), [msg, setMsg] = useState(""), [salvando, setSalvando] = useState(false);
+  useEffect(() => { setLigado(prazo !== null); if (prazo !== null) setDias(String(prazo)); }, [prazo]);
+  const n = Number(dias), valido = !ligado || (Number.isInteger(n) && n >= 1 && n <= 365), mudou = ligado ? prazo !== n : prazo !== null;
+  const salvar = async (e: Event) => {
+    e.preventDefault(); setMsg(""); setErro(""); setSalvando(true);
+    try { await enviarApi("/api/v1/configuracoes/edl-prazo", "PUT", { prazo_dias: ligado ? n : null }); onSalvo(ligado ? n : null); setMsg(ligado ? `Prazo de ${n} dias salvo.` : "Prazo desligado."); }
+    catch (x) { setErro((x as Error).message); } finally { setSalvando(false); }
+  };
+  return <form class="cartao prazo-edl" onSubmit={salvar}>
+    <div><h2>Prazo de manutenção</h2><small>{ligado ? "Locais com a última manutenção além do prazo aparecem como acima do prazo." : "Desligado: os painéis mostram quando cada local foi visitado, sem classificar atraso."}</small></div>
+    <div class="prazo-edl-campos">
+      <label class="prazo-edl-opcao"><input type="checkbox" checked={ligado} onChange={(e) => { setLigado((e.target as HTMLInputElement).checked); setMsg(""); }} /><span>Usar prazo</span></label>
+      {ligado && <label class="prazo-edl-dias"><input type="number" aria-label="Prazo entre manutenções, em dias" min={1} max={365} step={1} required value={dias} onInput={(e) => { setDias((e.target as HTMLInputElement).value); setMsg(""); }} /><span>dias</span></label>}
+      <button type="submit" class="primario" disabled={!mudou || !valido || salvando}>{salvando ? "Salvando…" : "Salvar"}</button>
+      <span class="prazo-edl-msg" role="status">{msg}</span>
+    </div>
+  </form>;
+}
+
+/** O prazo é opcional: desligado, o painel só mostra há quanto tempo cada local foi visitado. */
 function VisitasEdl({ setErro }: { setErro: (s: string) => void }) {
   const [l, setL] = useState<LocalEdl[] | null>(null);
   const [ds, setDs] = useState("");
   const [ordem, setOrdem] = useState<{ c: Coluna; asc: boolean }>({ c: "visita", asc: true });
   const [noMapa, setNoMapa] = useState<LocalEdl | null>(null);
+  const [prazo, setPrazo] = useState<number | null>(null);
+  useEffect(() => { let vivo = true; api<{ edl_prazo_dias: number | null }>("/api/v1/configuracoes").then((x) => { if (vivo) setPrazo(x.edl_prazo_dias); }).catch(() => { if (vivo) setPrazo(null); }); return () => { vivo = false; }; }, []);
   useEffect(() => { let vivo = true; chamar<LocalEdl[]>("/edls").then((x) => { if (vivo) setL(x); }).catch((e) => setErro(e.message)); return () => { vivo = false; }; }, []);
   if (!l) return <p class="vazio" role="status">Carregando…</p>;
   const filtrada = ds ? l.filter((x) => x.ds === ds) : l, sem = filtrada.filter((x) => !x.ultima_visita).length;
@@ -247,11 +270,11 @@ function VisitasEdl({ setErro }: { setErro: (s: string) => void }) {
   };
   const lista = [...filtrada].sort((a, b) => (ordem.asc ? 1 : -1) * comparar(a, b) || dsNum(a.ds) - dsNum(b.ds) || (a.bairro ?? "").localeCompare(b.bairro ?? "", "pt-BR") || a.id - b.id);
   const Cab = ({ c, n, cl }: { c: Coluna; n: string; cl?: string }) => <th scope="col" class={cl} aria-sort={ordem.c === c ? (ordem.asc ? "ascending" : "descending") : "none"}><button type="button" class="op-ordenar" onClick={() => setOrdem((o) => (o.c === c ? { c, asc: !o.asc } : { c, asc: true }))}>{n}<span aria-hidden="true">{ordem.c === c ? (ordem.asc ? " ↑" : " ↓") : " ↕"}</span></button></th>;
-  return <section class="cartao"><div class="op-cab"><div><h2>{sem ? `${num(sem, 0)} de ${num(filtrada.length, 0)} locais ainda não têm visita registrada` : `Todos os ${num(filtrada.length, 0)} locais têm visita registrada`}</h2><small>{antiga ? `A visita mais antiga foi há ${num(diasDesde(antiga.ultima_visita!), 0)} dias. ` : ""}Clique nos títulos para ordenar. Não há prazo obrigatório</small></div>
+  return <><PrazoEdl prazo={prazo} onSalvo={setPrazo} setErro={setErro} /><section class="cartao"><div class="op-cab"><div><h2>{sem ? `${num(sem, 0)} de ${num(filtrada.length, 0)} locais ainda não têm visita registrada` : `Todos os ${num(filtrada.length, 0)} locais têm visita registrada`}</h2><small>{antiga ? `A visita mais antiga foi há ${num(diasDesde(antiga.ultima_visita!), 0)} dias. ` : ""}Clique nos títulos para ordenar</small></div>
     <label class="op-filtro">Distrito <select value={ds} onChange={(e) => setDs((e.target as HTMLSelectElement).value)}><option value="">Todos</option>{[...new Set(l.map((x) => x.ds))].sort((a, b) => dsNum(a) - dsNum(b)).map((d) => <option key={d}>{d}</option>)}</select></label></div>
     <div class="rolavel op-edls" tabIndex={0} role="region" aria-label="Locais de EDL"><table><caption class="sr-only">Última visita por local de EDL</caption><thead><tr><Cab c="local" n="Local" /><Cab c="bairro" n="Bairro" /><Cab c="ds" n="Distrito Sanitário" /><Cab c="tipo" n="Tipo" /><Cab c="edls" n="EDLs" cl="n" /><Cab c="visita" n="Última visita" /><th scope="col">Registro</th><th scope="col">Mapa</th></tr></thead>
-      <tbody>{lista.map((x) => <tr key={x.id}><td>{x.endereco ?? "Sem endereço"}{x.numero ? `, ${x.numero}` : ""}</td><td>{x.bairro ?? "—"}</td><td>{x.ds}</td><td class="op-tipo"><SimboloEdl chave={x.categoria} /> {CATEGORIA[x.categoria] ?? x.categoria}</td><td class="n">{num(x.quantidade, 0)}</td><td>{x.ultima_visita ? <><b>{dataBR(x.ultima_visita)}</b> <small>há {num(diasDesde(x.ultima_visita), 0)} dias</small></> : <span class="op-selo alerta">Sem visita registrada</span>}</td><td>{x.ultimo_resultado && x.ultimo_resultado !== "realizada" ? `Última tentativa: ${RESULTADO[x.ultimo_resultado]}` : [x.agua && AGUA[x.agua], x.tela_trocada === true ? "Tela trocada" : x.tela_trocada === false ? "Tela mantida" : ""].filter(Boolean).join(" · ") || "—"}</td><td>{x.lat === null ? <small>Sem posição</small> : <button type="button" class="op-ver" aria-label={`Ver ${x.endereco ?? "local"} no mapa`} onClick={() => setNoMapa(x)}>Ver</button>}</td></tr>)}</tbody></table></div>
-    {noMapa && <MapaLocal key={noMapa.id} x={noMapa} onFechar={() => setNoMapa(null)} />}</section>;
+      <tbody>{lista.map((x) => <tr key={x.id}><td>{x.endereco ?? "Sem endereço"}{x.numero ? `, ${x.numero}` : ""}</td><td>{x.bairro ?? "—"}</td><td>{x.ds}</td><td class="op-tipo"><SimboloEdl chave={x.categoria} /> {CATEGORIA[x.categoria] ?? x.categoria}</td><td class="n">{num(x.quantidade, 0)}</td><td>{x.ultima_visita ? <><b>{dataBR(x.ultima_visita)}</b> <small>há {num(diasDesde(x.ultima_visita), 0)} dias</small>{prazo !== null && diasDesde(x.ultima_visita) > prazo && <> <span class="op-selo alerta">Acima do prazo</span></>}</> : <span class="op-selo alerta">Sem visita registrada</span>}</td><td>{x.ultimo_resultado && x.ultimo_resultado !== "realizada" ? `Última tentativa: ${RESULTADO[x.ultimo_resultado]}` : [x.agua && AGUA[x.agua], x.tela_trocada === true ? "Tela trocada" : x.tela_trocada === false ? "Tela mantida" : ""].filter(Boolean).join(" · ") || "—"}</td><td>{x.lat === null ? <small>Sem posição</small> : <button type="button" class="op-ver" aria-label={`Ver ${x.endereco ?? "local"} no mapa`} onClick={() => setNoMapa(x)}>Ver</button>}</td></tr>)}</tbody></table></div>
+    {noMapa && <MapaLocal key={noMapa.id} x={noMapa} onFechar={() => setNoMapa(null)} />}</section></>;
 }
 
 function DialogoFichas({ lista, onFechar, onImprimir }: { lista: Palheta[]; onFechar: () => void; onImprimir: (bairros: string[], tipo: "ovt" | "recuperacao") => void }) {
@@ -273,7 +296,7 @@ function DialogoFichas({ lista, onFechar, onImprimir }: { lista: Palheta[]; onFe
   </form></dialog>;
 }
 
-const TITULOS: Record<TelaOperacao, string> = { painel: "Painel do ciclo", recebimento: "Recebimento", ciclos: "Ciclos", laboratorio: "Laboratório", conferencia: "Conferência", pendencias: "Pendências", manutencao: "Visitas às EDLs" };
+const TITULOS: Record<TelaOperacao, string> = { painel: "Painel do ciclo", recebimento: "Recebimento", ciclos: "Ciclos", laboratorio: "Laboratório", conferencia: "Conferência", pendencias: "Pendências", manutencao: "Manutenção EDL" };
 
 /** Telas de trabalho da demonstração. Usam dados fictícios e não alimentam os painéis. */
 export default function OperacaoDemo({ tela }: { tela: TelaOperacao }) {
