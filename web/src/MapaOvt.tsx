@@ -30,21 +30,21 @@ function limitesDe(features: any[]): [[number, number], [number, number]] | null
   return Number.isFinite(a) ? [[a, b], [c, d]] : null;
 }
 
-export function useValoresOvt(ciclo: number | null | undefined, nivel: NivelOvt) {
+export function useValoresOvt(ciclo: number | null | undefined, nivel: NivelOvt, recuperadas = false) {
   const [v, setV] = useState<ValoresOvt | null>(null);
   useEffect(() => {
     if (!ciclo) return;
     let vivo = true;
-    api<{ valores: ValoresOvt }>(`/api/v1/vigilancia/territorios?ciclo=${ciclo}&nivel=${nivel}`).then((j) => { if (vivo) setV(j.valores); }).catch(() => { if (vivo) setV({}); });
+    api<{ valores: ValoresOvt }>(`/api/v1/vigilancia/territorios?ciclo=${ciclo}&nivel=${nivel}${recuperadas ? "&recuperadas=1" : ""}`).then((j) => { if (vivo) setV(j.valores); }).catch(() => { if (vivo) setV({}); });
     return () => { vivo = false; };
-  }, [ciclo, nivel]);
+  }, [ciclo, nivel, recuperadas]);
   return v;
 }
 
 export type MapaExterno = { nome: string; sufixo: string; escala: { readonly quebras: readonly number[]; readonly cores: readonly string[] }; rotuloHachura: string; rotuloClasse?: string; valores: Record<string, { valor: number | null; pontos: number; edls: number; nome?: string | null }> };
-type Props = { categoriaEdl?: string | null; raio?: number; externo?: MapaExterno | null; pontosIniciais?: Partial<EstadoPontos>; cicloId: number | null; indicador?: Indicador; titulo: string; foco?: { id: number | string; nivel?: string } | null; onLimparFoco?: () => void; onSelecionar?: (u: UnidadeSelecionada) => void; comPontos?: boolean };
+type Props = { recuperadas?: boolean; categoriaEdl?: string | null; raio?: number; externo?: MapaExterno | null; pontosIniciais?: Partial<EstadoPontos>; cicloId: number | null; indicador?: Indicador; titulo: string; foco?: { id: number | string; nivel?: string } | null; onLimparFoco?: () => void; onSelecionar?: (u: UnidadeSelecionada) => void; comPontos?: boolean };
 
-export default function MapaOvt({ categoriaEdl = null, raio, externo, pontosIniciais, cicloId, indicador = "ido", titulo, foco, onLimparFoco, onSelecionar, comPontos }: Props) {
+export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio, externo, pontosIniciais, cicloId, indicador = "ido", titulo, foco, onLimparFoco, onSelecionar, comPontos }: Props) {
   const alvo = useRef<HTMLDivElement>(null);
   const mapa = useRef<MLMap | null>(null);
   const geo = useRef<{ distritos: any[]; bairros: any[] }>({ distritos: [], bairros: [] });
@@ -53,7 +53,7 @@ export default function MapaOvt({ categoriaEdl = null, raio, externo, pontosInic
   const ultimoEnquadramento = useRef<[[number, number], [number, number]] | null>(null);
   const { visual, distrito, setDistrito } = useVisual();
   const nivel: NivelOvt = visual === "hexagonos" ? "hexagono" : visual === "bairros" || distrito ? "bairro" : "distrito";
-  const valores = useValoresOvt(cicloId, nivel);
+  const valores = useValoresOvt(cicloId, nivel, recuperadas);
   const valoresAtual = useRef<ValoresOvt>({});
   valoresAtual.current = valores ?? {};
   const indicadorAtual = useRef(indicador);

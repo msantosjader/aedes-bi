@@ -37,6 +37,14 @@ func lerCalorOvt(q url.Values) (ciclo *int, distrito *int, err error) {
 }
 
 // ovitrampasSerie compara a unidade com Recife em todos os ciclos. Ciclo sem palheta fica vazio.
+// tabelaIndices escolhe só entre duas fontes fixas. O padrão é o indicador oficial, sem recuperadas (D20).
+func tabelaIndices(q url.Values) string {
+	if q.Get("recuperadas") == "1" {
+		return "gold.v_ovt_territorio_com_recuperadas"
+	}
+	return "gold.ovt_territorio_ciclo"
+}
+
 func (a *App) ovitrampasSerie(w http.ResponseWriter, r *http.Request) {
 	nivel, id, err := lerUnidadeOvt(r.URL.Query())
 	if err != nil {
@@ -47,8 +55,8 @@ func (a *App) ovitrampasSerie(w http.ResponseWriter, r *http.Request) {
 	a.jsonSQL(w, r, `SELECT COALESCE(json_agg(json_build_object('id', m.ciclo_id, 'ano', m.ano, 'ciclo', m.ciclo,
 	    'ido', u.ido, 'idv', u.idv, 'ipo', u.ipo, 'cobertura', u.cobertura, 'n', u.examinadas,
 	    'm_ido', m.ido, 'm_idv', m.idv, 'm_ipo', m.ipo, 'm_cobertura', m.cobertura) ORDER BY m.ano, m.ciclo), '[]')::text
-	  FROM gold.ovt_territorio_ciclo m
-	  LEFT JOIN gold.ovt_territorio_ciclo u ON u.ciclo_id = m.ciclo_id AND u.nivel = $1::text AND u.territorio_id = $2::int
+	  FROM `+tabelaIndices(r.URL.Query())+` m
+	  LEFT JOIN `+tabelaIndices(r.URL.Query())+` u ON u.ciclo_id = m.ciclo_id AND u.nivel = $1::text AND u.territorio_id = $2::int
 	  WHERE m.nivel = 'municipio'`, nivel, id)
 }
 
@@ -72,7 +80,7 @@ func (a *App) ovitrampasCalor(w http.ResponseWriter, r *http.Request) {
 	          'ipo', json_agg(t.ipo ORDER BY c.ano, c.numero), 'cobertura', json_agg(t.cobertura ORDER BY c.ano, c.numero),
 	          'n', json_agg(t.examinadas ORDER BY c.ano, c.numero)) j
 	        FROM b CROSS JOIN c
-	        LEFT JOIN gold.ovt_territorio_ciclo t ON t.nivel = 'bairro' AND t.territorio_id = b.id AND t.ciclo_id = c.id
+	        LEFT JOIN `+tabelaIndices(r.URL.Query())+` t ON t.nivel = 'bairro' AND t.territorio_id = b.id AND t.ciclo_id = c.id
 	        GROUP BY b.id, b.nome, b.distrito_id, b.distrito)
 	  SELECT json_build_object('ciclos', (SELECT json_agg(json_build_object('id', id, 'ano', ano, 'numero', numero) ORDER BY ano, numero) FROM c),
 	    'bairros', COALESCE((SELECT json_agg(j) FROM l), '[]'))::text`, ciclo, distrito)
