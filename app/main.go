@@ -356,6 +356,21 @@ func (a *App) geo(w http.ResponseWriter, r *http.Request) {
 		  FROM ref.distrito_sanitario d WHERE d.municipio_ibge = ANY($1::text[])`,
 		"bairros.json": `SELECT b.id::text id, COALESCE(b.nome_exibicao, initcap(b.nome)) nome, b.distrito_id, d.nome distrito, ST_SimplifyPreserveTopology(b.geom, 0.00005) g
 		  FROM ref.bairro b JOIN ref.distrito_sanitario d ON d.id = b.distrito_id WHERE b.municipio_ibge = ANY($1::text[])`,
+		// Pontos não trazem endereço, nome do local, morador nem agente.
+		"ovitrampas.json": `SELECT x.codigo id, COALESCE(b.nome_exibicao, initcap(b.nome)) bairro, d.nome distrito, u.ano, u.ciclo,
+		    CASE WHEN u.positiva THEN 'positiva' WHEN u.examinada THEN 'negativa' ELSE u.motivo_fora END situacao, x.geom g
+		  FROM vig.armadilha_atual x
+		  LEFT JOIN LATERAL (SELECT * FROM gold.ovt_palheta_ciclo p WHERE p.armadilha_id = x.armadilha_id ORDER BY p.ano DESC, p.ciclo DESC LIMIT 1) u ON true
+		  JOIN ref.bairro b ON b.id = COALESCE(u.bairro_id, x.bairro_id)
+		  JOIN ref.distrito_sanitario d ON d.id = b.distrito_id
+		  WHERE x.ativa AND x.geom IS NOT NULL AND x.municipio_ibge = ANY($1::text[])`,
+		"edls.json": `SELECT p.codigo id, p.categoria, COALESCE(b.nome_exibicao, initcap(b.nome)) bairro, d.nome distrito, p.quantidade_atual quantidade, v.geom g
+		  FROM vig.edl_ponto p
+		  JOIN vig.edl_instalacao i ON i.edl_ponto_id = p.id AND i.fim IS NULL
+		  JOIN vig.local_versao v ON v.local_id = i.local_id AND v.vigente
+		  LEFT JOIN ref.bairro b ON b.id = p.bairro_id
+		  JOIN ref.distrito_sanitario d ON d.id = p.distrito_id
+		  WHERE p.ativa AND v.geom IS NOT NULL AND p.municipio_ibge = ANY($1::text[])`,
 		"sem_area.json": `WITH m AS (SELECT l.id, ST_MakeValid(l.geom) g FROM ref.limite l WHERE l.id = ANY($1::text[])),
 		  u AS (SELECT p.municipio_ibge id, ST_UnaryUnion(ST_Collect(ST_MakeValid(p.geom))) g
 		        FROM ref.area_municipio p WHERE p.municipio_ibge = ANY($1::text[]) GROUP BY 1),
