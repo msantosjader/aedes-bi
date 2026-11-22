@@ -60,13 +60,13 @@ def garantir_pontos(cur, municipios: tuple[str, ...]) -> list[tuple]:
                          ORDER BY p.id""", (list(municipios),)).fetchall()
 
 
-def _baixar(url: str, pontos: list[tuple], **params) -> tuple[bytes, list[dict]]:
+def _baixar(url: str, pontos: list[tuple], *, condicao: bool = False, **params) -> tuple[bytes, list[dict]]:
     dados: list[dict] = []
     dias = (date.fromisoformat(params["end_date"]) - date.fromisoformat(params["start_date"])).days + 1 if "start_date" in params else int(params.get("forecast_days", 7))
     for i in range(0, len(pontos), LOTE):
         lote = pontos[i:i + LOTE]
         q = {"latitude": ",".join(str(p[1]) for p in lote), "longitude": ",".join(str(p[2]) for p in lote),
-             "daily": ",".join(VARIAVEIS), "timezone": "America/Recife", "cell_selection": "nearest", **params}
+             "daily": ",".join(VARIAVEIS + (["weather_code"] if condicao else [])), "timezone": "America/Recife", "cell_selection": "nearest", **params}
         r = httpx.get(url, params=q, headers={"User-Agent": USER_AGENT}, timeout=180)
         r.raise_for_status()
         _registrar_consumo(custo_chamadas(len(lote), dias))
@@ -132,7 +132,7 @@ def coletar_previsao(municipios: tuple[str, ...] | None = None) -> dict:
     with conectar() as c, c.cursor() as cur:
         pontos = garantir_pontos(cur, municipios)
     with ingestao("openmeteo_previsao", "previsao-clima") as ing:
-        bruto, dados = _baixar(URL_PREVISAO, pontos, forecast_days=16)
+        bruto, dados = _baixar(URL_PREVISAO, pontos, condicao=True, forecast_days=16)
         ing.bronze("previsao.json", bruto)
         linhas = _linhas(pontos, dados)
         ing.lidas = len(linhas)
@@ -143,6 +143,11 @@ def coletar_previsao(municipios: tuple[str, ...] | None = None) -> dict:
                      umid_med_pct, lat_grade, lon_grade, ingestao_id)
                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
                 [(l[0], t, l[1], (l[1] - t.date()).days, *l[2:7], l[7], l[8], ing.id) for l in linhas])
+            condicoes = [(p[0], t, date.fromisoformat(dia), codigo, ing.id)
+                         for p, resposta in zip(pontos, dados)
+                         for dia, codigo in zip(resposta["daily"]["time"], resposta["daily"]["weather_code"])]
+            cur.executemany("""INSERT INTO silver.clima_previsao_condicao (ponto, emitida_em, data, codigo, ingestao_id)
+                               VALUES (%s,%s,%s,%s,%s)""", condicoes)
         ing.gravadas = len(linhas)
         ing.ultimo_dado = max((l[1] for l in linhas), default=None)
         return {"linhas": ing.lidas, "gravadas": ing.gravadas}
