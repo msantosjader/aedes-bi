@@ -73,5 +73,4 @@ assert.equal(subtituloEdl(edl()), "30,2% das ovitrampas estão a até 200 m de u
 assert.match(subtituloEdl(edl({ raio: 350 })), /a até 350 m/);
 assert.match(avisosEdl(edl())[0], /Nenhuma visita de manutenção/);
 assert.match(avisosEdl(edl())[1], /12 pontos não têm posição/);
-assert.match(avisosEdl(edl({ manutencao: { sem_registro: 300, em_dia: 50, atrasada: 29 } }))[0], /29 pontos estão com a manutenção/);
 console.log("narrativa ok");

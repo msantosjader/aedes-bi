@@ -1,4 +1,5 @@
 import type { Map as MLMap, GeoJSONSource, MapGeoJSONFeature } from "maplibre-gl";
+import { imagemEdl, NOME_EDL, TIPOS_EDL } from "./categoriasEdl";
 
 export type TipoPonto = "ovt" | "edl";
 export const CAMADAS_PONTOS = ["ovt-raio-ponto", "ovt-grupo", "ovt-ponto", "edl-grupo", "edl-ponto"];
@@ -11,10 +12,7 @@ export const SITUACAO: Record<string, string> = {
   positiva: "Positiva", negativa: "Negativa, sem ovos", recuperada_com_contagem: "Recuperada, fora do cálculo",
   recuperada_sem_contagem: "Recuperada, sem contagem", sem_acesso: "Sem acesso", extraviada: "Extraviada", sem_informacao: "Sem informação",
 };
-export const CATEGORIA: Record<string, string> = {
-  ponto_estrategico: "Ponto estratégico", outros_equipamentos: "Outros equipamentos",
-  unidade_saude_apoio: "Unidade de Saúde", demais_unidades_saude: "Unidade de Saúde", unidades_saude: "Unidades de Saúde",
-};
+export const CATEGORIA = NOME_EDL;
 
 function losango(tamanho: number) {
   const tela = document.createElement("canvas");
@@ -29,11 +27,13 @@ const vazio = { type: "FeatureCollection", features: [] } as const;
 
 export function adicionarPontos(m: MLMap) {
   m.addImage("edl-losango", losango(40), { pixelRatio: 2 });
+  for (const t of TIPOS_EDL) m.addImage(`edl-${t.chave}`, imagemEdl(t.caminho, t.cor), { pixelRatio: 2 });
   m.addSource("acao", { type: "geojson", data: vazio as any });
   m.addLayer({ id: "acao-area", type: "fill", source: "acao", paint: { "fill-color": COR_OVT, "fill-opacity": 0.1 } });
   m.addLayer({ id: "acao-linha", type: "line", source: "acao", paint: { "line-color": COR_OVT, "line-width": 2, "line-dasharray": [2, 2] } });
   m.addSource("ovt", { type: "geojson", data: vazio as any, cluster: true, clusterRadius: 38, clusterMaxZoom: 14, promoteId: "id" });
-  m.addSource("edl", { type: "geojson", data: vazio as any, cluster: true, clusterRadius: 38, clusterMaxZoom: 14, promoteId: "id" });
+  // Como no mapa oficial, cada EDL aparece com o símbolo do seu tipo, sem agrupar.
+  m.addSource("edl", { type: "geojson", data: vazio as any, promoteId: "id" });
   m.addLayer({ id: "ovt-grupo", type: "circle", source: "ovt", filter: ["has", "point_count"], layout: { visibility: "none" }, paint: {
     "circle-color": COR_OVT, "circle-opacity": 0.92, "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.5,
     "circle-radius": ["step", ["get", "point_count"], 12, 25, 15, 100, 19] } });
@@ -50,7 +50,7 @@ export function adicionarPontos(m: MLMap) {
     // O deslocamento evita que o grupo de EDLs cubra o número do grupo de ovitrampas no mesmo lugar.
     paint: { "text-color": COR_OVT, "icon-translate": [17, 15], "text-translate": [17, 15] } });
   m.addLayer({ id: "edl-ponto", type: "symbol", source: "edl", filter: ["!", ["has", "point_count"]], layout: { visibility: "none",
-    "icon-image": "edl-losango", "icon-size": ["interpolate", ["linear"], ["zoom"], 12, 0.8, 16, 1.2], "icon-allow-overlap": true } });
+    "icon-image": ["concat", "edl-", ["get", "categoria"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 10, 0.42, 12, 0.6, 16, 0.95], "icon-allow-overlap": true } });
 }
 
 export function mostrarPontos(m: MLMap, tipo: TipoPonto, visivel: boolean) {

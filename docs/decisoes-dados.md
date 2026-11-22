@@ -295,20 +295,19 @@ Um bairro está em **elevação sustentada** quando o IDO fica pelo menos 25% ac
 
 Os nomes seguem a apresentação “Estações Disseminadoras 2026” da GEVACZ: **Pontos Estratégicos, Unidades de Saúde (PA), demais Unidades de Saúde e Outros Equipamentos**. O nome “Unidades de saúde e apoio”, criado no painel, foi corrigido. O resumo da GEVACZ continua com pequenas diferenças de contagem, registradas no planejamento.
 
-### Origem das categorias de EDL
+### Tipos de EDL (22/11/2026)
 
-As categorias não foram definidas pelo sistema. Elas vêm dos **títulos das seções** de cada aba de `TOTAL DE EDL POR DS.xlsx`:
+Os tipos seguem a legenda do mapa “Recife, Estações Disseminadoras” da GEVACZ, com os mesmos símbolos. A soma das duas categorias de saúde, feita antes de ver essa legenda, foi desfeita.
 
-| Seção da planilha | Categoria | Pontos | Tipos mais comuns |
-|---|---|---:|---|
-| EDL - Ponto Estratégico GEVACZ e Ponto Estratégico Distrito | Ponto Estratégico | 148 | Ferro-velho, oficina, borracharia, acumulador, recicláveis |
-| EDL - Outros Equipamentos | Outros Equipamentos | 88 | Outros, escola, comércio, hospital |
-| EDL - Unidades de Saúde / Pontos de Apoio | Unidade de Saúde / Ponto de Apoio | 71 | Unidade de saúde |
-| EDL - Demais Unidades de Saúde | Demais Unidades de Saúde | 72 | Unidade de saúde |
+| Legenda da GEVACZ | Símbolo | Mapa GEVACZ | Planilha detalhada | Com posição |
+|---|---|---:|---:|---:|
+| Ponto Estratégico | Quadrado verde | 152 | 148 | 144 |
+| Unidade de Saúde com Ponto de Apoio | Triângulo azul | 71 | 71 | 71 |
+| Unidade de Saúde | Círculo vermelho | 71 | 72 | 68 |
+| Outros | Losango amarelo | 69 | 88 | 84 |
+| **Total** | | **363** | **379** | **367** |
 
-**Decisão de 22/11/2026:** como não há diferença definida, os painéis, o mapa e o app somam as duas seções de saúde em **Unidades de Saúde** (143 pontos e 316 EDLs). A categoria original continua em `vig.edl_ponto`, para rastrear a fonte e separar de novo se a GEVACZ esclarecer.
-
-O material não define a diferença entre as duas categorias de saúde. A apresentação indica que em 2025 entraram as “Unidades de Saúde com Ponto de Apoio” e em 2026 as “demais Unidades de Saúde”. A leitura provável é que a primeira reúne unidades que servem de base às equipes, **a confirmar com a GEVACZ**. A planilha também separa Ponto Estratégico da GEVACZ e do Distrito, e o sistema une os dois.
+A categoria vem dos títulos das seções de `TOTAL DE EDL POR DS.xlsx`. “Demais Unidades de Saúde” na planilha corresponde a “Unidade de Saúde” no mapa. A diferença de 19 pontos em Outros e de 4 em Ponto Estratégico ainda precisa ser conferida com a GEVACZ. A planilha é mantida como fonte, porque tem o detalhe por local.
 
 ### EDLs longe do bairro cadastrado (22/11/2026, a conferir)
 

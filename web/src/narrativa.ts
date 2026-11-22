@@ -229,8 +229,7 @@ export function subtituloEdl(r: ResumoEdl) {
 
 export function avisosEdl(r: ResumoEdl) {
   const saida: string[] = [];
-  if (r.manutencao.sem_registro === r.pontos) saida.push("Nenhuma visita de manutenção foi registrada. O painel ainda não pode dizer quais EDLs estão em dia ou atrasadas.");
-  else if (r.manutencao.atrasada) saida.push(`${inteiro(r.manutencao.atrasada)} pontos estão com a manutenção de 30 dias atrasada.`);
+  if (r.manutencao.sem_registro === r.pontos) saida.push("Nenhuma visita de manutenção foi registrada nos dados oficiais. O painel ainda não pode dizer quando cada local foi visitado.");
   if (r.sem_posicao) saida.push(`${inteiro(r.sem_posicao)} pontos não têm posição e ficam fora do mapa e da distância às ovitrampas.`);
   return saida;
 }

@@ -1,4 +1,5 @@
 // App de campo sem framework: carrega rápido em 3G e funciona sem internet.
+import { NOME_EDL, svgEdl, TIPOS_EDL } from "../categoriasEdl";
 import type { DadosMapa, PontoMapa } from "./mapa";
 
 type Hist = { ano: number; ciclo: number; ovos: number | null; situacao: string; recuperada: boolean; examinada: boolean };
@@ -10,8 +11,9 @@ type Bairro = { id: number; nome: string; ds: string; armadilhas: number };
 
 const SIT: [string, string][] = [["visitado", "Visitado"], ["fechado", "Fechado"], ["recusado", "Recusado"], ["ovt_seca", "OVT seca"], ["ovt_extraviada", "OVT extraviada"], ["palheta_extraviada", "Palheta extraviada"]];
 const NOME: Record<string, string> = { ...Object.fromEntries(SIT), recuperada: "Recuperada", sem_acesso: "Sem acesso", lida: "Lida" };
+const legendaTipos = `<p class="leg tipos">${TIPOS_EDL.map((t) => `<span>${svgEdl(t)}${t.nome}</span>`).join("")}</p>`;
 const RES_EDL: [string, string][] = [["realizada", "Realizada"], ["fechado", "Fechado"], ["recusado", "Recusado"], ["nao_localizada", "Não localizada"]];
-const CAT: Record<string, string> = { ponto_estrategico: "Ponto Estratégico", outros_equipamentos: "Outros Equipamentos", unidade_saude_apoio: "Unidade de Saúde", demais_unidades_saude: "Unidade de Saúde" };
+const CAT = NOME_EDL;
 const LOTE = 20, ESPERA = 15000, VALIDADE_DIAS = 45;
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -95,7 +97,7 @@ function ultimaEdl(x: Edl) {
 const textoVisita = (s: string | null) => { if (!s) return "Sem visita registrada"; const d = diasDesde(s); return `Última visita: ${br(iso(new Date(s)))}, ${d === 0 ? "hoje" : d === 1 ? "há 1 dia" : `há ${d} dias`}`; };
 function itemEdl(x: Edl) {
   const u = ultimaEdl(x), p = pendenteEdl(x.id), dist = minhaPos && x.lat !== null ? ` · ${metros(minhaPos, [x.lat, x.lon!])} m` : "";
-  return `<button class="item ${p ? "salvo" : u ? "env" : ""}" data-e="${x.id}"><b>${esc(x.endereco ?? "Sem endereço")}${x.numero ? `, ${esc(x.numero)}` : ""}</b><span class="est">${p ? "Falta enviar" : `${x.quantidade ?? 0} EDLs`}</span><small>${esc(CAT[x.categoria] ?? x.categoria)}${dist}<br><span class="${u ? "" : "sem-visita"}">${esc(textoVisita(u))}</span></small></button>`;
+  return `<button class="item ${p ? "salvo" : u ? "env" : ""}" data-e="${x.id}"><b>${esc(x.endereco ?? "Sem endereço")}${x.numero ? `, ${esc(x.numero)}` : ""}</b><span class="est">${p ? "Falta enviar" : `${x.quantidade ?? 0} EDLs`}</span><small class="tipo-edl">${(() => { const t = TIPOS_EDL.find((y) => y.chave === x.categoria); return t ? svgEdl(t) : ""; })()} ${esc(CAT[x.categoria] ?? x.categoria)}${dist}<br><span class="${u ? "" : "sem-visita"}">${esc(textoVisita(u))}</span></small></button>`;
 }
 function formEdl(x: Edl) {
   fecharGl();
@@ -141,7 +143,7 @@ function mapaSvg(lista: Palheta[]) {
   const px = (lon: number) => (L - (x1 - x0) * cos * f) / 2 + (lon - x0) * cos * f, py = (lat: number) => (A - (y1 - y0) * f) / 2 + (y1 - lat) * f;
   const w = L / vista.z, h = A / vista.z, r = 1 / Math.sqrt(vista.z);
   const eu = minhaPos ? `<circle cx="${px(minhaPos[1]).toFixed(1)}" cy="${py(minhaPos[0]).toFixed(1)}" r="${9 * r}" class="eu"/>` : "";
-  return `<div class="mapa-box"><svg id="mapa" viewBox="${vista.x} ${vista.y} ${w} ${h}" role="img" aria-label="Mapa das armadilhas do bairro">${aneis.map((a) => `<path class="limite" vector-effect="non-scaling-stroke" d="M${a.map((c) => `${px(c[0]).toFixed(1)} ${py(c[1]).toFixed(1)}`).join("L")}Z"/>`).join("")}${lista.map((p) => { const e = estado(p); return `<g data-p="${p.id}" class="pt ${e.classe}"><circle cx="${px(p.lon).toFixed(1)}" cy="${py(p.lat).toFixed(1)}" r="${15 * r}" fill="transparent"/><circle class="m" cx="${px(p.lon).toFixed(1)}" cy="${py(p.lat).toFixed(1)}" r="${6 * r}"/></g>`; }).join("")}${edls.map((x) => { const c = px(x.lon!), l = py(x.lat!), s = 7 * r; return `<g data-e="${x.id}" class="pe ${ultimaEdl(x) ? "vis" : ""}"><circle cx="${c.toFixed(1)}" cy="${l.toFixed(1)}" r="${15 * r}" fill="transparent"/><path vector-effect="non-scaling-stroke" d="M${c} ${l - s}L${c + s} ${l}L${c} ${l + s}L${c - s} ${l}Z"/></g>`; }).join("")}${eu}</svg><div class="zoom"><button data-z="1.6" aria-label="Aproximar">+</button><button data-z="0.625" aria-label="Afastar">−</button><button data-z="0" aria-label="Ver bairro inteiro">⛶</button></div></div><p class="leg"><span><i class="a"></i>A visitar</span><span><i class="s"></i>Falta enviar</span><span><i class="e"></i>Enviado</span><span><i class="d"></i>EDL</span><span><i class="v"></i>Você</span></p>`;
+  return `<div class="mapa-box"><svg id="mapa" viewBox="${vista.x} ${vista.y} ${w} ${h}" role="img" aria-label="Mapa das armadilhas do bairro">${aneis.map((a) => `<path class="limite" vector-effect="non-scaling-stroke" d="M${a.map((c) => `${px(c[0]).toFixed(1)} ${py(c[1]).toFixed(1)}`).join("L")}Z"/>`).join("")}${lista.map((p) => { const e = estado(p); return `<g data-p="${p.id}" class="pt ${e.classe}"><circle cx="${px(p.lon).toFixed(1)}" cy="${py(p.lat).toFixed(1)}" r="${15 * r}" fill="transparent"/><circle class="m" cx="${px(p.lon).toFixed(1)}" cy="${py(p.lat).toFixed(1)}" r="${6 * r}"/></g>`; }).join("")}${edls.map((x) => { const c = px(x.lon!), l = py(x.lat!), s = 7 * r; const t = TIPOS_EDL.find((y) => y.chave === x.categoria) ?? TIPOS_EDL[3]; return `<g data-e="${x.id}" class="pe"><circle cx="${c.toFixed(1)}" cy="${l.toFixed(1)}" r="${15 * r}" fill="transparent"/><path transform="translate(${(c - s).toFixed(1)} ${(l - s).toFixed(1)}) scale(${(2 * s / 24).toFixed(3)})" fill="${t.cor}" stroke="${pendenteEdl(x.id) ? "#c96a00" : ultimaEdl(x) ? "#0d8a65" : "#05234b"}" stroke-width="2.4" d="${t.caminho}"/></g>`; }).join("")}${eu}</svg><div class="zoom"><button data-z="1.6" aria-label="Aproximar">+</button><button data-z="0.625" aria-label="Afastar">−</button><button data-z="0" aria-label="Ver bairro inteiro">⛶</button></div></div><p class="leg"><span><i class="a"></i>A visitar</span><span><i class="s"></i>Falta enviar</span><span><i class="e"></i>Enviado</span><span><i class="v"></i>Você</span></p>${legendaTipos}`;
 }
 function pintar() {
   pintarRede(); pintarNav();
@@ -167,14 +169,14 @@ function pintar() {
     m.innerHTML = `<h1>EDLs: ${l.length} locais</h1><p class="sub">${sem ? `${sem} sem visita registrada. ` : ""}Há mais tempo sem visita primeiro.</p>${seletorBairro()}${l.map(itemEdl).join("") || '<p class="sub">Nenhuma EDL neste bairro.</p>'}`;
     return;
   }
-  if (tela === "mapa") { m.innerHTML = `<h1 id="mapa-t">Ciclo ${rota.ciclo.numero}: ${feitas} de ${rota.palhetas.length}</h1>${seletorBairro()}<div class="camadas" role="group" aria-label="Camadas do mapa"><label><input type="checkbox" id="ver-ovt" ${ver.ovt ? "checked" : ""}>Ovitrampas</label><label><input type="checkbox" id="ver-edl" ${ver.edl ? "checked" : ""}>EDLs</label></div><div id="mapa-slot"><div class="gl-box"><div id="mapa-gl"></div><p id="mapa-msg" role="status">Carregando o mapa…</p></div><p class="leg"><span><i class="a"></i>A visitar</span><span><i class="s"></i>Falta enviar</span><span><i class="e"></i>Enviado</span><span><i class="d"></i>EDL</span><span><i class="v"></i>Você</span></p></div>${gps}`; montarGl(); return; }
+  if (tela === "mapa") { m.innerHTML = `<h1 id="mapa-t">Ciclo ${rota.ciclo.numero}: ${feitas} de ${rota.palhetas.length}</h1>${seletorBairro()}<div class="camadas" role="group" aria-label="Camadas do mapa"><label><input type="checkbox" id="ver-ovt" ${ver.ovt ? "checked" : ""}>Ovitrampas</label><label><input type="checkbox" id="ver-edl" ${ver.edl ? "checked" : ""}>EDLs</label></div><div id="mapa-slot"><div class="gl-box"><div id="mapa-gl"></div><p id="mapa-msg" role="status">Carregando o mapa…</p></div><p class="leg"><span><i class="a"></i>A visitar</span><span><i class="s"></i>Falta enviar</span><span><i class="e"></i>Enviado</span><span><i class="v"></i>Você</span></p>${legendaTipos}</div>${gps}`; montarGl(); return; }
   const lista = tela === "recuperar" ? rota.palhetas.filter((p) => ["fechado", "recusado", "recuperada"].includes(estado(p).sit)) : ordenar(rota.palhetas);
   m.innerHTML = `<h1>${tela === "rota" ? `Ciclo ${rota.ciclo.numero}: ${feitas} de ${rota.palhetas.length}` : "Recuperação"}</h1><p class="sub">${tela === "rota" ? (minhaPos ? "Mais próximas primeiro." : "Toque na armadilha para registrar.") : "Palhetas que não foram recolhidas com as demais."}</p>${seletorBairro()}${tela === "rota" ? gps : ""}${lista.map(item).join("") || '<p class="sub">Nada a recuperar neste bairro.</p>'}`;
 }
 let gl: Awaited<ReturnType<typeof import("./mapa").criarMapa>> | null = null, glBairro = 0, glAbrindo = false, ver = { ovt: true, edl: true };
 function dadosMapa(): DadosMapa {
   const ovt: PontoMapa[] = (rota?.palhetas ?? []).map((p) => ({ tipo: "ovt", id: p.id, lat: p.lat, lon: p.lon, rotulo: p.codigo, estado: estado(p).classe as PontoMapa["estado"] }));
-  const edl: PontoMapa[] = (rota?.edls ?? []).filter((x) => x.lat !== null).map((x) => ({ tipo: "edl", id: x.id, lat: x.lat!, lon: x.lon!, rotulo: `${x.quantidade ?? 0} EDLs`, estado: pendenteEdl(x.id) ? "salvo" : ultimaEdl(x) ? "env" : "" }));
+  const edl: PontoMapa[] = (rota?.edls ?? []).filter((x) => x.lat !== null).map((x) => ({ tipo: "edl", id: x.id, lat: x.lat!, lon: x.lon!, rotulo: `${x.quantidade ?? 0} EDLs`, categoria: x.categoria, estado: pendenteEdl(x.id) ? "salvo" : ultimaEdl(x) ? "env" : "" }));
   return { contorno: rota?.contorno, pontos: [...ovt, ...edl], eu: minhaPos };
 }
 function fecharGl() { gl?.destruir(); gl = null; glBairro = 0; }

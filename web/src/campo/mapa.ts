@@ -1,18 +1,12 @@
 // Mapa real do app de campo. É carregado só ao abrir a aba, para não pesar a primeira carga.
 import type { Map as MLMap } from "maplibre-gl";
+import { imagemEdl, TIPOS_EDL } from "../categoriasEdl";
 
-export type PontoMapa = { tipo: "ovt" | "edl"; id: number; lat: number; lon: number; rotulo: string; estado: "" | "salvo" | "env" };
+export type PontoMapa = { tipo: "ovt" | "edl"; id: number; lat: number; lon: number; rotulo: string; categoria?: string; estado: "" | "salvo" | "env" };
 export type DadosMapa = { contorno: any; pontos: PontoMapa[]; eu: [number, number] | null };
 const COR: Record<string, string> = { "": "#ffffff", salvo: "#c96a00", env: "#0d8a65" };
 
-function losango(cor: string) {
-  const c = document.createElement("canvas"); c.width = c.height = 44;
-  const x = c.getContext("2d")!;
-  x.beginPath(); x.moveTo(22, 3); x.lineTo(41, 22); x.lineTo(22, 41); x.lineTo(3, 22); x.closePath();
-  x.fillStyle = cor; x.fill(); x.lineWidth = 4; x.strokeStyle = "#05234b"; x.stroke();
-  return x.getImageData(0, 0, 44, 44);
-}
-const geo = (d: DadosMapa, ver: { ovt: boolean; edl: boolean }) => ({ type: "FeatureCollection", features: d.pontos.filter((p) => ver[p.tipo]).map((p) => ({ type: "Feature", properties: { tipo: p.tipo, id: p.id, rotulo: p.rotulo, estado: p.estado }, geometry: { type: "Point", coordinates: [p.lon, p.lat] } })) });
+const geo = (d: DadosMapa, ver: { ovt: boolean; edl: boolean }) => ({ type: "FeatureCollection", features: d.pontos.filter((p) => ver[p.tipo]).map((p) => ({ type: "Feature", properties: { tipo: p.tipo, id: p.id, rotulo: p.rotulo, estado: p.estado, categoria: p.categoria ?? "" }, geometry: { type: "Point", coordinates: [p.lon, p.lat] } })) });
 function limites(d: DadosMapa): [[number, number], [number, number]] | null {
   // Enquadra o bairro. Um ponto com coordenada distante continua no mapa, mas não afasta a visão.
   const c: number[][] = d.contorno ? [] : d.pontos.map((p) => [p.lon, p.lat]);
@@ -37,16 +31,15 @@ export async function criarMapa(el: HTMLElement, inicial: DadosMapa, onPonto: (t
   // O painel pode terminar de medir depois da criação do mapa, o que deslocaria o bairro.
   m.resize();
   if (b) m.fitBounds(b, { padding: 34, maxZoom: 17, duration: 0 });
-  m.addImage("edl-", losango("#f0b429"));
-  m.addImage("edl-salvo", losango("#c96a00"));
-  m.addImage("edl-env", losango("#0d8a65"));
+  // A forma e a cor dizem o tipo. O contorno diz a situação da visita.
+  for (const t of TIPOS_EDL) for (const [e, c, l] of [["", "#05234b", 1.6], ["salvo", COR.salvo, 3.2], ["env", COR.env, 3.2]] as const) m.addImage(`edl-${t.chave}-${e}`, imagemEdl(t.caminho, t.cor, c, l));
   m.addSource("limite", { type: "geojson", data: dados.contorno ? { type: "Feature", properties: {}, geometry: dados.contorno } : { type: "FeatureCollection", features: [] } });
   m.addSource("pontos", { type: "geojson", data: geo(dados, ver) as any });
   m.addSource("eu", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   m.addLayer({ id: "limite-f", type: "fill", source: "limite", paint: { "fill-color": "#0558b8", "fill-opacity": 0.06 } });
   m.addLayer({ id: "limite-l", type: "line", source: "limite", paint: { "line-color": "#05234b", "line-width": 2.2 } });
   m.addLayer({ id: "ovt", type: "circle", source: "pontos", filter: ["==", ["get", "tipo"], "ovt"], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 5, 16, 9], "circle-color": ["match", ["get", "estado"], "salvo", COR.salvo, "env", COR.env, COR[""]], "circle-stroke-color": "#05234b", "circle-stroke-width": 2.2 } });
-  m.addLayer({ id: "edl", type: "symbol", source: "pontos", filter: ["==", ["get", "tipo"], "edl"], layout: { "icon-image": ["concat", "edl-", ["get", "estado"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 12, 0.4, 16, 0.62], "icon-allow-overlap": true } });
+  m.addLayer({ id: "edl", type: "symbol", source: "pontos", filter: ["==", ["get", "tipo"], "edl"], layout: { "icon-image": ["concat", "edl-", ["get", "categoria"], "-", ["get", "estado"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 12, 0.4, 16, 0.62], "icon-allow-overlap": true } });
   m.addLayer({ id: "rotulos", type: "symbol", source: "pontos", minzoom: 15.2, layout: { "text-field": ["get", "rotulo"], "text-font": ["Noto Sans Bold"], "text-size": 11, "text-offset": [0, 1.35], "text-anchor": "top" }, paint: { "text-color": "#05234b", "text-halo-color": "#fff", "text-halo-width": 1.6 } });
   m.addLayer({ id: "eu-h", type: "circle", source: "eu", paint: { "circle-radius": 17, "circle-color": "#0558b8", "circle-opacity": 0.18 } });
   m.addLayer({ id: "eu", type: "circle", source: "eu", paint: { "circle-radius": 7, "circle-color": "#0558b8", "circle-stroke-color": "#fff", "circle-stroke-width": 3 } });

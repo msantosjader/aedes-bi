@@ -1,3 +1,4 @@
+import LegendaEdl from "./LegendaEdl";
 import { PALETAS } from "./paletas";
 import maplibregl, { type Map as MLMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -536,7 +537,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
           <small class="linha-legenda"><i class="sem" /> sem dados</small>
           {resp?.entidade === "municipio" && <small class="linha-legenda">média por município</small>}
           {soRecife && pontos.ovt && <small class="linha-legenda"><i class="forma-ovt" /> ovitrampa, número = agrupadas</small>}
-          {soRecife && pontos.edl && <small class="linha-legenda"><i class="forma-edl" /> EDL, número = agrupadas</small>}
+          {soRecife && pontos.edl && <LegendaEdl />}
           {camada === "abastecimento" && !modoUnidades && <small class="linha-legenda"><i class="pendente" /> calendário não publicado</small>}
           {camada === "abastecimento" && !modoUnidades && <small class="linha-legenda"><i class="hachura" /> fora das áreas da Compesa</small>}
         </div>
