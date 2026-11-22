@@ -46,6 +46,18 @@ func TestValidarVisitaEdl(t *testing.T) {
 	}
 }
 
+func TestMontarCalendario(t *testing.T) {
+	c, err := montarCalendario(13, []string{"13/07/2026", "27/07/2026", " 10/08/2026 "})
+	if err != nil || len(c) != 3 || c[0].Numero != 13 || c[0].Coleta.Format("02/01/2006") != "27/07/2026" || c[2].Coleta.Format("02/01/2006") != "24/08/2026" {
+		t.Fatalf("calendário errado: %v %v", c, err)
+	}
+	for _, l := range [][]string{{"2026-07-13"}, {"31/02/2026"}, {"27/07/2026", "13/07/2026"}, {}} {
+		if _, err := montarCalendario(1, l); err == nil {
+			t.Errorf("aceitou %v", l)
+		}
+	}
+}
+
 func TestDemoDesligadaPorPadrao(t *testing.T) {
 	t.Setenv("OPERACAO_DEMO", "")
 	chamou := false

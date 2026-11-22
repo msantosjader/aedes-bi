@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 var uuidValido = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -98,7 +99,11 @@ func comDemo(f http.HandlerFunc) http.HandlerFunc {
 
 func (a *App) rotasDemo(m *http.ServeMux) {
 	m.HandleFunc("GET /api/v1/demo/estado", comDemo(a.demoEstado))
-	m.HandleFunc("POST /api/v1/demo/ciclos", comDemo(a.demoAbrir))
+	m.HandleFunc("POST /api/v1/demo/ciclos/lote", comDemo(a.demoLote))
+	m.HandleFunc("PUT /api/v1/demo/ciclos/{id}", comDemo(a.demoEditar))
+	m.HandleFunc("DELETE /api/v1/demo/ciclos/{id}", comDemo(a.demoExcluir))
+	m.HandleFunc("POST /api/v1/demo/ciclos/{id}/abrir", comDemo(a.demoAbrir))
+	m.HandleFunc("POST /api/v1/demo/ciclos/{id}/cancelar", comDemo(a.demoCancelar))
 	m.HandleFunc("GET /api/v1/demo/ciclos/{id}/palhetas", comDemo(a.demoPalhetas))
 	m.HandleFunc("POST /api/v1/demo/ciclos/{id}/fechar", comDemo(a.demoFechar))
 	m.HandleFunc("POST /api/v1/demo/ciclos/{id}/reabrir", comDemo(a.demoReabrir))
@@ -112,7 +117,7 @@ func (a *App) demoEstado(w http.ResponseWriter, r *http.Request) {
 	a.jsonSQL(w, r, `SELECT json_build_object(
 	  'atipico', (SELECT round(percentile_cont(0.99) WITHIN GROUP (ORDER BY ovos_indicador))::int FROM gold.ovt_palheta_ciclo WHERE ovos_indicador > 0),
 	  'ciclos', COALESCE((SELECT json_agg(x ORDER BY x.ano DESC, x.numero DESC) FROM (
-	    SELECT c.id, c.ano, c.numero, c.instalacao, c.coleta, c.status, c.versao, count(p.id) palhetas,
+	    SELECT c.id, c.ano, c.numero, c.instalacao, c.coleta, c.status, c.versao, c.observacao, count(p.id) palhetas,
 	           count(p.id) FILTER (WHERE p.situacao IS NOT NULL) visitadas,
 	           count(p.id) FILTER (WHERE p.ovos IS NOT NULL) lidas,
 	           count(p.id) FILTER (WHERE p.completa) completas,
@@ -120,10 +125,147 @@ func (a *App) demoEstado(w http.ResponseWriter, r *http.Request) {
 	           count(p.id) FILTER (WHERE p.devolucao IS NOT NULL) devolvidas,
 	           (SELECT row_to_json(t) FROM (SELECT * FROM demo.resultado s WHERE s.ciclo_id = c.id ORDER BY versao DESC LIMIT 1) t) resultado
 	    FROM demo.ciclo c LEFT JOIN demo.v_palheta p ON p.ciclo_id = c.id
+	    WHERE c.observacao IS DISTINCT FROM 'Teste fictício'
 	    GROUP BY c.id) x), '[]'))::text`)
 }
 
+type cicloPlano struct {
+	Numero     int
+	Instalacao time.Time
+	Coleta     time.Time
+}
+
+// montarCalendario segue o papel da GEVACZ: cada data inicia um ciclo e encerra o anterior.
+func montarCalendario(inicio int, linhas []string) ([]cicloPlano, error) {
+	if inicio <= 0 || len(linhas) == 0 || len(linhas) > 60 {
+		return nil, errors.New("informe de 1 a 60 datas e o número inicial")
+	}
+	datas := make([]time.Time, 0, len(linhas))
+	for _, l := range linhas {
+		d, err := time.Parse("02/01/2006", strings.TrimSpace(l))
+		if err != nil {
+			return nil, errors.New("data inválida: " + strings.TrimSpace(l) + ". Use dd/mm/aaaa")
+		}
+		if n := len(datas); n > 0 && !d.After(datas[n-1]) {
+			return nil, errors.New("as datas devem estar em ordem crescente")
+		}
+		datas = append(datas, d)
+	}
+	saida := make([]cicloPlano, len(datas))
+	for i, d := range datas {
+		fim := d.AddDate(0, 0, 14)
+		if i+1 < len(datas) {
+			fim = datas[i+1]
+		}
+		saida[i] = cicloPlano{inicio + i, d, fim}
+	}
+	return saida, nil
+}
+
+func idCiclo(w http.ResponseWriter, r *http.Request) (int, bool) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil || id <= 0 {
+		erro(w, 400, "ciclo inválido")
+		return 0, false
+	}
+	return id, true
+}
+
+func (a *App) demoLote(w http.ResponseWriter, r *http.Request) {
+	var c struct {
+		Ano    int      `json:"ano"`
+		Inicio int      `json:"inicio"`
+		Datas  []string `json:"datas"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 16384)
+	if err := json.NewDecoder(r.Body).Decode(&c); err != nil || c.Ano < 2020 || c.Ano > 2100 {
+		erro(w, 400, "informe o ano e as datas")
+		return
+	}
+	plano, err := montarCalendario(c.Inicio, c.Datas)
+	if err != nil {
+		erro(w, 400, err.Error())
+		return
+	}
+	ctx, fim := ctxCurto(r)
+	defer fim()
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		erroDB(w, err)
+		return
+	}
+	defer tx.Rollback(ctx)
+	for _, p := range plano {
+		t, err := tx.Exec(ctx, `INSERT INTO demo.ciclo (ano, numero, instalacao, coleta) VALUES ($1, $2, $3, $4) ON CONFLICT (ano, numero) DO NOTHING`, c.Ano, p.Numero, p.Instalacao, p.Coleta)
+		if err != nil {
+			erroDB(w, err)
+			return
+		}
+		if t.RowsAffected() == 0 {
+			erro(w, 409, "o ciclo "+strconv.Itoa(p.Numero)+" de "+strconv.Itoa(c.Ano)+" já existe. Nada foi cadastrado")
+			return
+		}
+	}
+	if err = tx.Commit(ctx); err != nil {
+		erroDB(w, err)
+		return
+	}
+	responderJSON(w, map[string]int{"criados": len(plano)})
+}
+
+func (a *App) demoEditar(w http.ResponseWriter, r *http.Request) {
+	id, ok := idCiclo(w, r)
+	if !ok {
+		return
+	}
+	var c struct {
+		Instalacao string `json:"instalacao"`
+		Coleta     string `json:"coleta"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1024)
+	if err := json.NewDecoder(r.Body).Decode(&c); err != nil || !dataValida(c.Instalacao) || !dataValida(c.Coleta) || c.Coleta <= c.Instalacao {
+		erro(w, 400, "a coleta deve ser depois da instalação")
+		return
+	}
+	ctx, fim := ctxCurto(r)
+	defer fim()
+	t, err := a.db.Exec(ctx, `UPDATE demo.ciclo SET instalacao = $2::date, coleta = $3::date WHERE id = $1 AND status IN ('planejado', 'aberto')`, id, c.Instalacao, c.Coleta)
+	if err != nil {
+		erroDB(w, err)
+		return
+	}
+	if t.RowsAffected() == 0 {
+		erro(w, 409, "só ciclo planejado ou aberto pode ser editado")
+		return
+	}
+	responderJSON(w, map[string]string{"status": "editado"})
+}
+
+func (a *App) demoExcluir(w http.ResponseWriter, r *http.Request) {
+	id, ok := idCiclo(w, r)
+	if !ok {
+		return
+	}
+	ctx, fim := ctxCurto(r)
+	defer fim()
+	t, err := a.db.Exec(ctx, `DELETE FROM demo.ciclo c WHERE c.id = $1 AND c.status = 'planejado'
+	  AND NOT EXISTS (SELECT 1 FROM demo.palheta p WHERE p.ciclo_id = c.id) AND NOT EXISTS (SELECT 1 FROM demo.resultado s WHERE s.ciclo_id = c.id)`, id)
+	if err != nil {
+		erroDB(w, err)
+		return
+	}
+	if t.RowsAffected() == 0 {
+		erro(w, 409, "só ciclo planejado e sem registros pode ser excluído")
+		return
+	}
+	responderJSON(w, map[string]string{"status": "excluido"})
+}
+
 func (a *App) demoAbrir(w http.ResponseWriter, r *http.Request) {
+	id, ok := idCiclo(w, r)
+	if !ok {
+		return
+	}
 	ctx, c := ctxCurto(r)
 	defer c()
 	tx, err := a.db.Begin(ctx)
@@ -132,26 +274,25 @@ func (a *App) demoAbrir(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(ctx)
-	var id int
 	if _, err = tx.Exec(ctx, `SELECT demo.sincronizar_armadilhas()`); err != nil {
 		erroDB(w, err)
 		return
 	}
-	// Abre o próximo ciclo oficial ainda sem dados, com as datas do calendário.
-	err = tx.QueryRow(ctx, `INSERT INTO demo.ciclo (ano, numero, instalacao, coleta, vig_ciclo_id)
-	  SELECT c.ano, c.numero, c.instalacao_prevista, c.coleta_prevista, c.id FROM vig.ciclo c
-	  WHERE c.municipio_ibge = '2611606' AND c.status = 'aguardando_dados'
-	    AND NOT EXISTS (SELECT 1 FROM demo.ciclo d WHERE d.vig_ciclo_id = c.id)
-	  ORDER BY c.ano, c.numero LIMIT 1 RETURNING id`).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		erro(w, 409, "não há próximo ciclo no calendário")
-		return
-	}
+	t, err := tx.Exec(ctx, `UPDATE demo.ciclo SET status = 'aberto', aberto_em = now() WHERE id = $1 AND status = 'planejado'`, id)
 	if err != nil {
+		var pg *pgconn.PgError
+		if errors.As(err, &pg) && pg.Code == "23505" {
+			erro(w, 409, "já existe um ciclo aberto. Feche ou cancele antes")
+			return
+		}
 		erroDB(w, err)
 		return
 	}
-	if _, err = tx.Exec(ctx, `INSERT INTO demo.palheta (ciclo_id, armadilha_id) SELECT $1, id FROM demo.armadilha WHERE vig_armadilha_id IS NOT NULL`, id); err != nil {
+	if t.RowsAffected() == 0 {
+		erro(w, 409, "só ciclo planejado pode ser aberto")
+		return
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO demo.palheta (ciclo_id, armadilha_id) SELECT $1, id FROM demo.armadilha WHERE vig_armadilha_id IS NOT NULL ON CONFLICT DO NOTHING`, id); err != nil {
 		erroDB(w, err)
 		return
 	}
@@ -160,6 +301,62 @@ func (a *App) demoAbrir(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	responderJSON(w, map[string]int{"id": id})
+}
+
+// demoCancelar volta ao planejado se nada foi registrado. Com registros, guarda tudo como descartado.
+func (a *App) demoCancelar(w http.ResponseWriter, r *http.Request) {
+	id, ok := idCiclo(w, r)
+	if !ok {
+		return
+	}
+	var corpo struct {
+		Motivo string `json:"motivo"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	json.NewDecoder(r.Body).Decode(&corpo)
+	ctx, c := ctxCurto(r)
+	defer c()
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		erroDB(w, err)
+		return
+	}
+	defer tx.Rollback(ctx)
+	var status string
+	var eventos int
+	if err = tx.QueryRow(ctx, `SELECT c.status, (SELECT count(*) FROM demo.evento e JOIN demo.palheta p ON p.id = e.palheta_id WHERE p.ciclo_id = c.id)
+	  FROM demo.ciclo c WHERE c.id = $1 FOR UPDATE`, id).Scan(&status, &eventos); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			erro(w, 404, "ciclo não encontrado")
+			return
+		}
+		erroDB(w, err)
+		return
+	}
+	if status != "aberto" {
+		erro(w, 409, "só ciclo aberto pode ser cancelado")
+		return
+	}
+	novo := "planejado"
+	if eventos > 0 {
+		if strings.TrimSpace(corpo.Motivo) == "" {
+			erro(w, 400, "o ciclo tem registros. Informe o motivo para cancelar")
+			return
+		}
+		novo = "descartado"
+	} else if _, err = tx.Exec(ctx, `DELETE FROM demo.palheta WHERE ciclo_id = $1`, id); err != nil {
+		erroDB(w, err)
+		return
+	}
+	if _, err = tx.Exec(ctx, `UPDATE demo.ciclo SET status = $2, observacao = NULLIF($3, '') WHERE id = $1`, id, novo, strings.TrimSpace(corpo.Motivo)); err != nil {
+		erroDB(w, err)
+		return
+	}
+	if err = tx.Commit(ctx); err != nil {
+		erroDB(w, err)
+		return
+	}
+	responderJSON(w, map[string]string{"status": novo})
 }
 
 func (a *App) demoPalhetas(w http.ResponseWriter, r *http.Request) {
@@ -253,8 +450,15 @@ func (a *App) demoFechar(w http.ResponseWriter, r *http.Request) {
 		erroDB(w, err)
 		return
 	}
-	if pendentes > 0 {
-		erro(w, 409, strconv.Itoa(pendentes)+" palhetas ainda têm pendência")
+	var corpo struct {
+		ComPendencias bool   `json:"com_pendencias"`
+		Motivo        string `json:"motivo"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	json.NewDecoder(r.Body).Decode(&corpo)
+	// O gestor pode encerrar com falta de registro, desde que diga por quê. Palheta pendente fica fora dos índices.
+	if pendentes > 0 && (!corpo.ComPendencias || strings.TrimSpace(corpo.Motivo) == "") {
+		erro(w, 409, strconv.Itoa(pendentes)+" palhetas ainda têm pendência. Para fechar assim, informe o motivo")
 		return
 	}
 	if _, err = tx.Exec(ctx, `INSERT INTO demo.resultado (ciclo_id, versao, palhetas, examinadas, positivas, ovos, ipo, ido, idv)
@@ -263,11 +467,12 @@ func (a *App) demoFechar(w http.ResponseWriter, r *http.Request) {
 	         gold.ovt_ipo(count(*) FILTER (WHERE p.examinada AND p.ovos > 0), count(*) FILTER (WHERE p.examinada)),
 	         gold.ovt_ido(COALESCE(sum(p.ovos) FILTER (WHERE p.examinada), 0)::bigint, count(*) FILTER (WHERE p.examinada AND p.ovos > 0)),
 	         gold.ovt_idv(COALESCE(sum(p.ovos) FILTER (WHERE p.examinada), 0)::bigint, count(*) FILTER (WHERE p.examinada))
-	  FROM demo.ciclo c JOIN demo.v_palheta p ON p.ciclo_id = c.id WHERE c.id = $1 GROUP BY c.id, c.versao`, id); err != nil {
+	  FROM demo.ciclo c JOIN demo.v_palheta p ON p.ciclo_id = c.id WHERE c.id = $1 GROUP BY c.id, c.versao
+	  ON CONFLICT (ciclo_id, versao) DO NOTHING`, id); err != nil {
 		erroDB(w, err)
 		return
 	}
-	if _, err = tx.Exec(ctx, `UPDATE demo.ciclo SET status = 'fechado', fechado_em = now() WHERE id = $1`, id); err != nil {
+	if _, err = tx.Exec(ctx, `UPDATE demo.ciclo SET status = 'fechado', fechado_em = now(), observacao = COALESCE(NULLIF($2, ''), observacao) WHERE id = $1`, id, strings.TrimSpace(corpo.Motivo)); err != nil {
 		erroDB(w, err)
 		return
 	}
@@ -294,7 +499,7 @@ func (a *App) demoReabrir(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, c := ctxCurto(r)
 	defer c()
-	t, err := a.db.Exec(ctx, `UPDATE demo.ciclo SET status = 'aberto', versao = versao + 1, fechado_em = NULL WHERE id = $1 AND status = 'fechado'`, id)
+	t, err := a.db.Exec(ctx, `UPDATE demo.ciclo SET status = 'aberto', versao = versao + 1, fechado_em = NULL, observacao = $2 WHERE id = $1 AND status = 'fechado'`, id, strings.TrimSpace(corpo.Motivo))
 	if err != nil {
 		erroDB(w, err)
 		return
