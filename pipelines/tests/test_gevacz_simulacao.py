@@ -42,6 +42,24 @@ class TestConsolidacao(unittest.TestCase):
         unicos, identicas, divergentes = s.consolidar_registros(r)
         self.assertEqual((len(unicos), identicas, divergentes), (1, 1, []))
 
+    def test_copia_mantem_a_linha_com_agente(self):
+        r = s.registros_largos([larga(linha=3, agente=""), larga(linha=9)], REFERENCIAS)
+        unicos, removidas, divergentes = s.consolidar_registros(r)
+        self.assertEqual((len(unicos), removidas, divergentes, unicos[0].linha), (1, 1, [], 9))
+        self.assertTrue(unicos[0].agente)
+
+    def test_desconsidera_linha_sem_valor_em_qualquer_ordem(self):
+        vazia = larga(linha=3, celulas=[celula(ovos=None)])
+        cheia = larga(linha=9, celulas=[celula(ovos=44.0)])
+        for linhas in ([vazia, cheia], [cheia, vazia]):
+            unicos, removidas, divergentes = s.consolidar_registros(s.registros_largos(linhas, REFERENCIAS))
+            self.assertEqual((len(unicos), removidas, divergentes, unicos[0].status.n_ovos, unicos[0].linha), (1, 1, [], 44, 9))
+
+    def test_status_nao_e_tratado_como_linha_sem_valor(self):
+        r = s.registros_largos([larga(linha=3, celulas=[celula(ovos=None, obs="F")]), larga(linha=9)], REFERENCIAS)
+        _, _, divergentes = s.consolidar_registros(r)
+        self.assertEqual(len(divergentes), 1)
+
     def test_copia_divergente_vai_para_revisao(self):
         r = s.registros_largos([larga(linha=3), larga(linha=9, celulas=[celula(ovos=99.0)])], REFERENCIAS)
         unicos, identicas, divergentes = s.consolidar_registros(r)
