@@ -742,8 +742,8 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
-| O62 | Conferir o modelo contra a Ficha OVT e a Ficha de Recuperação | `analise/modelo-fichas` | Cada campo das fichas tem destino no banco |
-| O65 | Criar o modo de demonstração da operação | `feat/operacao-demo` | Sem login, só com `OPERACAO_DEMO=1`, em schema `demo`, sem escrita em `vig` ou `gold` |
+| O62 | Conferir o modelo contra a Ficha OVT e a Ficha de Recuperação | `analise/modelo-fichas` | Concluída: mapa no guia operacional. Falta criar o nº de ordem da ficha |
+| O65 | Criar o modo de demonstração da operação | `feat/operacao-demo` | Concluída como demonstração: ciclos, ficha impressa, campo offline, laboratório, conferência, pendências, fechamento e reabertura. A versão real das O28 a O34, O63 e O64 depende de login e LGPD |
 | O26 | (Adiada: perfis a definir) Implementar o acesso | `feat/acesso-operacional` | Área operacional com login, gestor abre e fecha ciclos, painéis sem dados pessoais. Outros perfis ficam para depois |
 | O27 | Criar a auditoria de eventos | `feat/auditoria-eventos` | Toda alteração registra autor, antes e depois |
 | O28 | Abrir e administrar ciclos | `feat/ciclos-admin` | Abertura gera as palhetas das armadilhas ativas dos 8 DS e imprime a Ficha OVT no layout atual |

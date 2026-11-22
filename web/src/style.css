@@ -578,3 +578,12 @@ table.calor { table-layout: fixed; width: 100%; min-width: calc(310px + var(--ci
 .op-cab { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; } .op-linha { display: flex; gap: 5px; min-width: 210px; } .op-linha input { flex: 1; min-width: 90px; min-height: 32px; } .op-ovos { width: 90px; min-height: 36px; text-align: right; font-size: 16px; font-variant-numeric: tabular-nums; }
 .op-atipico { display: block; color: var(--laranja-t); font-weight: 700; } .op-selo.alerta { color: var(--laranja-t); font-weight: 600; } .op-conflito { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 0; padding: 7px 0; border-top: 1px solid var(--borda); }
 @media (max-width: 640px) { .op-etapas { grid-template-columns: minmax(0, 1fr); } }
+
+.fichas { display: none; }
+@media print {
+  @page { size: A4 landscape; margin: 9mm; }
+  html, body, #app, .app, .principal, .conteudo { display: block !important; height: auto !important; overflow: visible !important; background: #fff !important; color: #000 !important; }
+  .lateral, .barra-celular, .operacao-demo > :not(.fichas) { display: none !important; }
+  .pagina.operacao-demo { display: block; padding: 0; } .fichas { display: block; }
+  .ficha { break-after: page; color: #000; font-size: 10.5px; } .ficha header { display: flex; justify-content: space-between; margin-bottom: 5px; } .ficha header div { display: grid; } .ficha table { width: 100%; border-collapse: collapse; } .ficha th, .ficha td { height: 25px; padding: 2px 3px; border: 1px solid #000; color: #000; background: #fff; text-align: left; font-size: 10px; } .ficha p { margin: 5px 0 0; } .ficha .assina { display: flex; justify-content: space-between; margin-top: 12px; }
+}
