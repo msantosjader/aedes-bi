@@ -100,6 +100,9 @@ func validarEvento(e eventoDemo, agora time.Time) error {
 		if s, _ := e.Dados["etapa"].(string); s != "apoio" && s != "laboratorio" {
 			return errors.New("etapa inválida")
 		}
+		if err := validarFichaPapel(e.Dados); err != nil {
+			return err
+		}
 	case "conferencia":
 	case "devolucao":
 		m, _ := e.Dados["motivo"].(string)
@@ -676,7 +679,8 @@ func (a *App) demoHistorico(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	a.lista(w, r, `SELECT id, tipo, ocorrido_em, recebido_em, dados FROM demo.evento WHERE palheta_id = $1 ORDER BY ocorrido_em, recebido_em, id`, id)
+	a.lista(w, r, `SELECT e.id, e.tipo, e.ocorrido_em, e.recebido_em, e.dados, e.perfil, COALESCE(u.nome, split_part(u.email, '@', 1)) registrado_por
+	  FROM demo.evento e LEFT JOIN acesso.usuario u ON u.id = e.usuario_id WHERE e.palheta_id = $1 ORDER BY e.ocorrido_em, e.recebido_em, e.id`, id)
 }
 
 // demoRecuperacoes separa o que falta resgatar do ciclo anterior e o que já foi resgatado e segue para o laboratório.
@@ -738,12 +742,14 @@ func validarFichaPapel(d map[string]any) error {
 	if v, ok := d["origem"]; ok && v != "ficha_papel" {
 		return errors.New("origem inválida")
 	}
-	if v, ok := d["agente_id"]; ok {
-		if n, numero := v.(float64); !numero || n <= 0 || n != float64(int64(n)) {
-			return errors.New("agente inválido")
+	for _, k := range []string{"agente_id", "supervisor_id", "responsavel_id"} {
+		if v, ok := d[k]; ok {
+			if n, numero := v.(float64); !numero || n <= 0 || n != float64(int64(n)) {
+				return errors.New("pessoa inválida")
+			}
 		}
 	}
-	for _, k := range []string{"agente", "matricula", "endereco_novo", "observacao"} {
+	for _, k := range []string{"agente", "matricula", "supervisor", "supervisor_matricula", "responsavel", "endereco_novo", "observacao"} {
 		if v, ok := d[k]; ok {
 			if t, texto := v.(string); !texto || len(t) > 240 {
 				return errors.New("campo da ficha inválido")
