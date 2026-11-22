@@ -41,7 +41,7 @@ export default function Arboviroses({ meta }: { meta: MetaAnalise | null }) {
   const mapa = useRef<MLMap | null>(null);
   const aplicados = useRef<string[]>([]);
   const selecionado = useRef<string | null>(null);
-  const [territorio] = useTerritorio();
+  const [territorio, setTerritorio] = useTerritorio();
   const listaMunicipios = useMunicipios();
   const consulta = consultaTerritorio(territorio);
   const ids = idsTerritorio(territorio, listaMunicipios);
@@ -61,6 +61,8 @@ export default function Arboviroses({ meta }: { meta: MetaAnalise | null }) {
   const [res, setRes] = useState<any>(null);
   const [erro, setErro] = useState("");
   const [nomes, setNomes] = useState<Record<string, string>>({});
+  const escolherRef = useRef(escolher);
+  escolherRef.current = escolher;
 
   useEffect(() => {
     const m = new maplibregl.Map({ container: alvo.current!, style: "https://tiles.openfreemap.org/styles/positron", ...vistaInicial(alvo.current!), attributionControl: { compact: true } });
@@ -75,17 +77,19 @@ export default function Arboviroses({ meta }: { meta: MetaAnalise | null }) {
       m.addSource("municipios", { type: "geojson", data: geo, promoteId: "id" });
       m.addLayer({ id: "municipios", type: "fill", source: "municipios", paint: { "fill-color": COR, "fill-opacity": ["case", ["boolean", ["feature-state", "f"], false], 0.88, 0.22] } });
       m.addLayer({ id: "municipios-linha", type: "line", source: "municipios", paint: { "line-color": "#ffffff", "line-width": 0.6 } });
-      m.addLayer({ id: "recife-destaque", type: "line", source: "municipios", filter: ["==", ["id"], RECIFE], paint: { "line-color": "#05234b", "line-width": 2 } });
+      m.addLayer({ id: "territorio-destaque", type: "line", source: "municipios", filter: ["==", ["id"], RECIFE], paint: { "line-color": "#05234b", "line-width": 2 } });
       m.addLayer({ id: "municipio-ativo", type: "line", source: "municipios", paint: { "line-color": "#e8590c", "line-width": 2.5, "line-opacity": ["case", ["boolean", ["feature-state", "s"], false], 1, 0] } });
       m.on("mouseenter", "municipios", () => (m.getCanvas().style.cursor = "pointer"));
       m.on("mouseleave", "municipios", () => (m.getCanvas().style.cursor = ""));
-      m.on("click", "municipios", (e) => { const id = e.features?.[0]?.id; if (id) escolher(String(id)); });
+      m.on("click", "municipios", (e) => { const id = e.features?.[0]?.id; if (id) escolherRef.current(String(id)); });
       setPronto(true);
     });
     return () => { ajuste.disconnect(); m.remove(); };
   }, []);
 
   function escolher(id: string) {
+    // Com um único município, o clique troca o território. Em um conjunto, abre o detalhe.
+    if (ids.length === 1) { if (id !== ids[0]) setTerritorio({ modo: "municipios", ids: [id] }); return; }
     const m = mapa.current;
     if (m?.getSource("municipios")) {
       if (selecionado.current) m.setFeatureState({ source: "municipios", id: selecionado.current }, { s: false });
@@ -108,6 +112,7 @@ export default function Arboviroses({ meta }: { meta: MetaAnalise | null }) {
     if (!pronto || !m || !listaMunicipios.length) return;
     const marcados = new Set(ids);
     for (const x of listaMunicipios) m.setFeatureState({ source: "municipios", id: x.ibge }, { f: marcados.has(x.ibge) });
+    m.setFilter("territorio-destaque", territorio.modo === "pe" ? ["==", ["id"], ""] : ["in", ["id"], ["literal", ids]]);
     enquadrarTerritorio(m, consulta, limitesTerritorio(territorio, listaMunicipios));
   }, [pronto, consulta, listaMunicipios]);
 
@@ -132,6 +137,8 @@ export default function Arboviroses({ meta }: { meta: MetaAnalise | null }) {
   const unico = detalhe ?? (ids.length === 1 ? ids[0] : null);
   const m = unico ? res?.valores?.[unico] : null;
   const nomeMun = unico ? nomes[unico] ?? nomeTerritorio : nomeTerritorio;
+  const foco = detalhe ? res?.valores?.[detalhe] : null;
+  const incManchete = detalhe ? foco?.inc : res?.inc_estado, totalManchete = detalhe ? foco?.est : res?.total_est, nomeManchete = detalhe ? nomeMun : nomeTerritorio, qtdManchete = detalhe ? 1 : res?.municipios;
   const semDados = res?.com_dados ? ids.filter((x) => !res.com_dados.includes(x)).length : 0;
   const periodo = res?.data_ini ? rotuloPeriodo(res.se_ini, res.se_fim, res.data_ini, res.data_fim) : "—";
   const atras = res?.data_ini && res?.data_ultima ? Math.round(difDias(res.data_ini, res.data_ultima) / 7) : null;
@@ -165,8 +172,8 @@ export default function Arboviroses({ meta }: { meta: MetaAnalise | null }) {
         </div>
         {erro && <p class="alerta" role="alert">{erro}</p>}
         <section class="manchete" aria-live="polite">
-          <strong>{res?.inc_estado == null ? "—" : num(res.inc_estado)}</strong><span>casos por 100 mil em {nomeTerritorio}</span>
-          <small>{nomeDoenca} · {num(res?.total_est, 0)} {res?.em_consolidacao ? "casos estimados" : "casos"} · {periodo}{res ? ` · ${res.municipios} ${res.municipios === 1 ? "município" : "municípios"}` : ""}</small>
+          <strong>{incManchete == null ? "—" : num(incManchete)}</strong><span>casos por 100 mil em {nomeManchete}</span>
+          <small>{nomeDoenca} · {num(totalManchete, 0)} {res?.em_consolidacao ? "casos estimados" : "casos"} · {periodo}{res ? ` · ${qtdManchete} ${qtdManchete === 1 ? "município" : "municípios"}` : ""}</small>
         </section>
         {semDados > 0 && <p class="aviso-cobertura">{semDados} {semDados === 1 ? "município selecionado não tem" : "municípios selecionados não têm"} dados nesta semana.</p>}
         <p class="sub"><strong>Em consolidação.</strong> Destacamos as oito semanas mais recentes da base porque ainda podem receber notificações atrasadas e ter as estimativas revisadas. O InfoDengue também pode atualizar semanas anteriores.</p>
