@@ -52,7 +52,7 @@ Plano de 21/11/2026. Ele organiza o histórico da GEVACZ e a passagem do trabalh
 
 ### Estado no banco
 
-O schema `vig` é versionado pelas migrações `036` a `047`. Após a O15, contém 72 ciclos, 2.871 armadilhas e locais, 152.515 palhetas e visitas, 143.375 leituras e 723 pessoas. Há 5.710 palhetas recuperadas: 4.700 têm leitura e ficam fora dos indicadores; 1.010 não têm leitura. A visão `vig.palheta_indicador` contém 138.675 palhetas examinadas, e `stg.pendencia` ficou vazia.
+O schema `vig` é versionado pelas migrações `036` a `048`. Após a O15 e a O16, contém 72 ciclos, 2.871 armadilhas com seus locais, 379 pontos de EDL com seus locais, 1.430 EDLs agregadas, 152.515 palhetas e visitas, 143.375 leituras e 723 pessoas. Há 5.710 palhetas recuperadas: 4.700 têm leitura e ficam fora dos indicadores; 1.010 não têm leitura. A visão `vig.palheta_indicador` contém 138.675 palhetas examinadas, e `stg.pendencia` ficou vazia.
 
 A execução `vig.processamento.id = 207` terminou com sucesso na versão `11d84f5`. O backup lógico `base/ovitrampas/backup_o15_11d84f5_20261122.dump` foi restaurado em uma base temporária e conferido antes da carga; o arquivo permanece fora do Git.
 
@@ -62,12 +62,12 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 
 ### Relação com o plano de Pernambuco
 
-- As tarefas T30 a T32 estão concluídas, e as migrações deste plano ocupam a faixa `035` a `047`.
+- As tarefas T30 a T32 estão concluídas, e as migrações deste plano ocupam a faixa `035` a `048`.
 - As frentes são independentes. Este plano não depende da T13 nem da carga histórica de Pernambuco (T18 e T19).
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Novas cargas históricas de Pernambuco ou de leituras de ovos exigem pedido explícito.
 
-**Próximo passo:** aplicar a migração 048 e carregar as EDLs (O16), **somente com autorização explícita**. O ensaio da importação passou. A O15 foi concluída com autorização explícita. Migrações novas começam na `048`.
+**Próximo passo:** O17, primeira tarefa da fase de processamento. As cargas O15 e O16 foram concluídas com autorização. A O15 foi concluída com autorização explícita. Migrações novas começam na `049`.
 
 ## 4. Regras de dados
 
@@ -291,7 +291,23 @@ O módulo `aedes.gevacz_edl` e o deployment `gevacz-edl/manual-edl` fazem a impo
 - A data de instalação só é usada quando está na planilha. A data de ativação fica vazia até haver fonte confirmada.
 - O nome do local pode conter o nome de uma pessoa, como em comércios pequenos. Por isso, nome e endereço não vão para painéis abertos.
 
-**Ensaio de 22/11/2026**, com a migração 048 aplicada dentro de uma transação desfeita: 379 pontos, 379 instalações e 379 locais, sendo 367 com posição e 1.430 EDLs. A segunda gravação não alterou os totais, e o banco voltou ao estado anterior.
+**Carga de 22/11/2026**, autorizada por Jader Santos: execução `vig.processamento.id = 221`, na versão `27ec8c3`, pelo deployment `gevacz-edl/manual-edl`.
+
+| Conferência | Resultado |
+|---|---:|
+| Pontos e instalações | 379 |
+| EDLs agregadas | 1.430 |
+| Ponto estratégico | 148 pontos, 696 EDLs |
+| Outros equipamentos | 88 pontos, 418 EDLs |
+| Unidades de saúde e apoio | 71 pontos, 168 EDLs |
+| Demais unidades de saúde | 72 pontos, 148 EDLs |
+| Posição: alta, média e baixa | 132, 214 e 21 |
+| Sem posição | 12 |
+| Ovitrampas, palhetas e leituras | Sem alteração |
+
+- O backup `base/ovitrampas/backup_o16_4464946_20261122.dump` foi feito antes da carga e restaurado em uma base temporária, com as 80 tabelas nas mesmas contagens.
+- O ensaio anterior e o ensaio repetido depois da carga mantiveram os totais, sem duplicar pontos.
+- Sem visitas importadas, os 379 pontos aparecem com manutenção **“sem registro”**, nunca como atrasados.
 
 ### Pessoas
 
@@ -556,7 +572,7 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 | O14 | Conciliar com os consolidados | `analise/gevacz-conciliacao` | Concluída: 1.239 das 1.243 diferenças com causa provável, das quais 1.159 vêm da decisão sobre recuperadas |
 | O41 | Orquestrar o ETL completo no Prefect | `feat/gevacz-etl` | Concluída: `gevacz-etl/manual` ensaia e desfaz por padrão, repete sem duplicar e preserva decisões manuais |
 | O15 | **Carregar as leituras pelo ETL, com autorização** | `feat/gevacz-carga` | Concluída: Prefect `gevacz-etl/manual`, processamento 207 em `sucesso`, 143.375 leituras guardadas, 138.675 nos indicadores, 723 pessoas, zero pendências e procedência na versão `11d84f5`; backup restaurado e conferido antes da carga |
-| O16 | Importar as EDLs | `feat/gevacz-edls` | Ensaio aprovado: 379 pontos ativos, 358 ligados ao shapefile, 367 com posição e 21 ligações a conferir; falta a carga autorizada. Importar pontos com quantidade agregada de referência, sem criar unidades artificiais nem inventar datas |
+| O16 | Importar as EDLs | `feat/gevacz-edls` | Concluída: processamento 221 em `sucesso`, 379 pontos, 1.430 EDLs, 358 ligados ao shapefile, 367 com posição e 21 ligações a conferir. Pontos com quantidade agregada de referência, sem criar unidades artificiais nem inventar datas |
 
 ### Fase 3. Processamento
 
