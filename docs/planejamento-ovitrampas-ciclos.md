@@ -65,7 +65,7 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Nenhuma carga de Pernambuco ou de leituras de ovos deve começar sem pedido explícito.
 
-**Próximo passo:** O11, implementar a correção de datas. As tarefas O01 a O10 e O38 a O40 estão concluídas.
+**Próximo passo:** O12, implementar o mapeamento de status. As tarefas O01 a O11 e O38 a O40 estão concluídas.
 
 ## 4. Regras de dados
 
@@ -123,14 +123,21 @@ Fora do shapefile, a posição é validada pela rua do endereço, pelo bairro e 
 - Situação inicial: 60 ciclos históricos, 9 aguardando dados (13 a 21 de 2026) e 3 planejados (22 a 24 de 2026).
 - Para cada data, testar o mesmo dia e mês no ano anterior, atual e seguinte, e escolher o mais próximo da referência.
 
-| Resultado em 100.673 datas de 2024 e 2025 | Quantidade |
-|---|---:|
-| Ano corrigido | 11.029 |
-| Até 20 dias da referência: aceitar | 99.555 |
-| De 21 a 30 dias: aceitar com alerta | 592 |
-| Acima de 30 dias: revisão humana | 526 |
+| Resultado em 131.178 datas de 2024 a 2026 | Quantidade | Tratamento |
+|---|---:|---|
+| Até 20 dias da referência | 129.882 | Aceita |
+| De 21 a 30 dias | 673 | Aceita com alerta |
+| Palheta recuperada, até 120 dias depois | 449 | Aceita com alerta |
+| Demais casos | 174 | Revisão humana, fora das análises |
 
-Coletas de janeiro nos últimos ciclos pertencem legitimamente ao ano seguinte.
+O ano foi corrigido em **11.029** datas: 4.015 em 2024 e 7.014 em 2025. Em 2026, nenhuma.
+
+- Coletas de janeiro nos últimos ciclos pertencem legitimamente ao ano seguinte.
+- Recuperação tardia não é erro: das 590 datas a mais de 30 dias, 467 eram palhetas recuperadas.
+- **Mês errado e inversão de dia e mês não são corrigidos automaticamente**, porque quase qualquer data encontraria um ciclo compatível.
+- Texto só é aceito no formato dia/mês, como `16/;12`. Das 41 datas em texto, 8 foram aproveitadas.
+- A data em revisão não entra nas análises, mas o original e a sugestão ficam guardados.
+- Em 2026, 819 etapas do fluxo estão fora de ordem. Elas geram alerta e não são alteradas.
 
 ### Status
 
@@ -402,7 +409,7 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 |---|---|---|---|
 | O40 | **Subir os arquivos históricos da GEVACZ para o object storage** | `feat/gevacz-bronze` | Concluída: 961 arquivos e 709 conteúdos únicos, em área privada, com manifesto, hash e releitura |
 | O10 | Implementar leitores e normalização de IDs e coordenadas | `feat/gevacz-leitores` | Concluída: leem do RustFS e reproduzem 2.871 armadilhas, 3.149 códigos, 130.168 leituras e 2.871 posições em simulação |
-| O11 | Implementar a correção de datas | `feat/gevacz-datas` | Resultado confere com a seção 4, com original preservado |
+| O11 | Implementar a correção de datas | `feat/gevacz-datas` | Concluída: 131.178 datas tratadas em simulação, 99,87% utilizáveis e original preservado |
 | O12 | Implementar o mapeamento de status | `feat/gevacz-status` | Todo status tem destino ou pendência |
 | O13 | Criar a simulação de importação | `feat/gevacz-simulacao` | Relatório completo sem gravar em tabelas finais |
 | O14 | Conciliar com os consolidados | `analise/gevacz-conciliacao` | Diferenças explicadas por bairro e ciclo |
