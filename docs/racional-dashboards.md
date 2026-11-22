@@ -351,6 +351,7 @@ Um painel só é concluído quando:
 | V31 | Três visões territoriais: Malha hexagonal (onde está o foco), Distritos (qual gestão, abrindo seus bairros) e Bairros (os 94 da cidade, sem filtro). A preferência antiga abre em Distritos | Cada visão responde a uma pergunta |
 | V32 | Com distrito aberto, o mapa de calor avisa quantos bairros têm leitura no ciclo, sem explicar a causa | Recorte declarado (apostila 5.3.2) |
 | V33 | InfoDengue e Abastecimento têm cores centralizadas e medidas, com ΔE ≥ 8 entre classes vizinhas em visão normal e nos três tipos de daltonismo. As quebras não mudaram | O48, teste em `medir-paletas` |
+| V34 | EDLs filtram o mapa por tipo de local, sem alterar os números da página. Operação mostra palhetas examinadas e fora do cálculo por ciclo, para perda de amostra não parecer queda de ovos | O57 e O58 |
 | V29 | Título afirma o achado sem causa não comprovada. A ação fica em recomendação separada, pois a Big Idea completa exige uma causa que os dados não sustentam | Knaflic (2015), apostila 5.3 e ED2 aula 2 |
 | V21 | Prioridade por dois ciclos 25% acima da própria média recente | Marca 6,7% dos bairros, e 51,9% seguem altos, contra 29,4% sem filtro |
 | V22 | Visão Geral em quatro atos: conclusão, evidência, objeção e ação | Apostila 5.3.1 |

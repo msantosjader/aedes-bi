@@ -41,9 +41,9 @@ export function useValoresOvt(ciclo: number | null | undefined, nivel: NivelOvt)
 }
 
 export type MapaExterno = { nome: string; sufixo: string; escala: { readonly quebras: readonly number[]; readonly cores: readonly string[] }; rotuloHachura: string; rotuloClasse?: string; valores: Record<string, { valor: number | null; pontos: number; edls: number; nome?: string | null }> };
-type Props = { raio?: number; externo?: MapaExterno | null; pontosIniciais?: Partial<EstadoPontos>; cicloId: number | null; indicador?: Indicador; titulo: string; foco?: { id: number | string; nivel?: string } | null; onLimparFoco?: () => void; onSelecionar?: (u: UnidadeSelecionada) => void; comPontos?: boolean };
+type Props = { categoriaEdl?: string | null; raio?: number; externo?: MapaExterno | null; pontosIniciais?: Partial<EstadoPontos>; cicloId: number | null; indicador?: Indicador; titulo: string; foco?: { id: number | string; nivel?: string } | null; onLimparFoco?: () => void; onSelecionar?: (u: UnidadeSelecionada) => void; comPontos?: boolean };
 
-export default function MapaOvt({ raio, externo, pontosIniciais, cicloId, indicador = "ido", titulo, foco, onLimparFoco, onSelecionar, comPontos }: Props) {
+export default function MapaOvt({ categoriaEdl = null, raio, externo, pontosIniciais, cicloId, indicador = "ido", titulo, foco, onLimparFoco, onSelecionar, comPontos }: Props) {
   const alvo = useRef<HTMLDivElement>(null);
   const mapa = useRef<MLMap | null>(null);
   const geo = useRef<{ distritos: any[]; bairros: any[] }>({ distritos: [], bairros: [] });
@@ -79,6 +79,7 @@ export default function MapaOvt({ raio, externo, pontosIniciais, cicloId, indica
   const raioAtual = useRef(raio);
   raioAtual.current = raio;
   const [dadosPontos, setDadosPontos] = useState(0);
+  const edlVisiveis = () => { const e = brutos.current.edl; return e && categoriaEdl ? { ...e, features: e.features.filter((f: any) => f.properties.categoria === categoriaEdl) } : e; };
 
   function fecharPopup() {
     popup.current?.remove();
@@ -250,16 +251,18 @@ export default function MapaOvt({ raio, externo, pontosIniciais, cicloId, indica
     const emRaio = raio !== undefined && pontos.ovt && pontos.edl && !!brutos.current.ovt && !!brutos.current.edl;
     mostrarModoRaio(m, emRaio);
     if (raio !== undefined) {
-      desenharAcao(m, pontos.acao && pontos.edl && brutos.current.edl ? brutos.current.edl.features.map((f: any) => f.geometry.coordinates) : null, raio);
+      desenharAcao(m, pontos.acao && pontos.edl && brutos.current.edl ? edlVisiveis().features.map((f: any) => f.geometry.coordinates) : null, raio);
       pintarRaio(m, raio);
     } else desenharAcao(m, pontos.acao ? centro.current : null);
-  }, [pronto, pontos, comPontos, raio, dadosPontos]);
+  }, [pronto, pontos, comPontos, raio, dadosPontos, categoriaEdl]);
 
   useEffect(() => {
     const m = mapa.current;
     if (!pronto || !m || raio === undefined || !brutos.current.ovt || !brutos.current.edl) return;
-    (m.getSource("ovt-raio") as maplibregl.GeoJSONSource).setData(comDistanciaEdl(brutos.current.ovt, brutos.current.edl));
-  }, [pronto, dadosPontos]);
+    const edl = edlVisiveis();
+    (m.getSource("edl") as maplibregl.GeoJSONSource).setData(edl);
+    (m.getSource("ovt-raio") as maplibregl.GeoJSONSource).setData(comDistanciaEdl(brutos.current.ovt, edl));
+  }, [pronto, dadosPontos, categoriaEdl]);
 
   const ind = externo ? { nome: externo.nome, escala: externo.escala, sufixo: externo.rotuloClasse ?? "" } : INDICADORES[indicador];
   return <section class="cartao vig-mapa" aria-label={`Mapa de ${ind.nome}`}>

@@ -46,9 +46,9 @@ docker compose build app && docker compose up -d --no-deps app
 | C13 | Escala do InfoDengue | C00 | Concluído |
 | C14 | Escala do Abastecimento | C00 | Concluído |
 | C15 | Aviso de cobertura parcial do distrito | C05 | Concluído |
-| C16 | Remover seletor de ciclo do mapa de EDLs | C06 | A fazer |
-| C17 | Filtro de categoria das EDLs | C16 | A fazer |
-| C18 | Gráfico de leituras válidas e ausentes | C00 | A fazer |
+| C16 | Remover seletor de ciclo do mapa de EDLs | C06 | Concluído |
+| C17 | Filtro de categoria das EDLs | C16 | Concluído |
+| C18 | Gráfico de leituras válidas e ausentes | C00 | Concluído |
 
 ## Cartões
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api, dataBR, num } from "./api";
 import GraficoLinhas from "./GraficoLinhas";
 import Kpi from "./Kpi";
-import { ETAPAS, etapaMaisLenta, pendenciasOperacao, subtituloOperacao, tituloOperacao, type FluxoOvt, type ResumoOperacao } from "./narrativa";
+import { tituloLeituras, type LeituraCiclo, ETAPAS, etapaMaisLenta, pendenciasOperacao, subtituloOperacao, tituloOperacao, type FluxoOvt, type ResumoOperacao } from "./narrativa";
 
 const fx1 = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const dia = (v: number | null | undefined) => (v === null || v === undefined ? "—" : Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 }));
@@ -64,6 +64,22 @@ function SerieTempo({ r }: { r: ResumoOperacao }) {
   </section>;
 }
 
+const PARTES: [keyof LeituraCiclo, string, string][] = [["examinadas", "Examinadas", "var(--destaque)"], ["recuperadas", "Recuperadas", "#f0a468"], ["sem_acesso", "Sem acesso", "#b13f0c"], ["extraviadas", "Extraviadas", "#5b3a8c"], ["sem_informacao", "Sem informação", "#acb0b6"]];
+
+/** Mostra quanto do ciclo entrou no cálculo, para variação de esforço não parecer variação de ovos. */
+function Leituras() {
+  const [s, setS] = useState<LeituraCiclo[]>([]);
+  useEffect(() => { let vivo = true; api<LeituraCiclo[]>("/api/v1/operacao/leituras").then((x) => { if (vivo) setS(x); }).catch(() => { if (vivo) setS([]); }); return () => { vivo = false; }; }, []);
+  if (!s.length) return null;
+  const max = Math.max(...s.map((x) => x.palhetas));
+  return <section class="cartao op-leituras" aria-label="Leituras válidas e ausentes">
+    <h2>{tituloLeituras(s)}</h2><small>Palhetas por ciclo, últimos {s.length} ciclos. Perda de amostra não indica queda de infestação</small>
+    <ul class="legenda-classes em-linha">{PARTES.map(([k, n, c]) => <li key={k}><i style={{ background: c }} />{n}</li>)}</ul>
+    <div class="op-colunas" role="img" aria-label={tituloLeituras(s)}>{s.map((x) => <div key={x.ciclo_id} title={`Ciclo ${x.ciclo} de ${x.ano}: ${PARTES.map(([k, n]) => `${n} ${num(x[k] as number, 0)}`).join(", ")}`}><span style={{ height: `${(x.palhetas * 100) / max}%` }}>{[...PARTES].reverse().map(([k, , c]) => Number(x[k]) > 0 && <i key={k} style={{ flexGrow: Number(x[k]), background: c }} />)}</span><small>{x.ciclo}</small></div>)}</div>
+    <details class="tabela-alt"><summary>Ver dados em tabela</summary><div class="rolavel" tabIndex={0} role="region" aria-label="Palhetas por ciclo"><table><caption class="sr-only">Palhetas por ciclo e situação</caption><thead><tr><th scope="col">Ciclo</th><th scope="col" class="n">Total</th>{PARTES.map(([k, n]) => <th key={k} scope="col" class="n">{n}</th>)}</tr></thead><tbody>{[...s].reverse().map((x) => <tr key={x.ciclo_id}><td>{x.ciclo}/{x.ano}</td><td class="n">{num(x.palhetas, 0)}</td>{PARTES.map(([k]) => <td key={k} class="n">{num(x[k] as number, 0)}</td>)}</tr>)}</tbody></table></div></details>
+  </section>;
+}
+
 /** Painel operacional: o que falta, onde demora e onde se perde. */
 export default function Operacao() {
   const [cicloId, setCicloId] = useState<number | null>(null);
@@ -104,6 +120,7 @@ export default function Operacao() {
       </div>
       {temFluxo ? <div class="op-corpo"><Etapas m={m} /><TabelaDistritos r={r} /></div> : <p class="aviso-cobertura">Este ciclo não tem datas de apoio, laboratório, leitura ou envio. Por isso, só as perdas podem ser analisadas.</p>}
       <div class="op-duas"><Perdas r={r} /><SerieTempo r={r} /></div>
+      <Leituras />
       <section class="cartao" aria-label="O que fazer"><h2>O que fazer com isso</h2><ul class="vig-lista">
         {r.sem_dados.length > 0 && <li><b>Primeiro:</b> obter e importar as planilhas dos ciclos sem leitura. Sem elas, os painéis mostram uma situação antiga.</li>}
         {temFluxo && etapaMaisLenta(m) && <li><b>Fluxo:</b> verificar com os distritos mais lentos a etapa “{etapaMaisLenta(m)!.nome.toLowerCase()}”.</li>}
