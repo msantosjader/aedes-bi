@@ -331,3 +331,13 @@ A linha do tempo e o botão **Tudo** começam onde os dados da cidade selecionad
 
 O cálculo é dinâmico: novos dados ou novas cidades ajustam o início sem mudar código. Dados anteriores, como as leituras de chuva de 2020 a 2023, continuam guardados e só deixam de aparecer na linha do tempo.
 
+## Análise: abastecimento crítico e ovitrampas (22/11/2026)
+
+Hipótese: períodos críticos, com dias seguidos sem água ou pouquíssimo abastecimento, acompanham IPO e IDV maiores no mesmo local.
+
+**Método:** calendário da Compesa de 12/2023 a 11/2026, levado a 73 bairros e a 204 hexágonos pelo peso de economias e área. Janelas de 14 e 30 dias antes da instalação e de exposição. Indicadores: maior sequência sem água, parcela de economias com 7 ou 14 dias seguidos, dias sem água, dias com menos de 2 h e horas por dia. A comparação retira o padrão fixo de cada território e o efeito de cada ciclo. Correlação de Spearman, com intervalo por reamostragem de territórios.
+
+**Resultado:** nos 42 testes por hexágono (10.768 hexágono-ciclos com ao menos 5 palhetas), nenhuma correlação passou de 0,05 em valor absoluto. Quatro tiveram intervalo fora do zero, o que é compatível com acaso em tantos testes. Por bairro, o resultado foi igual. A correlação de 0,54 na média da cidade não se repete no local, por isso não deve virar aviso.
+
+**Limites:** o dado é o calendário programado, e não a falta real de água. Eventos críticos são raros (cerca de 1% a 2% dos hexágono-ciclos com a maioria das economias em 7 dias ou mais). O IPO é saturado, perto de 98%. A chuva, usada como controle, também não mostrou sinal local, porque varia pouco entre hexágonos no mesmo ciclo. A análise não prova ausência de efeito.
+
