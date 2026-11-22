@@ -2,8 +2,11 @@ import maplibregl, { type Map as MLMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, num } from "./api";
-import { abrirGrupo, adicionarPontos, CATEGORIA, desenharAcao, mostrarPontos, pontoEm, SITUACAO as SITUACAO_PONTO, type TipoPonto } from "./camadasPontos";
+import { abrirGrupo, adicionarPontos, CATEGORIA, comDistanciaEdl, desenharAcao, mostrarModoRaio, mostrarPontos, pintarRaio, pontoEm, SITUACAO as SITUACAO_PONTO, type TipoPonto } from "./camadasPontos";
+import { adicionarDestaqueDistrito, atualizarDestaqueDistrito } from "./camadasDistrito";
 import { useVisual } from "./estado";
+import { ControleEnquadrar } from "./mapaBase";
+import { carregarNomesHexagono, nomeHexagono } from "./hexagonos";
 import SeletorPontos, { type EstadoPontos } from "./SeletorPontos";
 import SeletorVisual from "./SeletorVisual";
 import { AMOSTRA_MINIMA, COR_SEM_DADO, expressaoClasses, INDICADORES, rotulosEscala, type Indicador } from "./visual";
@@ -38,13 +41,15 @@ export function useValoresOvt(ciclo: number | null | undefined, nivel: NivelOvt)
 }
 
 export type MapaExterno = { nome: string; sufixo: string; escala: { readonly quebras: readonly number[]; readonly cores: readonly string[] }; rotuloHachura: string; rotuloClasse?: string; valores: Record<string, { valor: number | null; pontos: number; edls: number; nome?: string | null }> };
-type Props = { externo?: MapaExterno | null; pontosIniciais?: Partial<EstadoPontos>; cicloId: number | null; indicador?: Indicador; titulo: string; foco?: { id: number | string } | null; onLimparFoco?: () => void; onSelecionar?: (u: UnidadeSelecionada) => void; comPontos?: boolean };
+type Props = { raio?: number; externo?: MapaExterno | null; pontosIniciais?: Partial<EstadoPontos>; cicloId: number | null; indicador?: Indicador; titulo: string; foco?: { id: number | string; nivel?: string } | null; onLimparFoco?: () => void; onSelecionar?: (u: UnidadeSelecionada) => void; comPontos?: boolean };
 
-export default function MapaOvt({ externo, pontosIniciais, cicloId, indicador = "ido", titulo, foco, onLimparFoco, onSelecionar, comPontos }: Props) {
+export default function MapaOvt({ raio, externo, pontosIniciais, cicloId, indicador = "ido", titulo, foco, onLimparFoco, onSelecionar, comPontos }: Props) {
   const alvo = useRef<HTMLDivElement>(null);
   const mapa = useRef<MLMap | null>(null);
   const geo = useRef<{ distritos: any[]; bairros: any[] }>({ distritos: [], bairros: [] });
   const [pronto, setPronto] = useState(false);
+  useEffect(() => { carregarNomesHexagono(); }, []);
+  const ultimoEnquadramento = useRef<[[number, number], [number, number]] | null>(null);
   const { visual, distrito, setDistrito } = useVisual();
   const nivel: NivelOvt = visual === "hexagonos" ? "hexagono" : distrito ? "bairro" : "distrito";
   const valores = useValoresOvt(cicloId, nivel);
@@ -54,6 +59,10 @@ export default function MapaOvt({ externo, pontosIniciais, cicloId, indicador = 
   indicadorAtual.current = indicador;
   const selecionar = useRef(onSelecionar);
   selecionar.current = onSelecionar;
+  const distritoAtual = useRef(distrito);
+  distritoAtual.current = distrito;
+  const limparFoco = useRef(onLimparFoco);
+  limparFoco.current = onLimparFoco;
   const nivelAtual = useRef(nivel);
   nivelAtual.current = nivel;
   const popup = useRef<maplibregl.Popup | null>(null);
@@ -66,6 +75,10 @@ export default function MapaOvt({ externo, pontosIniciais, cicloId, indicador = 
   const [totalPontos, setTotalPontos] = useState<{ ovt: number | null; edl: number | null }>({ ovt: null, edl: null });
   const carregados = useRef<Record<TipoPonto, boolean>>({ ovt: false, edl: false });
   const centro = useRef<[number, number] | null>(null);
+  const brutos = useRef<{ ovt?: any; edl?: any }>({});
+  const raioAtual = useRef(raio);
+  raioAtual.current = raio;
+  const [dadosPontos, setDadosPontos] = useState(0);
 
   function fecharPopup() {
     popup.current?.remove();
@@ -86,19 +99,23 @@ export default function MapaOvt({ externo, pontosIniciais, cicloId, indicador = 
 
   function abrirPonto(m: MLMap, f: any) {
     const p = f.properties, c = f.geometry.coordinates as [number, number];
-    const linhas: [string, string][] = f.source === "ovt"
-      ? [["strong", `Ovitrampa ${p.id}`], ["div", p.situacao ? SITUACAO_PONTO[p.situacao] ?? p.situacao : "Sem leitura"], ["small", `${p.bairro} · ${p.distrito}`], ...(p.ciclo ? [["small", `Último ciclo: ${p.ciclo} de ${p.ano}`] as [string, string]] : [])]
+    const linhas: [string, string][] = f.source === "ovt" || f.source === "ovt-raio"
+      ? [["strong", `Ovitrampa ${p.id}`], ["div", p.situacao ? SITUACAO_PONTO[p.situacao] ?? p.situacao : "Sem leitura"], ["small", `${p.bairro} · ${p.distrito}`], ...(p.ciclo ? [["small", `Último ciclo: ${p.ciclo} de ${p.ano}`] as [string, string]] : []), ...(p.d_edl != null ? [["small", `EDL mais próxima: ${num(p.d_edl, 0)} m`] as [string, string]] : [])]
       : [["strong", "Estação disseminadora"], ["div", CATEGORIA[p.categoria] ?? p.categoria], ["small", `${p.bairro ?? "Bairro não identificado"} · ${p.distrito}`], ...(p.quantidade != null ? [["small", `${num(p.quantidade, 0)} EDLs de referência`] as [string, string]] : [])];
-    if (pontosAtual.current.acao) linhas.push(["small", "Área de ação: raio de 200 m"]);
+    if (pontosAtual.current.acao && raioAtual.current === undefined) linhas.push(["small", "Área de ação: raio de 200 m"]);
     abrirPopup(m, c, linhas);
     centro.current = c;
-    if (pontosAtual.current.acao) desenharAcao(m, c);
+    if (pontosAtual.current.acao && raioAtual.current === undefined) desenharAcao(m, c);
   }
 
   useEffect(() => {
     const m = new maplibregl.Map({ container: alvo.current!, style: "https://tiles.openfreemap.org/styles/positron", bounds: LIMITES, fitBoundsOptions: { padding: enquadramento(alvo.current!) }, attributionControl: { compact: true } });
     mapa.current = m;
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    m.addControl(new ControleEnquadrar(() => {
+      const l = ultimoEnquadramento.current ?? LIMITES;
+      m.fitBounds(l, { padding: enquadramento(m.getContainer()), duration: 400, maxZoom: 14 });
+    }), "top-right");
     // Sem o mapa de fundo, os dados continuam legíveis sobre um fundo neutro.
     let reserva = false;
     m.on("error", () => { if (!reserva && !m.loaded() && !m.getStyle()?.layers?.length) { reserva = true; m.setStyle({ version: 8, glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf", sources: {}, layers: [{ id: "fundo", type: "background", paint: { "background-color": "#eef1f4" } }] }); } });
@@ -115,11 +132,13 @@ export default function MapaOvt({ externo, pontosIniciais, cicloId, indicador = 
       const hachura = { "fill-pattern": "amostra", "fill-opacity": ["case", ["boolean", ["feature-state", "b"], false], 0.8, 0] } as any;
       m.addLayer({ id: "vig-grade", type: "fill", source: "grade", "source-layer": "grade", layout: { visibility: "none" }, paint: { ...fill, "fill-outline-color": "rgba(255,255,255,.35)" } });
       m.addLayer({ id: "vig-grade-h", type: "fill", source: "grade", "source-layer": "grade", layout: { visibility: "none" }, paint: hachura });
+      m.addLayer({ id: "vig-grade-sel", type: "line", source: "grade", "source-layer": "grade", filter: ["==", ["id"], -1], paint: { "line-color": "#05234b", "line-width": 3 } });
       m.addLayer({ id: "vig-distritos", type: "fill", source: "distritos", layout: { visibility: "none" }, paint: fill });
       m.addLayer({ id: "vig-bairros", type: "fill", source: "bairros", layout: { visibility: "none" }, paint: fill });
       m.addLayer({ id: "vig-bairros-h", type: "fill", source: "bairros", layout: { visibility: "none" }, paint: hachura });
       m.addLayer({ id: "vig-bairros-l", type: "line", source: "bairros", layout: { visibility: "none" }, paint: { "line-color": ["case", ["boolean", ["feature-state", "s"], false], "#05234b", "#ffffff"], "line-width": ["case", ["boolean", ["feature-state", "s"], false], 3, 0.8] } });
       m.addLayer({ id: "vig-distritos-l", type: "line", source: "distritos", paint: { "line-color": ["case", ["boolean", ["feature-state", "s"], false], "#05234b", "#05234b"], "line-width": ["case", ["boolean", ["feature-state", "s"], false], 3.5, 1.3] } });
+      adicionarDestaqueDistrito(m, "distritos");
       adicionarPontos(m);
       for (const l of CAMADAS) {
         m.on("mouseenter", l, () => (m.getCanvas().style.cursor = "pointer"));
@@ -130,24 +149,28 @@ export default function MapaOvt({ externo, pontosIniciais, cicloId, indicador = 
         if (ponto) { if ((ponto.properties as any).cluster) abrirGrupo(m, ponto).catch(() => {}); else abrirPonto(m, ponto); return; }
         const ativas = CAMADAS.filter((l) => m.getLayoutProperty(l, "visibility") === "visible");
         const f = ativas.length ? m.queryRenderedFeatures(e.point, { layers: ativas })[0] : null;
-        if (!f) { fecharPopup(); return; }
+        if (!f) { fecharPopup(); if (distritoAtual.current) { limparFoco.current?.(); setDistrito(null); } return; }
         const p: any = f.properties, id = Number(f.id);
         if (f.layer.id === "vig-distritos") { fecharPopup(); selecionar.current?.({ nivel: "distrito", id, nome: String(p.nome) }); setDistrito({ id, nome: String(p.nome) }); return; }
         const ex = externoAtual.current;
         if (ex) {
           const u = ex.valores[String(f.id)];
-          const nomeEx = f.layer.id === "vig-grade" ? "Hexágono de 500 m" : String(p.nome);
+          const nomeEx = f.layer.id === "vig-grade" ? nomeHexagono(id) : String(p.nome);
           abrirPopup(m, e.lngLat, [["strong", nomeEx], ["div", u?.edls ? `${num(u.edls, 0)} EDLs em ${num(u.pontos, 0)} ${u.pontos === 1 ? "ponto" : "pontos"}` : "Sem EDL cadastrada"], ...(u?.edls ? [["small", `${num(u.valor)} ${ex.sufixo}`] as [string, string]] : [])]);
           return;
         }
         const v = valoresAtual.current[String(f.id)], ind = INDICADORES[indicadorAtual.current], valor = v?.[indicadorAtual.current];
-        const nome = f.layer.id === "vig-grade" ? "Hexágono de 500 m" : String(p.nome);
+        const nome = f.layer.id === "vig-grade" ? nomeHexagono(id) : String(p.nome);
         abrirPopup(m, e.lngLat, [["strong", nome], ["div", valor == null ? "Sem armadilha ou sem leitura" : `${ind.nome} ${num(valor)}${ind.sufixo}`], ...(v ? [["small", `n = ${num(v.n, 0)} examinadas · ${SITUACAO[v.situacao] ?? ""}`] as [string, string]] : [])]);
         selecionar.current?.({ nivel: f.layer.id === "vig-grade" ? "hexagono" : "bairro", id, nome });
       });
       setPronto(true);
     });
-    const ajuste = new ResizeObserver(() => m.resize());
+    // O layout pode mudar durante a animação. Sem refazer o enquadramento, o distrito abre pequeno.
+    const ajuste = new ResizeObserver(() => {
+      m.resize();
+      if (ultimoEnquadramento.current) m.fitBounds(ultimoEnquadramento.current, { padding: enquadramento(m.getContainer()), duration: 0, maxZoom: 14 });
+    });
     ajuste.observe(alvo.current!);
     return () => { ajuste.disconnect(); m.remove(); };
   }, []);
@@ -156,12 +179,14 @@ export default function MapaOvt({ externo, pontosIniciais, cicloId, indicador = 
     const m = mapa.current;
     if (!pronto || !m) return;
     const ver = (l: string, v: boolean) => m.setLayoutProperty(l, "visibility", v ? "visible" : "none");
-    ver("vig-grade", nivel === "hexagono"); ver("vig-grade-h", nivel === "hexagono"); ver("vig-distritos", nivel === "distrito");
+    ver("vig-grade", nivel === "hexagono"); ver("vig-grade-h", nivel === "hexagono"); ver("vig-distritos", nivel !== "hexagono");
     ver("vig-bairros", nivel === "bairro"); ver("vig-bairros-h", nivel === "bairro"); ver("vig-bairros-l", nivel === "bairro");
     const filtro: any = distrito ? ["==", ["get", "distrito_id"], distrito.id] : null;
     for (const l of ["vig-bairros", "vig-bairros-h", "vig-bairros-l"]) m.setFilter(l, filtro);
+    atualizarDestaqueDistrito(m, "vig-distritos", nivel !== "hexagono", nivel === "bairro" && distrito ? distrito.id : null);
     fecharPopup();
     const limites = nivel === "bairro" && distrito ? limitesDe(geo.current.bairros.filter((f) => f.properties.distrito_id === distrito.id)) : LIMITES;
+    ultimoEnquadramento.current = limites;
     if (limites) m.fitBounds(limites, { padding: enquadramento(m.getContainer()), duration: 400, maxZoom: 14 });
   }, [pronto, nivel, distrito?.id]);
 
@@ -169,7 +194,7 @@ export default function MapaOvt({ externo, pontosIniciais, cicloId, indicador = 
     const m = mapa.current;
     if (!pronto || !m || (!valores && !externo)) return;
     const escala = expressaoClasses(externo?.escala ?? INDICADORES[indicador].escala);
-    for (const l of CAMADAS) m.setPaintProperty(l, "fill-color", escala);
+    for (const l of CAMADAS) if (l !== "vig-distritos" || nivel === "distrito") m.setPaintProperty(l, "fill-color", escala);
     // Sem EDL é comum nos hexágonos, então a hachura fica leve para não dominar o mapa.
     const forca = externo ? 0.22 : 0.8;
     for (const l of ["vig-grade-h", "vig-bairros-h"]) m.setPaintProperty(l, "fill-opacity", ["case", ["boolean", ["feature-state", "b"], false], forca, 0]);
@@ -197,12 +222,20 @@ export default function MapaOvt({ externo, pontosIniciais, cicloId, indicador = 
   useEffect(() => {
     const m = mapa.current;
     if (!pronto || !m) return;
-    for (const f of geo.current.bairros) m.setFeatureState({ source: "bairros", id: f.id }, { s: String(f.id) === String(foco?.id) });
-    if (!foco || nivel !== "bairro") return;
+    for (const f of geo.current.bairros) m.setFeatureState({ source: "bairros", id: f.id }, { s: foco?.nivel !== "hexagono" && String(f.id) === String(foco?.id) });
+    m.setFilter("vig-grade-sel", ["==", ["id"], nivel === "hexagono" && foco?.nivel === "hexagono" ? Number(foco.id) : -1]);
+    if (!foco || nivel !== "bairro" || foco.nivel === "hexagono") return;
     const f = geo.current.bairros.find((x) => String(x.id) === String(foco.id));
     const l = f ? limitesDe([f]) : null;
+    ultimoEnquadramento.current = l;
     if (l) m.fitBounds(l, { padding: 70, duration: 450, maxZoom: 15 });
-  }, [pronto, foco?.id, nivel]);
+  }, [pronto, foco?.id, foco?.nivel, nivel]);
+
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape" && distritoAtual.current) { fecharPopup(); limparFoco.current?.(); setDistrito(null); } };
+    addEventListener("keydown", tecla);
+    return () => removeEventListener("keydown", tecla);
+  }, []);
 
   useEffect(() => {
     const m = mapa.current;
@@ -211,20 +244,31 @@ export default function MapaOvt({ externo, pontosIniciais, cicloId, indicador = 
       mostrarPontos(m, tipo, pontos[tipo]);
       if (pontos[tipo] && !carregados.current[tipo]) {
         carregados.current[tipo] = true;
-        api<any>(`/geo/${tipo === "ovt" ? "ovitrampas" : "edls"}.json`).then((g) => { (m.getSource(tipo) as maplibregl.GeoJSONSource).setData(g); setTotalPontos((t) => ({ ...t, [tipo]: g.features.length })); }).catch(() => { carregados.current[tipo] = false; });
+        api<any>(`/geo/${tipo === "ovt" ? "ovitrampas" : "edls"}.json`).then((g) => { if (!m.style) return; brutos.current[tipo] = g; (m.getSource(tipo) as maplibregl.GeoJSONSource).setData(g); setTotalPontos((t) => ({ ...t, [tipo]: g.features.length })); setDadosPontos((n) => n + 1); }).catch(() => { carregados.current[tipo] = false; });
       }
     }
-    desenharAcao(m, pontos.acao ? centro.current : null);
-  }, [pronto, pontos, comPontos]);
+    const emRaio = raio !== undefined && pontos.ovt && pontos.edl && !!brutos.current.ovt && !!brutos.current.edl;
+    mostrarModoRaio(m, emRaio);
+    if (raio !== undefined) {
+      desenharAcao(m, pontos.acao && pontos.edl && brutos.current.edl ? brutos.current.edl.features.map((f: any) => f.geometry.coordinates) : null, raio);
+      pintarRaio(m, raio);
+    } else desenharAcao(m, pontos.acao ? centro.current : null);
+  }, [pronto, pontos, comPontos, raio, dadosPontos]);
+
+  useEffect(() => {
+    const m = mapa.current;
+    if (!pronto || !m || raio === undefined || !brutos.current.ovt || !brutos.current.edl) return;
+    (m.getSource("ovt-raio") as maplibregl.GeoJSONSource).setData(comDistanciaEdl(brutos.current.ovt, brutos.current.edl));
+  }, [pronto, dadosPontos]);
 
   const ind = externo ? { nome: externo.nome, escala: externo.escala, sufixo: externo.rotuloClasse ?? "" } : INDICADORES[indicador];
   return <section class="cartao vig-mapa" aria-label={`Mapa de ${ind.nome}`}>
-    <div class="cab"><div><h2>{titulo}</h2><small>{nivel === "hexagono" ? "Hexágonos de 500 m" : distrito ? `Bairros do ${distrito.nome}` : "Distritos. Selecione um para abrir os bairros"}</small></div><SeletorVisual /></div>
-    {visual === "unidades" && distrito && <button type="button" class="vig-voltar" onClick={() => { onLimparFoco?.(); setDistrito(null); }}>‹ Voltar para os distritos</button>}
-    {comPontos && <SeletorPontos valor={pontos} total={totalPontos} onChange={(v) => setPontos(!v.ovt && !v.edl ? { ...v, acao: false } : v)} />}
+    <div class="cab"><div><h2>{titulo}</h2><small>{nivel === "hexagono" ? "Malha hexagonal, 500 m de lado" : distrito ? `Bairros do ${distrito.nome}` : "Distritos. Selecione um para abrir os bairros"}</small></div><SeletorVisual /></div>
+    {comPontos && <SeletorPontos valor={pontos} total={totalPontos} rotuloAcao={raio === undefined ? undefined : `Mostrar raio de ${num(raio, 0)} m`} onChange={(v) => setPontos(!v.ovt && !v.edl ? { ...v, acao: false } : v)} />}
     <div class="vig-mapa-corpo">
       <div ref={alvo} class="mapa" role="application" aria-label={`Mapa de ${ind.nome}. Os valores estão no ranking e nas tabelas desta página.`} />
-      <div class="vig-legenda"><b>{ind.nome}</b><ul class="legenda-classes">{[...rotulosEscala(ind.escala, ind.sufixo)].reverse().map((c) => <li key={c.nome}><i style={{ background: c.cor }} />{c.nome}</li>)}{externo ? <li><i class="sem-dado" />{externo.rotuloHachura}</li> : <><li><i style={{ background: COR_SEM_DADO }} />sem armadilha ou leitura</li>{nivel !== "distrito" && <li><i class="sem-dado" />menos de {AMOSTRA_MINIMA} palhetas</li>}</>}</ul><small>Quebras naturais, classes fixas</small></div>
+      {visual === "unidades" && distrito && <button type="button" class="mapa-voltar" aria-label="Voltar para todos os distritos" onClick={() => { onLimparFoco?.(); setDistrito(null); }}><span aria-hidden="true">‹</span> Todos os distritos <b>· {distrito.nome}</b></button>}
+      <div class="vig-legenda"><b>{ind.nome}</b><ul class="legenda-classes">{[...rotulosEscala(ind.escala, ind.sufixo)].reverse().map((c) => <li key={c.nome}><i style={{ background: c.cor }} />{c.nome}</li>)}{externo ? <li><i class="sem-dado" />{externo.rotuloHachura}</li> : <><li><i style={{ background: COR_SEM_DADO }} />sem armadilha ou leitura</li>{nivel !== "distrito" && <li><i class="sem-dado" />menos de {AMOSTRA_MINIMA} palhetas</li>}</>}</ul>{raio !== undefined && pontos.ovt && pontos.edl && <span class="forma-legenda"><span><i class="forma-ovt" />ovitrampa até {num(raio, 0)} m</span><span><i class="forma-ovt vazada" />ovitrampa mais distante</span></span>}<small>Quebras naturais, classes fixas</small></div>
     </div>
   </section>;
 }

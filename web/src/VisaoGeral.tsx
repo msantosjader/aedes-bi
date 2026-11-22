@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api, dataBR, num } from "./api";
 import { useVisual } from "./estado";
+import GraficoLinhas from "./GraficoLinhas";
 import Kpi from "./Kpi";
 import { ressalvas, subtitulo, titulo, type Prioridade, type ResumoVigilancia } from "./narrativa";
 import MapaOvt, { SITUACAO } from "./MapaOvt";
@@ -8,27 +9,13 @@ import { formatarVariacao } from "./visual";
 
 const fx = (v: number | string | null) => (v === null ? "—" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 function Evolucao({ r }: { r: ResumoVigilancia }) {
-  const L = 760, A = 190, e = 40, d = 92, t = 18, b = 26;
-  const s = r.serie, max = Math.max(...s.map((x) => Number(x.ido ?? 0)), 1) * 1.08;
-  const x = (i: number) => e + (i * (L - e - d)) / Math.max(s.length - 1, 1), y = (v: number) => A - b - (v * (A - t - b)) / max;
-  let caminho = "", aberto = false;
-  s.forEach((p, i) => { if (p.ido === null) { aberto = false; return; } caminho += `${aberto ? "L" : "M"}${x(i).toFixed(1)} ${y(Number(p.ido)).toFixed(1)}`; aberto = true; });
-  const u = s.length - 1, atual = s[u], ano = s.findIndex((p) => p.ano === atual.ano - 1 && p.ciclo === atual.ciclo);
-  const topo = Math.floor(max / 100) * 100;
-  const marcas = [0, topo / 2, topo].filter((v, i, a) => a.indexOf(v) === i);
-  const inicios = s.map((p, i) => ({ p, i })).filter(({ p, i }) => p.ciclo === 1 || i === 0);
-  const m = r.municipio;
+  const s = r.serie, u = s.length - 1, atual = s[u], ano = s.findIndex((p) => p.ano === atual.ano - 1 && p.ciclo === atual.ciclo), m = r.municipio;
   const mensagem = m.variacao_ano_pct === null ? `O IDO do ciclo ${atual.ciclo} de ${atual.ano} foi de ${num(atual.ido)}.` : `O ciclo ${atual.ciclo} ficou ${num(Math.abs(Number(m.variacao_ano_pct)))}% ${Number(m.variacao_ano_pct) < 0 ? "abaixo" : "acima"} do mesmo ciclo de ${atual.ano - 1}.`;
   return <section class="cartao vig-evolucao" aria-label="Evolução do IDO">
-    <h2>{mensagem}</h2><small>IDO de Recife por ciclo, últimos {s.length} ciclos</small>
-    <svg viewBox={`0 0 ${L} ${A}`} role="img" aria-label={`${mensagem} A tabela a seguir traz os valores.`}>
-      {marcas.map((v) => <g key={v}><line x1={e} x2={L - d} y1={y(v)} y2={y(v)} class="grade" /><text x={e - 6} y={y(v) + 4} text-anchor="end">{num(v, 0)}</text></g>)}
-      {inicios.map(({ p, i }) => <text key={i} x={x(i)} y={A - 7} text-anchor="middle">{p.ano}</text>)}
-      <path d={caminho} class="linha" />
-      {s.map((p, i) => p.ido !== null && <circle key={p.id} cx={x(i)} cy={y(Number(p.ido))} r="9" class="alvo"><title>Ciclo {p.ciclo} de {p.ano}: IDO {num(p.ido)}, n = {num(p.examinadas, 0)}</title></circle>)}
-      {ano >= 0 && s[ano].ido !== null && <g class="nota"><circle cx={x(ano)} cy={y(Number(s[ano].ido))} r="4" /><text x={x(ano)} y={y(Number(s[ano].ido)) - 9} text-anchor="middle">{num(s[ano].ido, 0)} em {atual.ano - 1}</text></g>}
-      {atual.ido !== null && <g class="atual"><circle cx={x(u)} cy={y(Number(atual.ido))} r="5" /><text x={x(u) + 9} y={y(Number(atual.ido)) + 4}>{num(atual.ido, 1)}</text></g>}
-    </svg>
+    <h2>{mensagem}</h2><small>IDO de Recife por ciclo, últimos {s.length} ciclos. Passe o mouse para ler os valores</small>
+    <GraficoLinhas descricao={mensagem} altura={200} formato={fx} pontos={s.map((p, i) => ({ id: p.id, rotulo: `Ciclo ${p.ciclo} de ${p.ano}`, marca: p.ciclo === 1 || i === 0 ? String(p.ano) : undefined }))}
+      series={[{ nome: "Recife", classe: "principal", valores: s.map((p) => (p.ido === null ? null : Number(p.ido))) }]} detalhe={(i) => `n = ${num(s[i].examinadas, 0)} examinadas`}
+      nota={ano >= 0 && s[ano].ido !== null ? { i: ano, texto: `${num(s[ano].ido, 0)} em ${atual.ano - 1}` } : null} />
     <details class="tabela-alt"><summary>Ver dados em tabela</summary><div class="rolavel" tabIndex={0} role="region" aria-label="IDO por ciclo"><table><caption class="sr-only">IDO de Recife por ciclo</caption><thead><tr><th scope="col">Ciclo</th><th scope="col" class="n">IDO</th><th scope="col" class="n">Examinadas</th></tr></thead><tbody>{[...s].reverse().map((p) => <tr key={p.id}><td>{p.ciclo}/{p.ano}</td><td class="n">{num(p.ido)}</td><td class="n">{num(p.examinadas, 0)}</td></tr>)}</tbody></table></div></details>
   </section>;
 }
@@ -68,11 +55,10 @@ export default function VisaoGeral() {
         </div>
       </header>
       {erro && <p class="alerta" role="alert">{erro}</p>}
-      <div class="kpi-grade">
-        <Kpi principal rotulo={`IDO do ciclo ${r.ciclo.numero} de ${r.ciclo.ano}`} valor={m.ido === null ? null : Number(m.ido)} anterior={m.ido_anterior === null ? null : Number(m.ido_anterior)} comparacao="contra o ciclo anterior" subirE="pior" n={m.examinadas} nome_n="palhetas examinadas" serie={serie} />
+      <div class="kpi-grade tres">
+        <Kpi principal rotulo={`IDO do ciclo ${r.ciclo.numero} de ${r.ciclo.ano}`} valor={m.ido === null ? null : Number(m.ido)} anterior={m.ido_anterior === null ? null : Number(m.ido_anterior)} comparacao="contra o ciclo anterior" subirE="pior" nota={m.variacao_ano_pct === null ? `Sem ciclo ${r.ciclo.numero} de ${r.ciclo.ano - 1} para comparar` : `${Number(m.variacao_ano_pct) > 0 ? "▲" : Number(m.variacao_ano_pct) < 0 ? "▼" : "="} ${formatarVariacao(Number(m.variacao_ano_pct))} contra o ciclo ${r.ciclo.numero} de ${r.ciclo.ano - 1}`} />
         <Kpi rotulo="Bairros em elevação sustentada" valor={r.contagem.sustentada} casas={0} unidade={`de ${r.contagem.bairros - r.contagem.amostra_baixa} avaliados`} aviso={r.contagem.atencao ? `+ ${r.contagem.atencao} com alta neste ciclo` : undefined} />
         <Kpi rotulo="Cobertura do ciclo" valor={Number(m.cobertura)} unidade="%" anterior={r.cobertura_anterior === null ? null : Number(r.cobertura_anterior)} comparacao="contra o ciclo anterior" subirE="melhor" emPontos={3} n={m.palhetas} nome_n="palhetas previstas" />
-        <Kpi rotulo={`Mesmo ciclo de ${r.ciclo.ano - 1}`} valor={m.ido_ano_anterior === null ? null : Number(m.ido_ano_anterior)} aviso={m.ido_ano_anterior === null ? "Sem ciclo equivalente" : undefined} nota={m.variacao_ano_pct === null ? undefined : `Hoje: ${formatarVariacao(Number(m.variacao_ano_pct))}`} />
       </div>
       <div class="vig-corpo">
         <MapaOvt cicloId={r.ciclo.id} titulo="Onde o IDO está mais alto" foco={foco} onLimparFoco={() => setFoco(null)} />

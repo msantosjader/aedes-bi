@@ -5,6 +5,8 @@ import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { COR_PENDENTE, expressaoCor, NIVEIS } from "./abastecimento";
 import { api, dataBR, num, somaDias, type MetaAnalise } from "./api";
+import { adicionarDestaqueDistrito, atualizarDestaqueDistrito } from "./camadasDistrito";
+import { carregarNomesHexagono, nomeHexagono } from "./hexagonos";
 import { useDia, useExpandida, usePeriodo, useVisual, type Periodo } from "./estado";
 import { enquadrarTerritorio, sincronizarVista, vistaInicial } from "./mapaBase";
 import { consultaTerritorio, idsTerritorio, limitesTerritorio, rotuloTerritorio, useMunicipios, useTerritorio } from "./territorio";
@@ -53,6 +55,8 @@ function limitesGeo(features: any[]): [[number, number], [number, number]] | nul
   features.forEach((f) => visitar(f.geometry.coordinates));
   return Number.isFinite(a) ? [[a, b], [c, d]] : null;
 }
+
+carregarNomesHexagono();
 
 export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnalise | null }) {
   const alvo = useRef<HTMLDivElement>(null);
@@ -201,6 +205,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
           novo.setLngLat(e.lngLat).setDOMContent(el).addTo(m);
         });
       }
+      adicionarDestaqueDistrito(m, "distritos");
       m.addLayer({ id: "areas-sem-agua", type: "line", source: "areas", "source-layer": "areas", layout: { visibility: "none" }, paint: { "line-color": "#4a0d0a", "line-width": 1.4, "line-opacity": ["case", ["boolean", ["feature-state", "z"], false], 1, 0] } });
       m.addLayer({ id: "limite", type: "line", source: "limite", paint: { "line-color": ["case", ["boolean", ["get", "recife"], false], "#05234b", "#6b7b8f"], "line-width": ["case", ["boolean", ["get", "recife"], false], 3, 0.8] } });
       m.addLayer({ id: "estacoes", type: "circle", source: "estacoes", layout: { visibility: "none" }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 5, 13, 13], "circle-stroke-color": "#05234b", "circle-stroke-width": 1 } });
@@ -217,10 +222,11 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
           const v = l === "estacoes" && dadosDia?.estacoes ? dadosDia.estacoes[idFeicao] : dadosDia?.valores[idFeicao];
           const estado = { p: !!dadosDia?.pendentes && idFeicao in dadosDia.pendentes, u: dadosDia?.pendentes?.[idFeicao] };
           const p: any = f.properties;
+          const nomeItem = l === "grade" ? nomeHexagono(f.id ?? p.id) : p.area_nome ?? p.nome ?? p.id;
           if (l === "municipios") setSel(null);
-          else setSel({ tipo: l === "estacoes" ? "estacao" : l === "celulas" ? "celula" : l === "grade" ? "grade" : "area", id: String(f.id ?? p.area_id ?? p.id), nome: p.area_nome ?? p.nome ?? p.id });
+          else setSel({ tipo: l === "estacoes" ? "estacao" : l === "celulas" ? "celula" : l === "grade" ? "grade" : "area", id: String(f.id ?? p.area_id ?? p.id), nome: nomeItem });
           const el = document.createElement("div");
-          const t = document.createElement("strong"); t.textContent = p.area_nome ?? p.nome ?? p.id;
+          const t = document.createElement("strong"); t.textContent = nomeItem;
           const det = camadaAtual.current === "abastecimento" ? dadosDia?.detalhe?.[idFeicao] : null;
           const d = document.createElement("div"); d.textContent = det ? `${NIVEIS[det.nivel].nome} · ${num(det.h)} h/dia` : estado.p ? `Calendário não publicado${estado.u != null ? ` · último regime ${num(estado.u)} h/dia` : ""}` : v === null || v === undefined ? "Sem dados no período" : camadaAtual.current === "abastecimento" && v === 0 ? "Sem água (0 h)" : `${num(v)} ${CAMADAS[camadaAtual.current].un} ${camadaAtual.current === "chuva" ? "em" : "de média em"} ${periodoAtual.current} dias`;
           el.append(t, d);
@@ -253,7 +259,10 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
           return;
         }
         const visiveis = [...CAMADAS_MAPA, ...CAMADAS_UNIDADE].filter((l) => m.getLayoutProperty(l, "visibility") === "visible");
-        if (!m.queryRenderedFeatures(e.point, { layers: visiveis }).length) voltarAoGeral();
+        if (!m.queryRenderedFeatures(e.point, { layers: visiveis }).length) {
+          voltarAoGeral();
+          if (modoAtual.current && distritoAtual.current) setDistrito(null);
+        }
       });
       m.on("moveend", () => {
         if (m.getZoom() < 11) { setViewBounds(""); return; }
@@ -271,6 +280,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
     if (!pronto || !modoUnidades || geoPronto) return;
     const m = mapa.current!;
     Promise.all([api<any>("/geo/distritos.json"), api<any>("/geo/bairros.json")]).then(([d, b]) => {
+      if (!m.style) return;
       (m.getSource("distritos") as maplibregl.GeoJSONSource).setData(d);
       (m.getSource("bairros") as maplibregl.GeoJSONSource).setData(b);
       geoUnidades.current = { distritos: d.features, bairros: b.features };
@@ -309,8 +319,9 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
     if (!pronto || !m) return;
     const aberto = modoUnidades && !!distrito;
     const filtro: any = distrito ? ["==", ["get", "distrito_id"], distrito.id] : null;
-    m.setLayoutProperty("uni-distritos", "visibility", modoUnidades && !aberto ? "visible" : "none");
+    m.setLayoutProperty("uni-distritos", "visibility", modoUnidades ? "visible" : "none");
     m.setLayoutProperty("uni-distritos-linha", "visibility", modoUnidades ? "visible" : "none");
+    atualizarDestaqueDistrito(m, "uni-distritos", modoUnidades, aberto ? distrito!.id : null);
     m.setLayoutProperty("uni-bairros", "visibility", aberto ? "visible" : "none");
     m.setLayoutProperty("uni-bairros-linha", "visibility", aberto ? "visible" : "none");
     m.setFilter("uni-bairros", filtro);
@@ -348,6 +359,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
       if (ligados[tipo] && !carregados.current[tipo]) {
         carregados.current[tipo] = true;
         api<any>(`/geo/${tipo === "ovt" ? "ovitrampas" : "edls"}.json`).then((g) => {
+          if (!m.style) return;
           (m.getSource(tipo) as maplibregl.GeoJSONSource).setData(g);
           setTotalPontos((t) => ({ ...t, [tipo]: g.features.length }));
         }).catch((e) => { carregados.current[tipo] = false; setErro(e.message); });
@@ -375,7 +387,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
     if (pronto && mapa.current && municipios.length) enquadrarTerritorio(mapa.current, consulta, limitesTerritorio(territorio, municipios));
   }, [pronto, consulta, municipios]);
   useEffect(() => {
-    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") voltarAoGeral(); };
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") { voltarAoGeral(); if (modoAtual.current && distritoAtual.current) setDistrito(null); } };
     addEventListener("keydown", tecla);
     return () => removeEventListener("keydown", tecla);
   }, []);
@@ -511,6 +523,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
         <div ref={alvo} class="mapa" role="application" aria-label={`Mapa de ${nomeTerritorio}`} />
         <BotaoExpandir />
         <div class="mapa-controles"><span>Período</span><SeletorPeriodo />{soRecife && <><div class="grupo-controle"><span>Visual</span><SeletorVisual /></div><SeletorPontos valor={pontos} total={totalPontos} onChange={(v) => setPontos(!v.ovt && !v.edl ? { ...v, acao: false } : v)} /></>}</div>
+        {modoUnidades && distrito && <button type="button" class="mapa-voltar" aria-label="Voltar para todos os distritos" onClick={() => { setDistrito(null); }}><span aria-hidden="true">‹</span> Todos os distritos <b>· {distrito.nome}</b></button>}
         <div class="legenda">
           <span>{camada === "abastecimento" ? (modoUnidades ? `Horas de água por dia, ${periodo} dias` : "Tendência a estocar água") : camada === "chuva" ? `mm em ${periodo} dias` : `°C, média de ${periodo} dias`}</span>
           {camada === "abastecimento" && modoUnidades ? <ul class="classes">{[...CLASSES_HORAS].reverse().map(([, cor, nome]) => <li key={nome}><i style={{ background: cor }} />{nome}</li>)}</ul> : camada === "abastecimento" ? <ul class="classes">{[...NIVEIS].reverse().map((n) => <li key={n.nome}><i style={{ background: n.cor }} />{n.nome}</li>)}</ul> : <>

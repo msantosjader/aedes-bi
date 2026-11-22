@@ -14,13 +14,13 @@ const pct = (a: number, b: number) => (b ? (a * 100) / b : 0);
 const PLURAL: Record<string, string> = { ponto_estrategico: "Pontos estratégicos", outros_equipamentos: "Outros equipamentos", unidade_saude_apoio: "Unidades de saúde e apoio", demais_unidades_saude: "Demais unidades de saúde" };
 
 function Prioridades({ r }: { r: ResumoEdl }) {
-  const sem = r.prioridades.filter((p) => !Number(p.pontos)).length;
+  const pior = r.prioridades.find((p) => Number(p.ovt) > 0);
   return <section class="cartao edl-prioridades" aria-label="Bairros prioritários e EDLs">
-    <h2>{!r.prioridades.length ? "Nenhum bairro prioritário neste ciclo" : sem ? `${sem} de ${r.prioridades.length} bairros prioritários não ${sem === 1 ? "tem" : "têm"} EDL` : `Os ${r.prioridades.length} bairros prioritários têm EDL`}</h2>
-    <small>Prioridades do ciclo {r.ciclo.numero} de {r.ciclo.ano}. Proximidade não prova eficácia</small>
-    <ol>{r.prioridades.map((p) => <li key={p.id} class={Number(p.pontos) ? "com-edl" : "sem-edl"}>
+    <h2>{!pior ? "Nenhum bairro prioritário neste ciclo" : `${pior.nome} é o prioritário com menos ovitrampas perto de EDL`}</h2>
+    <small>Prioridades do ciclo {r.ciclo.numero} de {r.ciclo.ano}, em raio de {num(r.raio, 0)} m. Proximidade não prova eficácia</small>
+    <ol>{r.prioridades.map((p) => <li key={p.id} class={Number(p.ovt_perto) * 2 >= Number(p.ovt) ? "com-edl" : "sem-edl"}>
       <b>{p.nome}</b>
-      <span class="dir"><b>{Number(p.edls) ? `${num(p.edls, 0)} ${Number(p.edls) === 1 ? "EDL" : "EDLs"}` : "Sem EDL"}</b><small>{num(p.ovt_perto, 0)} de {num(p.ovt, 0)} ovitrampas a 200 m</small></span>
+      <span class="dir"><b>{num(p.ovt_perto, 0)} de {num(p.ovt, 0)}</b><small>ovitrampas no raio · {num(p.edls, 0)} EDLs no bairro</small></span>
       <small>{p.distrito} · {p.situacao === "sustentada" ? "▲▲ Elevação sustentada" : "▲ Alta neste ciclo"}</small>
     </li>)}</ol>
   </section>;
@@ -32,7 +32,7 @@ function Distritos({ r }: { r: ResumoEdl }) {
     <h2>{lista[0].nome} tem cerca de {num(Number(lista[0].densidade) / Math.max(Number(lista[lista.length - 1].densidade), 0.1), 0)} vezes a densidade do {lista[lista.length - 1].nome}</h2>
     <small>Ordenado por EDLs por km². A área inclui morros, mangues e áreas verdes, então compare com cautela</small>
     <div class="rolavel" tabIndex={0} role="region" aria-label="Tabela de EDLs por distrito"><table><caption class="sr-only">Pontos, EDLs, densidade e ovitrampas próximas por distrito</caption>
-      <thead><tr><th scope="col">Distrito</th><th scope="col" class="n">Pontos</th><th scope="col" class="n">EDLs</th><th scope="col" class="n">EDLs/km²</th><th scope="col" class="n">Ovitrampas a 200 m</th><th scope="col" class="n">Sem posição</th></tr></thead>
+      <thead><tr><th scope="col">Distrito</th><th scope="col" class="n">Pontos</th><th scope="col" class="n">EDLs</th><th scope="col" class="n">EDLs/km²</th><th scope="col" class="n">Ovitrampas a {num(r.raio, 0)} m</th><th scope="col" class="n">Sem posição</th></tr></thead>
       <tbody>{lista.map((d) => <tr key={d.id}><th scope="row">{d.nome}</th><td class="n">{num(d.pontos, 0)}</td><td class="n">{num(d.edls, 0)}</td><td class={`n${Number(d.densidade) === max ? " max" : ""}`} style={{ background: `color-mix(in srgb, var(--destaque) ${Math.round((Number(d.densidade) * 32) / max)}%, transparent)` }}>{fx(Number(d.densidade))}</td><td class="n">{fx(pct(d.ovt_perto, d.ovt))}%</td><td class="n">{num(d.sem_posicao, 0)}</td></tr>)}</tbody>
     </table></div>
   </section>;
@@ -59,10 +59,17 @@ function Expansao() {
 export default function Edls() {
   const [r, setR] = useState<ResumoEdl | null>(null);
   const [erro, setErro] = useState("");
+  const [raio, setRaio] = useState(200);
+  const [raioPedido, setRaioPedido] = useState(200);
   const [valores, setValores] = useState<MapaExterno["valores"] | null>(null);
   const { visual, distrito } = useVisual();
   const nivel: NivelOvt = visual === "hexagonos" ? "hexagono" : distrito ? "bairro" : "distrito";
-  useEffect(() => { api<ResumoEdl>("/api/v1/edl/resumo").then(setR).catch((e) => setErro(e.message)); }, []);
+  useEffect(() => { const t = setTimeout(() => setRaioPedido(raio), 180); return () => clearTimeout(t); }, [raio]);
+  useEffect(() => {
+    let vivo = true;
+    api<ResumoEdl>(`/api/v1/edl/resumo?raio=${raioPedido}`).then((x) => { if (vivo) setR(x); }).catch((e) => { if (vivo) setErro(e.message); });
+    return () => { vivo = false; };
+  }, [raioPedido]);
   useEffect(() => {
     let vivo = true;
     api<{ valores: MapaExterno["valores"] }>(`/api/v1/edl/territorios?nivel=${nivel}`).then((j) => { if (vivo) setValores(j.valores); }).catch((e) => { if (vivo) setErro(e.message); });
@@ -71,7 +78,7 @@ export default function Edls() {
   const externo = useMemo<MapaExterno | null>(() => (valores ? { nome: "EDLs por km²", sufixo: "EDLs por km²", escala: ESCALA_EDL, rotuloHachura: "sem EDL cadastrada", valores } : null), [valores]);
   if (erro && !r) return <div class="pagina vigilancia"><p class="alerta" role="alert">{erro}</p></div>;
   if (!r) return <div class="pagina vigilancia"><p class="vazio" role="status">Carregando as EDLs…</p></div>;
-  const avisos = avisosEdl(r), sem = r.prioridades.filter((p) => !Number(p.pontos));
+  const avisos = avisosEdl(r), ovtPri = r.prioridades.reduce((t, p) => t + Number(p.ovt), 0), pertoPri = r.prioridades.reduce((t, p) => t + Number(p.ovt_perto), 0), pior = r.prioridades.find((p) => Number(p.ovt) > 0);
   const registrados = r.manutencao.em_dia + r.manutencao.atrasada;
   return (
     <div class="pagina vigilancia">
@@ -82,22 +89,28 @@ export default function Edls() {
       {avisos.map((a) => <p class="op-alerta" role="status" key={a}><i aria-hidden="true">!</i><span>{a}</span></p>)}
       <div class="kpi-grade">
         <Kpi principal rotulo="EDLs cadastradas" valor={r.edls} casas={0} n={r.pontos} nome_n="pontos" nota={`${fx(r.edls / r.area_km2)} por km² em Recife`} />
-        <Kpi rotulo="Ovitrampas a até 200 m de um ponto" valor={pct(r.ovt_perto, r.ovt)} unidade="%" n={r.ovt} nome_n="ovitrampas" />
-        <Kpi rotulo="Bairros prioritários sem EDL" valor={sem.length} casas={0} unidade={`de ${r.prioridades.length}`} nota={`${num(r.bairros_sem_edl, 0)} dos ${num(r.bairros, 0)} bairros não têm EDL`} />
+        <Kpi rotulo={`Ovitrampas a até ${num(r.raio, 0)} m de um ponto`} valor={pct(r.ovt_perto, r.ovt)} unidade="%" n={r.ovt} nome_n="ovitrampas" />
+        <Kpi rotulo="Ovitrampas de bairros prioritários no raio" valor={pct(pertoPri, ovtPri)} unidade="%" n={ovtPri} nome_n="ovitrampas" nota={`${r.prioridades.length} bairros prioritários`} />
         <Kpi rotulo="Pontos com manutenção registrada" valor={registrados} casas={0} unidade={`de ${num(r.pontos, 0)}`} nota="Previsão: visita a cada 30 dias" />
       </div>
       <div class="vig-corpo">
-        <MapaOvt cicloId={null} comPontos pontosIniciais={{ edl: true }} externo={externo} titulo="Onde as EDLs estão" />
+        <div class="edl-mapa-coluna">
+          <section class="cartao edl-raio" aria-label="Raio de proximidade">
+            <label><span>Raio de proximidade</span><strong>{num(raio, 0)} m</strong><input type="range" min={50} max={1000} step={50} value={raio} onInput={(e) => setRaio(Number((e.target as HTMLInputElement).value))} /></label>
+            <p>200 m é a referência de ação da Nota Técnica nº 3/2025 para ovitrampas. Não há alcance oficial de EDL nos materiais, então ajuste para testar cenários.</p>
+          </section>
+          <MapaOvt cicloId={null} comPontos raio={raio} pontosIniciais={{ edl: true, ovt: true }} externo={externo} titulo="Alcance das EDLs sobre as ovitrampas" />
+        </div>
         <Prioridades r={r} />
       </div>
       <div class="edl-tres"><Distritos r={r} /><div class="edl-lateral"><Expansao /><Categorias r={r} /></div></div>
       <section class="cartao" aria-label="O que fazer"><h2>O que fazer com isso</h2><ul class="vig-lista">
-        {sem.length > 0 && <li><b>Avaliar:</b> {sem.map((p) => p.nome).join(", ")} {sem.length === 1 ? "está" : "estão"} entre os prioritários e sem EDL.</li>}
+        {pior && <li><b>Avaliar:</b> o alcance das EDLs em {pior.nome}, onde {num(pior.ovt_perto, 0)} de {num(pior.ovt, 0)} ovitrampas estão no raio de {num(r.raio, 0)} m.</li>}
         {r.manutencao.sem_registro > 0 && <li><b>Registrar:</b> as visitas de manutenção. Sem elas, não se sabe se a estação segue ativa.</li>}
         {r.sem_posicao > 0 && <li><b>Completar:</b> a posição de {num(r.sem_posicao, 0)} pontos e conferir {num(r.baixa_confianca, 0)} de baixa confiança.</li>}
         <li><b>Não concluir:</b> este painel não mede eficácia. Sem datas de instalação, não há comparação de antes e depois, e estar perto de uma EDL não prova efeito.</li>
       </ul></section>
-      <p class="fonte">Fonte: planilha e shapefiles de EDLs da GEVACZ. O raio de 200 m é a referência de ação da Nota Técnica nº 3/2025, e não uma área de eficácia.</p>
+      <p class="fonte">Fonte: planilha e shapefiles de EDLs da GEVACZ. O raio é um cenário de proximidade, e não uma área de eficácia.</p>
     </div>
   );
 }

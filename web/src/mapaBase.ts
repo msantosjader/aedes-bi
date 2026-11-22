@@ -41,6 +41,26 @@ class ControleRecife implements IControl {
   onRemove() { this.el?.remove(); }
 }
 
+/** Mesmo botão das telas de Contexto, para mapas que calculam o próprio enquadramento. */
+export class ControleEnquadrar implements IControl {
+  private el?: HTMLElement;
+  constructor(private readonly enquadrar: () => void) {}
+  onAdd() {
+    const el = document.createElement("div");
+    el.className = "maplibregl-ctrl maplibregl-ctrl-group";
+    const b = document.createElement("button");
+    b.type = "button";
+    b.title = "Centralizar o mapa";
+    b.setAttribute("aria-label", "Centralizar o mapa");
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin:auto;display:block"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+    b.onclick = this.enquadrar;
+    el.append(b);
+    this.el = el;
+    return el;
+  }
+  onRemove() { this.el?.remove(); }
+}
+
 /** Ao trocar o território, descarta a posição salva e enquadra a nova seleção. */
 export function enquadrarTerritorio(m: MLMap, chave: string, limites: Limites | null) {
   if (!limites) return;

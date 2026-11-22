@@ -82,6 +82,8 @@ const ouvintesVisual = new Set<() => void>();
 function avisarVisual() { ouvintesVisual.forEach((f) => f()); }
 
 function definirVisual(v: Visual) {
+  // A malha mostra Recife inteiro, então não mantém um distrito aberto.
+  if (v === "hexagonos") { distritoAberto = null; try { localStorage.removeItem(CHAVE_DISTRITO); } catch { /* preferência opcional */ } }
   visual = v;
   try { localStorage.setItem(CHAVE_VISUAL, v); } catch { /* preferência opcional */ }
   avisarVisual();
