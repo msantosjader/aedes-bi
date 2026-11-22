@@ -1,4 +1,4 @@
--- A fonte histórica de clima não traz mínima e máxima em todos os dias. A média e a umidade não dependem delas.
+-- Os dados de clima carregados ainda não têm mínima e máxima em todos os dias. A média e a umidade não dependem delas.
 ALTER TABLE gold.ovt_contexto_ciclo ADD COLUMN com_extremos integer NOT NULL DEFAULT 0;
 ALTER TABLE gold.ovt_contexto_ciclo
   ADD CHECK (com_extremos <= com_temperatura),
