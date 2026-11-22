@@ -117,6 +117,7 @@ func (a *App) rotasDemo(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/demo/ciclos/{id}/fechar", comDemo(a.demoFechar))
 	m.HandleFunc("POST /api/v1/demo/ciclos/{id}/reabrir", comDemo(a.demoReabrir))
 	m.HandleFunc("POST /api/v1/demo/eventos", comDemo(a.demoEventos))
+	m.HandleFunc("GET /api/v1/demo/recuperacoes", comDemo(a.demoRecuperacoes))
 	m.HandleFunc("GET /api/v1/demo/edls", comDemo(a.demoEdls))
 	m.HandleFunc("GET /api/v1/demo/palhetas/{id}/eventos", comDemo(a.demoHistorico))
 	m.HandleFunc("GET /api/v1/demo/ciclos/{id}/bairros", comDemo(a.demoBairros))
@@ -494,17 +495,26 @@ func (a *App) demoEventos(w http.ResponseWriter, r *http.Request) {
 		dados, _ := json.Marshal(e.Dados)
 		var status string
 		err := a.db.QueryRow(ctx, `WITH alvo AS (
-		    SELECT p.id, c.status FROM demo.palheta p JOIN demo.ciclo c ON c.id = p.ciclo_id WHERE p.id = $2
+		    SELECT p.id, c.status,
+		           c.status = 'aberto' OR (c.status = 'fechado' AND EXISTS (SELECT 1 FROM demo.ciclo a WHERE a.status = 'aberto') AND (
+		             ($3::text = 'visita' AND $5::jsonb->>'situacao' = 'recuperada' AND (v.situacao IS NULL OR v.situacao IN ('fechado', 'recusado'))
+		               AND c.id = (SELECT u.id FROM demo.ciclo u WHERE u.status = 'fechado' ORDER BY u.ano DESC, u.numero DESC LIMIT 1))
+		             OR ($3::text IN ('etapa', 'leitura', 'devolucao') AND v.situacao = 'recuperada'))) pode
+		    FROM demo.palheta p JOIN demo.ciclo c ON c.id = p.ciclo_id JOIN demo.v_palheta v ON v.id = p.id WHERE p.id = $2
 		  ), novo AS (
 		    INSERT INTO demo.evento (id, palheta_id, tipo, ocorrido_em, dados)
-		    SELECT $1::uuid, id, $3::text, $4::timestamptz, $5::jsonb FROM alvo WHERE status = 'aberto'
+		    SELECT $1::uuid, id, $3::text, $4::timestamptz,
+		      CASE WHEN status = 'fechado' AND $3::text = 'visita'
+		           THEN $5::jsonb || jsonb_build_object('ciclo_recuperacao', (SELECT a.numero || '/' || a.ano FROM demo.ciclo a WHERE a.status = 'aberto'))
+		           ELSE $5::jsonb END
+		    FROM alvo WHERE pode
 		      AND NOT ($3::text = 'leitura' AND (SELECT count(*) FROM demo.evento x WHERE x.palheta_id = $2 AND x.tipo = 'leitura') >= 3)
 		    ON CONFLICT (id) DO NOTHING RETURNING id
 		  )
 		  SELECT CASE WHEN EXISTS (SELECT 1 FROM novo) THEN 'gravado'
 		              WHEN EXISTS (SELECT 1 FROM demo.evento WHERE id = $1::uuid) THEN 'duplicado'
 		              WHEN NOT EXISTS (SELECT 1 FROM alvo) THEN 'sem_palheta'
-		              WHEN $3::text = 'leitura' AND EXISTS (SELECT 1 FROM alvo WHERE status = 'aberto') THEN 'limite'
+		              WHEN $3::text = 'leitura' AND EXISTS (SELECT 1 FROM alvo WHERE pode) THEN 'limite'
 		              ELSE 'ciclo_fechado' END`, e.ID, e.PalhetaID, e.Tipo, e.OcorridoEm, string(dados)).Scan(&status)
 		switch {
 		case err != nil:
@@ -626,6 +636,16 @@ func (a *App) demoHistorico(w http.ResponseWriter, r *http.Request) {
 	a.lista(w, r, `SELECT id, tipo, ocorrido_em, recebido_em, dados FROM demo.evento WHERE palheta_id = $1 ORDER BY ocorrido_em, recebido_em, id`, id)
 }
 
+// demoRecuperacoes separa o que falta resgatar do ciclo anterior e o que já foi resgatado e segue para o laboratório.
+func (a *App) demoRecuperacoes(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	a.jsonSQL(w, r, `WITH u AS (SELECT id FROM demo.ciclo WHERE status = 'fechado' ORDER BY ano DESC, numero DESC LIMIT 1),
+	  b AS (SELECT p.*, c.numero ciclo_origem, c.ano ano_origem, c.id origem FROM demo.v_palheta p JOIN demo.ciclo c ON c.id = p.ciclo_id WHERE c.status = 'fechado')
+	  SELECT json_build_object(
+	    'pendentes', COALESCE((SELECT json_agg(x ORDER BY x.ds, x.bairro, x.ordem) FROM b x WHERE x.origem = (SELECT id FROM u) AND (x.situacao IS NULL OR x.situacao IN ('fechado', 'recusado'))), '[]'),
+	    'recuperadas', COALESCE((SELECT json_agg(x ORDER BY x.ds, x.bairro, x.ordem) FROM b x WHERE x.situacao = 'recuperada' AND (x.ovos IS NULL OR x.devolucao IS NOT NULL OR x.contagens < 3)), '[]'))::text`)
+}
+
 // demoBairros lista os bairros do ciclo, para o celular baixar só a rota necessária.
 func (a *App) demoBairros(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(r.PathValue("id"))
@@ -650,6 +670,15 @@ func (a *App) demoRota(w http.ResponseWriter, r *http.Request) {
 	a.jsonSQL(w, r, `SELECT json_build_object(
 	  'contorno', (SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(b.geom, 0.00012), 5)::json FROM ref.bairro b WHERE b.id = $2),
 	  'edls', COALESCE((SELECT json_agg(x ORDER BY x.ultima_visita NULLS FIRST, x.id) FROM demo.v_edl x WHERE x.bairro_id = $2), '[]'),
+	  'recuperar', COALESCE((SELECT json_agg(t ORDER BY t.ordem) FROM (
+	    SELECT p.id, p.codigo, p.ds, p.bairro, p.bairro_id, p.ordem, p.quarteirao, p.logradouro, p.numero, p.tipo_imovel,
+	           round(p.lat::numeric, 6) lat, round(p.lon::numeric, 6) lon, p.confianca, p.situacao, c.numero ciclo_origem, c.ano ano_origem,
+	           COALESCE((SELECT json_agg(h ORDER BY h.ano DESC, h.ciclo DESC) FROM (
+	             SELECT g.ano, g.ciclo, g.n_ovos ovos, g.situacao, g.recuperada, g.examinada FROM gold.ovt_palheta_ciclo g
+	             WHERE g.armadilha_id = p.vig_armadilha_id ORDER BY g.ano DESC, g.ciclo DESC LIMIT 6) h), '[]') historico
+	    FROM demo.v_palheta p JOIN demo.ciclo c ON c.id = p.ciclo_id
+	    WHERE p.bairro_id = $2 AND (p.situacao IS NULL OR p.situacao IN ('fechado', 'recusado'))
+	      AND c.id = (SELECT u.id FROM demo.ciclo u WHERE u.status = 'fechado' ORDER BY u.ano DESC, u.numero DESC LIMIT 1)) t), '[]'),
 	  'palhetas', COALESCE((SELECT json_agg(t ORDER BY t.ordem) FROM (
 	    SELECT p.id, p.codigo, p.ds, p.bairro, p.bairro_id, p.ordem, p.quarteirao, p.logradouro, p.numero, p.tipo_imovel,
 	           round(p.lat::numeric, 6) lat, round(p.lon::numeric, 6) lon, p.confianca, p.situacao,
