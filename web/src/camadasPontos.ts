@@ -13,7 +13,7 @@ export const SITUACAO: Record<string, string> = {
 };
 export const CATEGORIA: Record<string, string> = {
   ponto_estrategico: "Ponto estratégico", outros_equipamentos: "Outros equipamentos",
-  unidade_saude_apoio: "Unidade de Saúde / Ponto de Apoio", demais_unidades_saude: "Demais Unidades de Saúde",
+  unidade_saude_apoio: "Unidade de Saúde", demais_unidades_saude: "Unidade de Saúde",
 };
 
 function losango(tamanho: number) {

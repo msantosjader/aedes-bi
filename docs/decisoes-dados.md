@@ -306,6 +306,8 @@ As categorias não foram definidas pelo sistema. Elas vêm dos **títulos das se
 | EDL - Unidades de Saúde / Pontos de Apoio | Unidade de Saúde / Ponto de Apoio | 71 | Unidade de saúde |
 | EDL - Demais Unidades de Saúde | Demais Unidades de Saúde | 72 | Unidade de saúde |
 
+**Decisão de 22/11/2026:** como não há diferença definida, os painéis, o mapa e o app somam as duas seções de saúde em **Unidades de Saúde** (143 pontos e 316 EDLs). A categoria original continua em `vig.edl_ponto`, para rastrear a fonte e separar de novo se a GEVACZ esclarecer.
+
 O material não define a diferença entre as duas categorias de saúde. A apresentação indica que em 2025 entraram as “Unidades de Saúde com Ponto de Apoio” e em 2026 as “demais Unidades de Saúde”. A leitura provável é que a primeira reúne unidades que servem de base às equipes, **a confirmar com a GEVACZ**. A planilha também separa Ponto Estratégico da GEVACZ e do Distrito, e o sistema une os dois.
 
 ### EDLs longe do bairro cadastrado (22/11/2026, a conferir)

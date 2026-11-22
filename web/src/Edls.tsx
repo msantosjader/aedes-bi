@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { api, num } from "./api";
 import { CATEGORIA } from "./camadasPontos";
 import { useVisual } from "./estado";
+import { agruparCategorias } from "./categoriasEdl";
 import GraficoLinhas from "./GraficoLinhas";
 import Kpi from "./Kpi";
 import MapaOvt, { type MapaExterno, type NivelOvt } from "./MapaOvt";
@@ -12,7 +13,7 @@ import { ESCALA_EDL } from "./visual";
 const ANOS = [{ ano: 2024, edls: 223 }, { ano: 2025, edls: 628 }, { ano: 2026, edls: 1416 }];
 const fx = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const pct = (a: number, b: number) => (b ? (a * 100) / b : 0);
-const PLURAL: Record<string, string> = { ponto_estrategico: "Pontos estratégicos", outros_equipamentos: "Outros equipamentos", unidade_saude_apoio: "Unidades de Saúde / Pontos de Apoio", demais_unidades_saude: "Demais Unidades de Saúde" };
+const PLURAL: Record<string, string> = { ponto_estrategico: "Pontos estratégicos", outros_equipamentos: "Outros equipamentos", unidades_saude: "Unidades de Saúde" };
 
 function Prioridades({ r }: { r: ResumoEdl }) {
   const pior = r.prioridades.find((p) => Number(p.ovt) > 0);
@@ -121,7 +122,7 @@ export default function Edls() {
           <section class="cartao edl-raio" aria-label="Raio de proximidade">
             <label><span>Raio de proximidade</span><strong>{num(raio, 0)} m</strong><input type="range" min={50} max={1000} step={50} value={raio} onInput={(e) => setRaio(Number((e.target as HTMLInputElement).value))} /></label>
             <p>200 m é a referência de ação da Nota Técnica nº 3/2025 para ovitrampas. Não há alcance oficial de EDL nos materiais, então ajuste para testar cenários.</p>
-            <label class="edl-categoria"><span>Tipo de local no mapa</span><select value={categoria ?? ""} onChange={(e) => setCategoria((e.target as HTMLSelectElement).value || null)}><option value="">Todos</option>{r.categorias.map((c) => <option key={c.categoria} value={c.categoria}>{PLURAL[c.categoria] ?? c.categoria} ({num(c.pontos, 0)})</option>)}</select></label>
+            <label class="edl-categoria"><span>Tipo de local no mapa</span><select value={categoria ?? ""} onChange={(e) => setCategoria((e.target as HTMLSelectElement).value || null)}><option value="">Todos</option>{agruparCategorias(r.categorias).map((c) => <option key={c.categoria} value={c.categoria}>{PLURAL[c.categoria] ?? c.categoria} ({num(c.pontos, 0)})</option>)}</select></label>
             {categoria && <p>O filtro muda só o mapa. Os números da página continuam com todas as EDLs.</p>}
             <p>Mapa com o cadastro atual de EDLs. As prioridades ao lado são do ciclo {r.ciclo.numero} de {r.ciclo.ano}.</p>
           </section>
@@ -130,7 +131,7 @@ export default function Edls() {
         <Prioridades r={r} />
       </div>
       <Proximidade raio={raioPedido} />
-      <div class="edl-tres"><Distritos r={r} /><div class="edl-lateral"><Expansao /><Categorias r={r} /></div></div>
+      <div class="edl-tres"><Distritos r={r} /><div class="edl-lateral"><Expansao /><Categorias r={{ ...r, categorias: agruparCategorias(r.categorias) }} /></div></div>
       <section class="cartao" aria-label="O que fazer"><h2>O que fazer com isso</h2><ul class="vig-lista">
         {pior && <li><b>Avaliar:</b> o alcance das EDLs em {pior.nome}, onde {num(pior.ovt_perto, 0)} de {num(pior.ovt, 0)} ovitrampas estão no raio de {num(r.raio, 0)} m.</li>}
         {r.manutencao.sem_registro > 0 && <li><b>Registrar:</b> as visitas de manutenção. Sem elas, não se sabe se a estação segue ativa.</li>}
