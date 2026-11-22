@@ -125,7 +125,9 @@ func (a *App) demoEstado(w http.ResponseWriter, r *http.Request) {
 	           count(p.id) FILTER (WHERE p.completa) completas,
 	           count(p.id) FILTER (WHERE p.conflito) conflitos,
 	           count(p.id) FILTER (WHERE p.devolucao IS NOT NULL) devolvidas,
-	           (SELECT row_to_json(t) FROM (SELECT * FROM demo.resultado s WHERE s.ciclo_id = c.id ORDER BY versao DESC LIMIT 1) t) resultado
+	           COALESCE((SELECT row_to_json(t) FROM (SELECT * FROM demo.resultado s WHERE s.ciclo_id = c.id ORDER BY versao DESC LIMIT 1) t),
+	             (SELECT row_to_json(o) FROM (SELECT g.palhetas, g.examinadas, g.positivas, g.ovos, g.ipo, g.ido, g.idv FROM gold.ovt_territorio_ciclo g
+	                WHERE c.status = 'historico' AND g.nivel = 'municipio' AND g.ciclo_id = c.vig_ciclo_id) o)) resultado
 	    FROM demo.ciclo c LEFT JOIN demo.v_palheta p ON p.ciclo_id = c.id
 	    WHERE c.observacao IS DISTINCT FROM 'Teste fictício'
 	    GROUP BY c.id) x), '[]'))::text`)
