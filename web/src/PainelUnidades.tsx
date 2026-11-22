@@ -53,23 +53,23 @@ export default function PainelUnidades({ r, distrito, destaque, carregando, onAb
   return (
     <section class="unidades" aria-label={`Ranking por ${r.nivel}`}>
       <nav class="trilha" aria-label="Nível do território">
-        {distrito ? <><button type="button" onClick={onVoltar}><i aria-hidden="true">‹</i> Recife</button><span aria-hidden="true">/</span><b aria-current="page">{distrito.nome}</b></> : <b aria-current="page">Recife, por distrito</b>}
+        {distrito ? <><button type="button" onClick={onVoltar}><i aria-hidden="true">‹</i> Recife</button><span aria-hidden="true">/</span><b aria-current="page">{distrito.nome}</b></> : <b aria-current="page">Recife, por {r.nivel}</b>}
       </nav>
       <h2 aria-live="polite">{conclusao(r, lista)}</h2>
       {m !== null && <p class="ref-unidades"><i aria-hidden="true" /> Recife: {fx(m)} {r.unidade}</p>}
       <ol class="ranking">
         {lista.map((u) => {
           const v = valorDe(u);
-          const acao = distrito ? `Destacar ${u.nome} no mapa` : `Abrir bairros de ${u.nome}`;
+          const acao = r.nivel === "bairro" ? `Destacar ${u.nome} no mapa` : `Abrir bairros de ${u.nome}`;
           return <li key={u.id} class={`${v !== null && fx(v) === fx(validos.length ? (crescente ? Math.min(...validos) : Math.max(...validos)) : v) && new Set(validos.map(fx)).size > 1 ? "lider " : ""}${destaque === u.id ? "selecionado" : ""}`}>
-            <button type="button" aria-label={`${u.nome}: ${v === null ? "sem dado" : `${fx(v)} ${r.unidade}`}. ${acao}`} onClick={() => (distrito ? onDestacar(u) : onAbrir(u))}>
+            <button type="button" aria-label={`${u.nome}: ${v === null ? "sem dado" : `${fx(v)} ${r.unidade}`}. ${acao}`} onClick={() => (r.nivel === "bairro" ? onDestacar(u) : onAbrir(u))}>
               <span class="nome">{u.nome}</span>
               <span class="trilho" aria-hidden="true">
                 {v !== null && <u style={{ width: `${(v * 100) / maximo}%` }} />}
                 {m !== null && <em style={{ left: `${(m * 100) / maximo}%` }} />}
               </span>
               <strong>{v === null ? "sem dado" : fx(v)}</strong>
-              {!distrito && <i aria-hidden="true">›</i>}
+              {r.nivel !== "bairro" && <i aria-hidden="true">›</i>}
             </button>
           </li>;
         })}

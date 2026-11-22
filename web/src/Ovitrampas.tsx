@@ -133,7 +133,7 @@ export default function Ovitrampas() {
   const [indicador, setIndicador] = useState<Indicador>("ido");
   const [sel, setSel] = useState<UnidadeSelecionada>(RECIFE);
   const { visual, distrito: distritoAberto, setDistrito } = useVisual();
-  const distrito = visual === "hexagonos" ? null : distritoAberto;
+  const distrito = visual === "distritos" ? distritoAberto : null;
   useEffect(() => { setSel(RECIFE); }, [visual]);
   useEffect(() => {
     let vivo = true;
@@ -143,10 +143,10 @@ export default function Ovitrampas() {
   if (erro && !r) return <div class="pagina vigilancia"><p class="alerta" role="alert">{erro}</p></div>;
   if (!r) return <div class="pagina vigilancia"><p class="vazio" role="status">Carregando as ovitrampas…</p></div>;
   const i = r.ciclos.findIndex((c) => c.id === r.ciclo.id), anterior = r.ciclos[i - 1], proximo = r.ciclos[i + 1];
-  const nivelRanking = visual === "hexagonos" ? "hexagono" : !distrito ? "distrito" : "bairro";
+  const nivelRanking = visual === "hexagonos" ? "hexagono" : visual === "bairros" || distrito ? "bairro" : "distrito";
   const recife = r.municipio[indicador] === null || r.municipio[indicador] === undefined ? null : Number(r.municipio[indicador]);
   const ind = INDICADORES[indicador];
-  const escolher = (u: UnidadeSelecionada) => { setSel(u); if (u.nivel === "distrito" && visual === "unidades") setDistrito({ id: u.id, nome: u.nome }); };
+  const escolher = (u: UnidadeSelecionada) => { setSel(u); if (u.nivel === "distrito" && visual === "distritos") setDistrito({ id: u.id, nome: u.nome }); };
   return (
     <div class="pagina vigilancia">
       <header class="vig-topo ovt-topo">

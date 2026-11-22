@@ -725,7 +725,7 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 | O24 | Criar o painel de operação | `feat/painel-operacao` | Concluída: ciclos sem leitura, tempos por etapa e distrito, perdas e evolução. Datas de fluxo existem só em 2026 |
 | O25 | Criar o painel de EDLs | `feat/painel-edl` | Concluída: locais, densidade, proximidade das ovitrampas e prioridades sem EDL. Manutenção aparece como sem registro até haver visitas |
 | O48 | Revisar os painéis atuais pelo racional | `feat/revisao-paineis` | Chuva, Temperatura, Abastecimento e InfoDengue passam no critério de pronto |
-| O54 | Separar as visões em Malha hexagonal, Distritos e Bairros | `feat/visoes-territoriais` | Vale em todas as telas com mapa, com distrito abrindo seus bairros |
+| O54 | Separar as visões em Malha hexagonal, Distritos e Bairros | `feat/visoes-territoriais` | Concluída: vale em Chuva, Temperatura, Abastecimento, Visão geral, Ovitrampas e EDLs, com distrito abrindo seus bairros |
 | O55 | Abrir o detalhe do bairro na linha do mapa de calor | `fix/calor-detalhe` | Clicar na tabela não altera a parte de cima da tela |
 | O56 | Revisar títulos e textos | `fix/titulos-paineis` | Títulos afirmam achados, sem causa não comprovada |
 | O57 | Dar leitura própria ao painel de EDLs | `feat/edl-alcance` | Pontos, alcance, categoria e IDO alto fora do raio, sem seletor de ciclo |

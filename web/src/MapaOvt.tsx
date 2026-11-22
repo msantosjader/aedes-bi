@@ -51,7 +51,7 @@ export default function MapaOvt({ raio, externo, pontosIniciais, cicloId, indica
   useEffect(() => { carregarNomesHexagono(); }, []);
   const ultimoEnquadramento = useRef<[[number, number], [number, number]] | null>(null);
   const { visual, distrito, setDistrito } = useVisual();
-  const nivel: NivelOvt = visual === "hexagonos" ? "hexagono" : distrito ? "bairro" : "distrito";
+  const nivel: NivelOvt = visual === "hexagonos" ? "hexagono" : visual === "bairros" || distrito ? "bairro" : "distrito";
   const valores = useValoresOvt(cicloId, nivel);
   const valoresAtual = useRef<ValoresOvt>({});
   valoresAtual.current = valores ?? {};
@@ -179,7 +179,7 @@ export default function MapaOvt({ raio, externo, pontosIniciais, cicloId, indica
     const m = mapa.current;
     if (!pronto || !m) return;
     const ver = (l: string, v: boolean) => m.setLayoutProperty(l, "visibility", v ? "visible" : "none");
-    ver("vig-grade", nivel === "hexagono"); ver("vig-grade-h", nivel === "hexagono"); ver("vig-distritos", nivel !== "hexagono");
+    ver("vig-grade", nivel === "hexagono"); ver("vig-grade-h", nivel === "hexagono"); ver("vig-distritos", visual === "distritos");
     ver("vig-bairros", nivel === "bairro"); ver("vig-bairros-h", nivel === "bairro"); ver("vig-bairros-l", nivel === "bairro");
     const filtro: any = distrito ? ["==", ["get", "distrito_id"], distrito.id] : null;
     for (const l of ["vig-bairros", "vig-bairros-h", "vig-bairros-l"]) m.setFilter(l, filtro);
@@ -188,7 +188,7 @@ export default function MapaOvt({ raio, externo, pontosIniciais, cicloId, indica
     const limites = nivel === "bairro" && distrito ? limitesDe(geo.current.bairros.filter((f) => f.properties.distrito_id === distrito.id)) : LIMITES;
     ultimoEnquadramento.current = limites;
     if (limites) m.fitBounds(limites, { padding: enquadramento(m.getContainer()), duration: 400, maxZoom: 14 });
-  }, [pronto, nivel, distrito?.id]);
+  }, [pronto, nivel, visual, distrito?.id]);
 
   useEffect(() => {
     const m = mapa.current;
@@ -224,7 +224,7 @@ export default function MapaOvt({ raio, externo, pontosIniciais, cicloId, indica
     if (!pronto || !m) return;
     for (const f of geo.current.bairros) m.setFeatureState({ source: "bairros", id: f.id }, { s: foco?.nivel !== "hexagono" && String(f.id) === String(foco?.id) });
     m.setFilter("vig-grade-sel", ["==", ["id"], nivel === "hexagono" && foco?.nivel === "hexagono" ? Number(foco.id) : -1]);
-    if (!foco || nivel !== "bairro" || foco.nivel === "hexagono") return;
+    if (!foco || nivel !== "bairro" || foco.nivel === "hexagono" || !distrito) return;
     const f = geo.current.bairros.find((x) => String(x.id) === String(foco.id));
     const l = f ? limitesDe([f]) : null;
     ultimoEnquadramento.current = l;
@@ -263,11 +263,11 @@ export default function MapaOvt({ raio, externo, pontosIniciais, cicloId, indica
 
   const ind = externo ? { nome: externo.nome, escala: externo.escala, sufixo: externo.rotuloClasse ?? "" } : INDICADORES[indicador];
   return <section class="cartao vig-mapa" aria-label={`Mapa de ${ind.nome}`}>
-    <div class="cab"><div><h2>{titulo}</h2><small>{nivel === "hexagono" ? "Malha hexagonal, 500 m de lado" : distrito ? `Bairros do ${distrito.nome}` : "Distritos. Selecione um para abrir os bairros"}</small></div><SeletorVisual /></div>
+    <div class="cab"><div><h2>{titulo}</h2><small>{nivel === "hexagono" ? "Malha hexagonal, 500 m de lado" : distrito ? `Bairros do ${distrito.nome}` : visual === "bairros" ? "Os 94 bairros de Recife" : "Distritos. Selecione um para abrir os bairros"}</small></div><SeletorVisual /></div>
     {comPontos && <SeletorPontos valor={pontos} total={totalPontos} rotuloAcao={raio === undefined ? undefined : `Mostrar raio de ${num(raio, 0)} m`} onChange={(v) => setPontos(!v.ovt && !v.edl ? { ...v, acao: false } : v)} />}
     <div class="vig-mapa-corpo">
       <div ref={alvo} class="mapa" role="application" aria-label={`Mapa de ${ind.nome}. Os valores estão no ranking e nas tabelas desta página.`} />
-      {visual === "unidades" && distrito && <button type="button" class="mapa-voltar" aria-label="Voltar para todos os distritos" onClick={() => { onLimparFoco?.(); setDistrito(null); }}><span aria-hidden="true">‹</span> Todos os distritos <b>· {distrito.nome}</b></button>}
+      {distrito && <button type="button" class="mapa-voltar" aria-label="Voltar para todos os distritos" onClick={() => { onLimparFoco?.(); setDistrito(null); }}><span aria-hidden="true">‹</span> Todos os distritos <b>· {distrito.nome}</b></button>}
       <div class="vig-legenda"><b>{ind.nome}</b><ul class="legenda-classes">{[...rotulosEscala(ind.escala, ind.sufixo)].reverse().map((c) => <li key={c.nome}><i style={{ background: c.cor }} />{c.nome}</li>)}{externo ? <li><i class="sem-dado" />{externo.rotuloHachura}</li> : <><li><i style={{ background: COR_SEM_DADO }} />sem armadilha ou leitura</li>{nivel !== "distrito" && <li><i class="sem-dado" />menos de {AMOSTRA_MINIMA} palhetas</li>}</>}</ul>{raio !== undefined && pontos.ovt && pontos.edl && <span class="forma-legenda"><span><i class="forma-ovt" />ovitrampa até {num(raio, 0)} m</span><span><i class="forma-ovt vazada" />ovitrampa mais distante</span></span>}<small>Quebras naturais, classes fixas</small></div>
     </div>
   </section>;
