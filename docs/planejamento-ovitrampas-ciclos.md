@@ -52,7 +52,9 @@ Plano de 21/11/2026. Ele organiza o histórico da GEVACZ e a passagem do trabalh
 
 ### Estado no banco
 
-O schema `vig` é versionado pelas migrações `036` a `047`. Hoje ele contém só o **calendário de 72 ciclos**. Armadilhas, locais, palhetas, visitas, leituras e pessoas estão **vazios** até a carga autorizada da O15. As leituras de ovos **não** foram carregadas.
+O schema `vig` é versionado pelas migrações `036` a `047`. Após a O15, contém 72 ciclos, 2.871 armadilhas e locais, 152.515 palhetas e visitas, 143.375 leituras e 723 pessoas. Há 5.710 palhetas recuperadas: 4.700 têm leitura e ficam fora dos indicadores; 1.010 não têm leitura. A visão `vig.palheta_indicador` contém 138.675 palhetas examinadas, e `stg.pendencia` ficou vazia.
+
+A execução `vig.processamento.id = 207` terminou com sucesso na versão `11d84f5`. O backup lógico `base/ovitrampas/backup_o15_11d84f5_20261122.dump` foi restaurado em uma base temporária e conferido antes da carga; o arquivo permanece fora do Git.
 
 O cadastro anterior foi preservado sem alteração em `vig_provisorio`, com 2.871 armadilhas e as pendências antigas. Ele serve só para conferência e não deve ser usado em painéis ou no ETL final.
 
@@ -63,9 +65,9 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 - As tarefas T30 a T32 estão concluídas, e as migrações deste plano ocupam a faixa `035` a `047`.
 - As frentes são independentes. Este plano não depende da T13 nem da carga histórica de Pernambuco (T18 e T19).
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
-- Nenhuma carga de Pernambuco ou de leituras de ovos deve começar sem pedido explícito.
+- Novas cargas históricas de Pernambuco ou de leituras de ovos exigem pedido explícito.
 
-**Próximo passo:** O15, carregar as leituras, **somente com autorização explícita**. As tarefas O01 a O14 e O38 a O41 estão concluídas.
+**Próximo passo:** aplicar a migração 048 e carregar as EDLs (O16), **somente com autorização explícita**. O ensaio da importação passou. A O15 foi concluída com autorização explícita. Migrações novas começam na `048`.
 
 ## 4. Regras de dados
 
@@ -206,7 +208,7 @@ Fórmulas das [Diretrizes Nacionais de 2025](https://bvsms.saude.gov.br/bvs/publ
 | Ciclo | `vig.ciclo`, `vig.ciclo_distrito` |
 | Operação | `vig.palheta`, `vig.visita`. Remessa em lote entra na O30 |
 | Laboratório | `vig.leitura`. Aprovação entra na O31 |
-| EDL | `vig.edl_ponto`, `vig.edl_instalacao`, `vig.edl_unidade`, `vig.edl_manutencao` |
+| EDL | `vig.edl_ponto`, `vig.edl_instalacao`, `vig.edl_visita`, `vig.edl_evento`; unidade e manutenção por unidade são legadas |
 | Auditoria | `vig.evento`, `vig.processamento` |
 | Importação | `stg.gevacz_arquivo`, `stg.gevacz_linha`, `stg.correcao`, `stg.decisao_manual`, `stg.pendencia` |
 | Publicação | `gold.ovt_palheta_ciclo`, `gold.ovt_territorio_ciclo`, `gold.ovt_contexto_ciclo`, `gold.ciclo_operacao` |
@@ -235,17 +237,61 @@ Fórmulas das [Diretrizes Nacionais de 2025](https://bvsms.saude.gov.br/bvs/publ
 
 | Tabela | O que representa |
 |---|---|
-| `vig.edl_ponto` | O local atendido, como ponto estratégico ou unidade de saúde, com categoria e quantidades |
+| `vig.edl_ponto` | O ponto estratégico ou equipamento acompanhado, com categoria, data de ativação e quantidades agregadas |
 | `vig.edl_instalacao` | O período do ponto em um endereço, com as mesmas regras de correção e mudança das ovitrampas |
-| `vig.edl_unidade` | Cada estação física do ponto e sua situação |
-| `vig.edl_manutencao` | A visita mensal, com nível de água, troca da tela e ocorrências do Quadro 5 das Diretrizes Nacionais |
+| `vig.edl_visita` | Cada visita ao ponto, com resultado, observações, quantidade total e quantidade ativa observadas |
+| `vig.edl_evento` | Ações e ocorrências da visita, como manutenção, reparo, troca, aumento, redução, perda e extravio, com quantidade e detalhe |
 
-- O total oficial do projeto é o **resumo da planilha: 379 locais e 1.431 unidades**.
-- Datas de instalação e retirada ausentes não são estimadas.
-- A manutenção vence em 30 dias. **Sem registro aparece como “sem registro”, nunca como atraso.**
+- O resumo da planilha informa **379 pontos e 1.431 EDLs**. Esse total serve como referência agregada; não é necessário distribuir ou cadastrar cada unidade individualmente.
+- Cada visita realizada registra o total encontrado e quantas estavam ativas. O retrato da visita fica no histórico, mesmo quando uma visita posterior muda a quantidade atual.
+- A quantidade atual do ponto pode aumentar ou diminuir por ajustes registrados em visita. Os eventos ligados à visita detalham reparos, trocas, perdas, extravios e demais ações.
+- A data de ativação do ponto e as datas de instalação ou retirada só são preenchidas quando confirmadas por uma fonte; datas ausentes não são estimadas.
+- A manutenção vence em 30 dias após a última visita de manutenção realizada. **Sem registro aparece como “sem registro”, nunca como atraso.**
 - Imóvel fechado não conta como manutenção realizada.
 - O responsável pelo imóvel não é guardado nas tabelas finais, por minimização de dados pessoais.
-- Na leitura preliminar, o detalhe bate com o resumo nos DS II, III e VI. Nos demais há linhas sem numeração ou sem quantidade, que a O16 deve conciliar.
+#### Conciliação das fontes de EDL (22/11/2026)
+
+A conciliação comparou o resumo, as abas `DS x - TOTAL` e os oito shapefiles, **sem gravar no banco**. Os shapefiles estão em SIRGAS UTM 25S e foram convertidos para latitude e longitude.
+
+| DS | Locais no resumo | Pontos ativos nas abas | Linhas retiradas | EDLs no resumo | EDLs nas abas | Feições no shapefile | Ligados | Só na aba | Só no shapefile |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| I | 47 | 46 | 1 | 235 | 235 | 43 | 42 | 4 | 1 |
+| II | 52 | 52 | 0 | 180 | 180 | 52 | 49 | 3 | 3 |
+| III | 41 | 41 | 0 | 240 | 240 | 41 | 39 | 2 | 2 |
+| IV | 53 | 53 | 2 | 208 | 208 | 53 | 53 | 0 | 0 |
+| V | 60 | 61 | 1 | 187 | 187 | 60 | 59 | 2 | 1 |
+| VI | 37 | 37 | 0 | 127 | 127 | 37 | 37 | 0 | 0 |
+| VII | 34 | 34 | 0 | 93 | 92 | 37 | 33 | 1 | 4 |
+| VIII | 55 | 55 | 2 | 161 | 161 | 51 | 46 | 9 | 5 |
+| **Total** | **379** | **379** | **6** | **1.431** | **1.430** | **374** | **358** | **21** | **16** |
+
+- **Os 379 pontos fecham** quando as linhas abaixo de `RETIRADO` ficam fora. A contagem anterior de 377 considerava só linhas com nome preenchido.
+- DS I tem um ponto a menos e DS V um a mais que o resumo, e o total se compensa.
+- **As EDLs diferem em 1 unidade**, no DS VII, seção de pontos estratégicos (53 nas linhas e 54 no resumo).
+- O próprio resumo tem categorias que não somam o total da linha: DS IV soma 209 para um total de 208, e DS VIII soma 164 para um total de 161.
+- As 6 linhas retiradas representam 5 locais, porque a mesma reciclagem aparece nas abas dos DS I e V. Elas não entram como pontos ativos.
+- **358 pontos (94,5%) foram ligados ao shapefile**, cobrindo 1.364 das 1.430 EDLs: 132 por coordenada até 30 m, 44 por coordenada e texto, e 182 por nome ou endereço. Nomes genéricos, como “Reciclagem” ou “Oficina”, não bastam para ligar.
+- **21 ligações devem ser conferidas:** 19 têm mais de 100 m entre aba e shapefile, e 2 têm só semelhança parcial de texto. Elas entram com confiança baixa.
+- Dos 21 pontos sem shapefile, 9 têm coordenada na aba e **12 ficam sem posição** até serem localizados, 8 deles no DS VIII.
+- As 16 feições sem linha ativa não viram pontos automaticamente.
+- As categorias diferem do resumo em um local: 148 pontos estratégicos contra 149, e 72 demais unidades contra 71.
+- Dois pontos ficam sem bairro, apenas com o distrito. Outros 12 tiveram o bairro definido pelo polígono.
+- Há data de instalação em 16 linhas, todas de abas com essa coluna. Ausências continuam sem estimativa.
+
+**Regra para a carga:** a aba define identidade, categoria e quantidade. A posição vem do shapefile quando há ligação, e da aba quando não há. O resumo fica como referência e não é forçado a fechar.
+
+A lista está em `base/ovitrampas/edl/edl_conciliacao_pontos.csv`, fora do Git.
+
+#### Importação das EDLs
+
+O módulo `aedes.gevacz_edl` e o deployment `gevacz-edl/manual-edl` fazem a importação. O padrão é ensaiar e desfazer. A carga real exige `AUTORIZO-CARGA-EDL`.
+
+- O código do ponto é estável (`EDL-DS1-…`) e vem de distrito, nome, logradouro e bairro. Ele não depende da linha da planilha. Se o nome ou o endereço mudar na planilha, o ponto precisa ser revisto para não virar outro.
+- Reimportar atualiza a quantidade de referência, mas não sobrescreve a quantidade atual de um ponto que já recebeu visita.
+- A data de instalação só é usada quando está na planilha. A data de ativação fica vazia até haver fonte confirmada.
+- O nome do local pode conter o nome de uma pessoa, como em comércios pequenos. Por isso, nome e endereço não vão para painéis abertos.
+
+**Ensaio de 22/11/2026**, com a migração 048 aplicada dentro de uma transação desfeita: 379 pontos, 379 instalações e 379 locais, sendo 367 com posição e 1.430 EDLs. A segunda gravação não alterou os totais, e o banco voltou ao estado anterior.
 
 ### Pessoas
 
@@ -269,7 +315,7 @@ Ovitrampas e EDLs usam a mesma estrutura:
 | `vig.armadilha_instalacao` | Período da ovitrampa em um lugar | armadilha_id, local_id, início, fim, precisão da data, motivo |
 | `vig.edl_instalacao` | Período da EDL em um lugar | edl_ponto_id, local_id, início, fim, precisão da data, motivo |
 
-A palheta e a manutenção da EDL apontam para a **instalação**. Assim, o sistema distingue os dois casos:
+A palheta aponta para a instalação da ovitrampa. Cada visita de EDL pertence ao ponto estratégico e pode apontar para a instalação vigente naquele endereço. Assim, o sistema distingue os dois casos:
 
 | Caso | O que muda | Efeito nas análises |
 |---|---|---|
@@ -283,7 +329,7 @@ A palheta e a manutenção da EDL apontam para a **instalação**. Assim, o sist
 - Se a data exata da mudança for desconhecida, registra-se o ciclo e a precisão da data.
 - O banco impede alterar ou apagar versões e instalações. Os registros passam por `vig.corrigir_local` e `vig.mudar_local_armadilha`.
 - `vig.local_da_armadilha` devolve o local de uma armadilha em uma data, sempre com a versão corrigida mais recente.
-- As EDLs usarão as mesmas tabelas de local na O09.
+- As EDLs usam as mesmas tabelas versionadas de local; a visita registra o ponto e, quando conhecido, a instalação vigente.
 
 ### Procedência
 
@@ -494,7 +540,7 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 | O06 | Criar pessoas com matrícula e nome | `feat/pessoas-matricula` | Concluída: estrutura na migração 037 e normalizador testado. Nomes entram pelo ETL |
 | O07 | Criar ciclos e calendários | `feat/ciclos-calendario` | Concluída: 72 ciclos de 2024 a 2026, contínuos, com a origem de cada data |
 | O08 | Criar palheta, visita e leitura | `feat/modelo-palheta` | Concluída: migração 039, sem duplicidade, com leituras versionadas e regra de examinada testada |
-| O09 | Criar o modelo de EDL | `feat/modelo-edl` | Concluída: migração 040, com ponto, instalação, unidade e manutenção separados |
+| O09 | Criar o modelo de EDL | `feat/modelo-edl` | Concluída: migração 040; a operação por ponto estratégico e o histórico de visitas/eventos foram acrescentados na migração 048 |
 | O38 | Criar locais versionados de ovitrampas e EDLs | `feat/cadastro-ovitrampas` | Concluída junto com a O05: correção e mudança de local testadas, sem perder versões |
 | O39 | Criar a estrutura de procedência e processamento | `feat/procedencia` | Concluída: migração 041, com rastreio do registro final até arquivo, linha, regra e execução |
 
@@ -509,8 +555,8 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 | O13 | Criar a simulação de importação | `feat/gevacz-simulacao` | Concluída: relatório completo, 11 verificações aprovadas e nada gravado nas tabelas finais |
 | O14 | Conciliar com os consolidados | `analise/gevacz-conciliacao` | Concluída: 1.239 das 1.243 diferenças com causa provável, das quais 1.159 vêm da decisão sobre recuperadas |
 | O41 | Orquestrar o ETL completo no Prefect | `feat/gevacz-etl` | Concluída: `gevacz-etl/manual` ensaia e desfaz por padrão, repete sem duplicar e preserva decisões manuais |
-| O15 | **Carregar as leituras pelo ETL, com autorização** | `feat/gevacz-carga` | 143.375 leituras guardadas, 138.675 nos indicadores, com origem rastreável e carga idempotente |
-| O16 | Importar as EDLs | `feat/gevacz-edls` | Detalhe conciliado com o resumo da planilha (379 locais e 1.431 unidades) por DS, sem inventar datas de instalação ou retirada |
+| O15 | **Carregar as leituras pelo ETL, com autorização** | `feat/gevacz-carga` | Concluída: Prefect `gevacz-etl/manual`, processamento 207 em `sucesso`, 143.375 leituras guardadas, 138.675 nos indicadores, 723 pessoas, zero pendências e procedência na versão `11d84f5`; backup restaurado e conferido antes da carga |
+| O16 | Importar as EDLs | `feat/gevacz-edls` | Ensaio aprovado: 379 pontos ativos, 358 ligados ao shapefile, 367 com posição e 21 ligações a conferir; falta a carga autorizada. Importar pontos com quantidade agregada de referência, sem criar unidades artificiais nem inventar datas |
 
 ### Fase 3. Processamento
 
@@ -587,8 +633,8 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 | `E` | A ovitrampa foi extraviada |
 | Calendários de 2024 e 2025 | Não há no momento. Valem as regras de ajuste por ciclo |
 | IPO, IDO e IDV | Fórmulas do Ministério da Saúde, na seção 4 |
-| EDLs | Vale o número da planilha, **1.431**, por ser mais fácil de atualizar |
-| Histórico de EDLs | Não há no momento. Datas ausentes não são estimadas |
+| EDLs | A planilha informa **1.431** como quantidade agregada de referência para 379 pontos |
+| Histórico de EDLs | O histórico operacional será registrado por ponto em visitas e eventos; ativação e outras datas não confirmadas ficam vazias |
 | `MGR5012` e `MGR5013` | Resolvidas pelo dígito corrigido e pelo shapefile |
 | Mudança de local no histórico | Sem registro de mudança, cada ovitrampa tem uma instalação. Mudanças passam a ser registradas pela O43 |
 | Aprovação de leituras | Adiada para os fluxos de perfis e login |
@@ -643,7 +689,8 @@ Os pontos em aberto não bloqueiam a carga. As regras atuais valem até uma nova
 | 1.010 recuperadas sem contagem | Fora do denominador, em perdas | GEVACZ |
 | 109 grafias sem matrícula válida | Cadastradas pelo nome, sem bloquear leituras. Prioridade: matrículas dos 11 técnicos | GEVACZ |
 | 72 grafias com nome diferente na mesma matrícula | Registradas pela matrícula e primeira ocorrência | Ajuste posterior |
-| Detalhe das EDLs difere do resumo em alguns DS | Conciliar na O16 | Projeto e GEVACZ |
+| EDLs: 1 unidade a menos no DS VII, categorias do resumo sem fechar nos DS IV e VIII | A aba prevalece, e o resumo fica como referência | GEVACZ |
+| EDLs: 21 ligações a conferir, 12 pontos sem posição e 16 feições sem linha ativa | Listados em `edl_conciliacao_pontos.csv` | GEVACZ |
 | 8 bairros do DS IV sem ovitrampa | Aparecem como “sem armadilha” | GEVACZ |
 | Tipos de imóvel O, C e R | Guardados como vieram | GEVACZ |
 | Celular e internet em campo | Definir antes da O29 | GEVACZ |
