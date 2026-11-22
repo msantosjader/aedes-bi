@@ -321,3 +321,13 @@ O slide de treinamento escreve IPO e IDO com “× 100”. O **IPO é percentual
 
 A coluna “Tipo do imóvel” da Ficha OVT está vazia nas versões atuais de local. A ficha impressa sai com esse campo em branco até a fonte ser localizada.
 
+## D27. Início da linha do tempo por cidade (22/11/2026)
+
+A linha do tempo e o botão **Tudo** começam onde os dados da cidade selecionada são úteis, e o mesmo início vale para Chuva, Temperatura, Abastecimento e InfoDengue.
+
+- **Cidade com ovitrampas:** 30 dias antes da instalação do primeiro ciclo, para cobrir as janelas de contexto. Em Recife, **01/12/2023**.
+- **Cidade sem ovitrampas:** primeiro dado de clima, chuva em grade ou abastecimento daquela cidade.
+- **InfoDengue:** começa na semana que contém essa data.
+
+O cálculo é dinâmico: novos dados ou novas cidades ajustam o início sem mudar código. Dados anteriores, como as leituras de chuva de 2020 a 2023, continuam guardados e só deixam de aparecer na linha do tempo.
+
