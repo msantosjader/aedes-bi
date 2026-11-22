@@ -1,8 +1,8 @@
 import { useVisual, type Visual } from "./estado";
 
-const OPCOES: [Visual, string][] = [["hexagonos", "Malha hexagonal"], ["unidades", "Distritos e bairros"]];
+const OPCOES: [Visual, string][] = [["hexagonos", "Malha hexagonal"], ["distritos", "Distritos"], ["bairros", "Bairros"]];
 
-/** Hexágono mostra onde está o padrão. Distrito e bairro mostram quem deve agir. */
+/** Malha mostra onde está o foco, Distritos quem gere e Bairros compara a cidade inteira. */
 export default function SeletorVisual() {
   const { visual, setVisual } = useVisual();
   return (

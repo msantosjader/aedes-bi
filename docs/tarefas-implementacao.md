@@ -31,12 +31,12 @@ docker compose build app && docker compose up -d --no-deps app
 | Cartão | Título | Depende de | Situação |
 |---|---|---|---|
 | C00 | Commitar a revisão atual | — | Concluído |
-| C01 | Tipo de visão com três opções | C00 | A fazer |
-| C02 | Seletor com três botões | C01 | A fazer |
-| C03 | Três visões em `MapaOvt` | C02 | A fazer |
-| C04 | Três visões em `Mapa` | C02 | A fazer |
-| C05 | Ranking de Ovitrampas nas três visões | C03 | A fazer |
-| C06 | Conferir Visão geral e EDLs nas três visões | C03 | A fazer |
+| C01 | Tipo de visão com três opções | C00 | Concluído |
+| C02 | Seletor com três botões | C01 | Concluído |
+| C03 | Três visões em `MapaOvt` | C02 | Concluído |
+| C04 | Três visões em `Mapa` | C02 | Concluído |
+| C05 | Ranking de Ovitrampas nas três visões | C03 | Concluído |
+| C06 | Conferir Visão geral e EDLs nas três visões | C03 | Concluído |
 | C07 | Linha de detalhe no mapa de calor | C00 | A fazer |
 | C08 | Clique do mapa de calor abre a linha | C07 | A fazer |
 | C09 | Inventário dos títulos | C00 | A fazer |

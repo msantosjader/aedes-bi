@@ -38,7 +38,7 @@ export default function VisaoGeral() {
   const m = r.municipio, i = r.ciclos.findIndex((c) => c.id === r.ciclo.id);
   const anterior = r.ciclos[i - 1], proximo = r.ciclos[i + 1];
   const serie = r.serie.slice(-12).map((p) => (p.ido === null ? null : Number(p.ido)));
-  const focar = (p: Prioridade) => { setVisual("unidades"); setDistrito({ id: p.distrito_id, nome: p.distrito }); setFoco(p); };
+  const focar = (p: Prioridade) => { setVisual("distritos"); setDistrito({ id: p.distrito_id, nome: p.distrito }); setFoco(p); };
   const avisos = ressalvas(r, hoje);
   return (
     <div class="pagina vigilancia">

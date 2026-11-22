@@ -63,7 +63,7 @@ export default function Edls() {
   const [raioPedido, setRaioPedido] = useState(200);
   const [valores, setValores] = useState<MapaExterno["valores"] | null>(null);
   const { visual, distrito } = useVisual();
-  const nivel: NivelOvt = visual === "hexagonos" ? "hexagono" : distrito ? "bairro" : "distrito";
+  const nivel: NivelOvt = visual === "hexagonos" ? "hexagono" : visual === "bairros" || distrito ? "bairro" : "distrito";
   useEffect(() => { const t = setTimeout(() => setRaioPedido(raio), 180); return () => clearTimeout(t); }, [raio]);
   useEffect(() => {
     let vivo = true;

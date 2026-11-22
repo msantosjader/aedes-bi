@@ -348,6 +348,7 @@ Um painel só é concluído quando:
 | V20 | Título distingue previsão de fato e não elege vencedor em empate | Integridade da leitura |
 | V28 | O corte do mapa de calor (como IDO ≥ 340) é o início das classes altas da escala por quebras naturais, sem valor de meta ou risco oficial, e isso aparece no painel | Não inventar metas |
 | V30 | A malha se chama "Malha hexagonal", pois é uma grade própria de 500 m de lado e não H3. Cada célula é "Hexágono 402 · Várzea": código fixo e bairro de maior área, com o segundo bairro quando cobre ao menos 30% | Identificação estável, sem nomes inventados |
+| V31 | Três visões territoriais: Malha hexagonal (onde está o foco), Distritos (qual gestão, abrindo seus bairros) e Bairros (os 94 da cidade, sem filtro). A preferência antiga abre em Distritos | Cada visão responde a uma pergunta |
 | V29 | Título afirma o achado sem causa não comprovada. A ação fica em recomendação separada, pois a Big Idea completa exige uma causa que os dados não sustentam | Knaflic (2015), apostila 5.3 e ED2 aula 2 |
 | V21 | Prioridade por dois ciclos 25% acima da própria média recente | Marca 6,7% dos bairros, e 51,9% seguem altos, contra 29,4% sem filtro |
 | V22 | Visão Geral em quatro atos: conclusão, evidência, objeção e ação | Apostila 5.3.1 |

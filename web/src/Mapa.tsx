@@ -93,7 +93,8 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
   const nomeTerritorio = rotuloTerritorio(territorio, municipios);
   const { visual, distrito, setDistrito } = useVisual();
   const soRecife = territorio.modo === "recife";
-  const modoUnidades = visual === "unidades" && soRecife;
+  const modoUnidades = visual !== "hexagonos" && soRecife;
+  const soBairros = modoUnidades && visual === "bairros";
   const modoAtual = useRef(modoUnidades);
   modoAtual.current = modoUnidades;
   const distritoAtual = useRef(distrito);
@@ -292,7 +293,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
     if (!pronto || !modoUnidades || !dia || !geoPronto) { setRespUni(null); respUniAtual.current = null; return; }
     let vivo = true;
     setCarregandoUni(true);
-    const nivel = distrito ? `nivel=bairro&distrito=${distrito.id}` : "nivel=distrito";
+    const nivel = distrito ? `nivel=bairro&distrito=${distrito.id}` : soBairros ? "nivel=bairro" : "nivel=distrito";
     const t = setTimeout(async () => {
       try {
         const r = await api<RespUnidades>(`/api/v1/unidades/${camada}/${dia}?dias=${periodo}&${nivel}`);
@@ -304,7 +305,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
       } catch (e: any) { if (vivo) setErro(e.message); } finally { if (vivo) setCarregandoUni(false); }
     }, 90);
     return () => { vivo = false; clearTimeout(t); };
-  }, [pronto, modoUnidades, geoPronto, camada, dia, periodo, distrito?.id]);
+  }, [pronto, modoUnidades, soBairros, geoPronto, camada, dia, periodo, distrito?.id]);
 
   function pintarUnidades(r: RespUnidades) {
     const m = mapa.current!;
@@ -319,22 +320,22 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
     if (!pronto || !m) return;
     const aberto = modoUnidades && !!distrito;
     const filtro: any = distrito ? ["==", ["get", "distrito_id"], distrito.id] : null;
-    m.setLayoutProperty("uni-distritos", "visibility", modoUnidades ? "visible" : "none");
+    m.setLayoutProperty("uni-distritos", "visibility", modoUnidades && !soBairros ? "visible" : "none");
     m.setLayoutProperty("uni-distritos-linha", "visibility", modoUnidades ? "visible" : "none");
     atualizarDestaqueDistrito(m, "uni-distritos", modoUnidades, aberto ? distrito!.id : null);
-    m.setLayoutProperty("uni-bairros", "visibility", aberto ? "visible" : "none");
-    m.setLayoutProperty("uni-bairros-linha", "visibility", aberto ? "visible" : "none");
+    m.setLayoutProperty("uni-bairros", "visibility", aberto || soBairros ? "visible" : "none");
+    m.setLayoutProperty("uni-bairros-linha", "visibility", aberto || soBairros ? "visible" : "none");
     m.setFilter("uni-bairros", filtro);
     m.setFilter("uni-bairros-linha", filtro);
-    m.setPaintProperty("uni-distritos-linha", "line-color", aberto ? "#05234b" : "#ffffff");
-    m.setPaintProperty("uni-distritos-linha", "line-width", aberto ? 1 : 1.5);
+    m.setPaintProperty("uni-distritos-linha", "line-color", aberto || soBairros ? "#05234b" : "#ffffff");
+    m.setPaintProperty("uni-distritos-linha", "line-width", aberto ? 1 : soBairros ? 1.6 : 1.5);
     if (respAtual.current) aplicar(respAtual.current);
     fecharPopup();
     setDestaque(null);
     if (!modoUnidades || !geoPronto) return;
     const limites = distrito ? limitesGeo(geoUnidades.current.bairros.filter((f) => f.properties.distrito_id === distrito.id)) : limitesTerritorio(territorio, municipios);
     if (limites) m.fitBounds(limites, { padding: m.getContainer().clientWidth < 640 ? 16 : { top: 72, bottom: 28, left: 230, right: 70 }, duration: 450, maxZoom: 14 });
-  }, [pronto, modoUnidades, distrito?.id, geoPronto]);
+  }, [pronto, modoUnidades, soBairros, distrito?.id, geoPronto]);
 
   useEffect(() => {
     const m = mapa.current;

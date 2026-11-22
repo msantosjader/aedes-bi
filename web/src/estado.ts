@@ -66,13 +66,19 @@ export function usePeriodo(): [Periodo, (p: Periodo) => void] {
   return [v, definirPeriodo];
 }
 
-export type Visual = "hexagonos" | "unidades";
+export type Visual = "hexagonos" | "distritos" | "bairros";
 export type DistritoAberto = { id: number; nome: string } | null;
 const CHAVE_VISUAL = "aedes.visual";
 const CHAVE_DISTRITO = "aedes.visual.distrito";
-let visual: Visual = (() => { try { return localStorage.getItem(CHAVE_VISUAL) === "unidades" ? "unidades" : "hexagonos"; } catch { return "hexagonos"; } })();
+let visual: Visual = (() => {
+  try {
+    const v = localStorage.getItem(CHAVE_VISUAL);
+    return v === "unidades" || v === "distritos" ? "distritos" : v === "bairros" ? "bairros" : "hexagonos"; // "unidades" é a preferência antiga.
+  } catch { return "hexagonos"; }
+})();
 let distritoAberto: DistritoAberto = (() => {
   try {
+    if (visual !== "distritos") return null;
     const d = JSON.parse(localStorage.getItem(CHAVE_DISTRITO) ?? "null");
     return Number.isInteger(d?.id) && d.id > 0 && typeof d.nome === "string" ? { id: d.id, nome: d.nome } : null;
   } catch { return null; }
@@ -82,8 +88,8 @@ const ouvintesVisual = new Set<() => void>();
 function avisarVisual() { ouvintesVisual.forEach((f) => f()); }
 
 function definirVisual(v: Visual) {
-  // A malha mostra Recife inteiro, então não mantém um distrito aberto.
-  if (v === "hexagonos") { distritoAberto = null; try { localStorage.removeItem(CHAVE_DISTRITO); } catch { /* preferência opcional */ } }
+  // Malha e Bairros mostram Recife inteiro. Só a visão Distritos mantém um distrito aberto.
+  if (v !== visual) { distritoAberto = null; try { localStorage.removeItem(CHAVE_DISTRITO); } catch { /* preferência opcional */ } }
   visual = v;
   try { localStorage.setItem(CHAVE_VISUAL, v); } catch { /* preferência opcional */ }
   avisarVisual();
