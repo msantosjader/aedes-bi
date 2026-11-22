@@ -4,33 +4,49 @@ Criada em 22/11/2026. **Proposta para decisão: nada aqui foi implementado.**
 
 ## 1. Resumo
 
-- Usar **Descope** para o login com Google.
-- Começar com as credenciais de teste da própria Descope, sem criar chave no Google.
+- Começar com **magic link próprio**, sem Google e sem Descope: a pessoa informa o e-mail e recebe um link de acesso, junto com um código de 6 dígitos.
 - Permitir só contas do domínio definido pelo responsável. O domínio informado foi `@cesar.schoopl`, **a confirmar**, porque pode ser `@cesar.school`.
-- Entrar com conta do domínio não libera endereços. Quem entra pela primeira vez recebe o perfil **Consulta**, e um administrador atribui os demais.
+- Entrar com conta do domínio não libera endereços. Quem entra pela primeira vez recebe o perfil **Consulta**, e um Gestor ou Administrador atribui os demais.
 - **Exigir login em todo o sistema antes de publicar.** A seção 3 explica por quê.
 
-## 2. Serviço de login
+## 2. Forma de login
 
-Nenhum serviço avaliado elimina a credencial própria do Google em produção de forma definitiva. As credenciais compartilhadas existem para teste.
-
-| Serviço | Sem chave no Google | Em produção |
+| Opção | Vantagem | Custo |
 |---|---|---|
-| **Descope** | Sim, com limite de 100 logins por mês somando todos os provedores | Recomenda credencial própria |
-| Clerk | Só em instância de desenvolvimento | Exige credencial própria |
-| Auth0 | Chaves de desenvolvimento | Não devem ser usadas em produção |
+| **Magic link próprio (recomendado)** | Sem chave no Google, sem aviso de app não verificado, sem novo operador de identidade e sem dependência de fornecedor | O projeto cuida da segurança do fluxo e precisa de um serviço para enviar e-mail |
+| Magic link pela Descope | Menos código de segurança | Mais um fornecedor tratando nome e e-mail |
+| Google pela Descope | Um clique para entrar | Credenciais de teste limitadas a 100 logins por mês. Depois exige credencial Interna no Workspace |
 
-**Por que Descope:** o plano gratuito atende 7.500 usuários ativos por mês, há SDK em Go, igual ao backend, e as credenciais de teste permitem começar já.
+O Google pode entrar depois como segunda forma de login, usando a mesma tabela de usuários e os mesmos perfis.
 
-### Caminho recomendado
+### Como funciona o magic link próprio
 
-| Fase | Como funciona | Quem precisa agir |
-|---|---|---|
-| Testes online | Google pelas credenciais de teste da Descope, até 100 logins por mês | Criar a conta na Descope |
-| Uso contínuo | Credencial Google do tipo **Interno**, criada dentro do Google Workspace da organização. Só contas da organização entram e **não há verificação do Google** | Alguém com permissão no Workspace |
-| Alternativa | Código de acesso por e-mail, pela Descope, restrito ao domínio. Dispensa credencial do Google | Configurar na Descope |
+1. A pessoa informa o e-mail. O backend confere o domínio e responde sempre com a mesma mensagem, para não revelar quem tem cadastro.
+2. O backend gera um token aleatório de 256 bits e um código de 6 dígitos. **Guarda só o hash**, com validade de 15 minutos e uso único.
+3. O e-mail traz o link e o código.
+4. **O link abre uma tela com o botão “Entrar”**. O login só acontece ao clicar, porque filtros de e-mail costumam abrir links sozinhos e gastariam o token.
+5. O backend cria a sessão em um cookie `HttpOnly`, `Secure` e `SameSite=Lax`, e guarda só o hash da sessão no banco.
+6. Perfil e situação são lidos do banco a cada requisição. Desativar um usuário ou mudar o perfil vale na hora.
 
-O tipo **Interno** resolve o aviso de “app não verificado”, mas só existe para projetos criados sob a organização no Google Workspace.
+**O código de 6 dígitos é necessário no celular:** o link do e-mail pode abrir em outro navegador, fora do app de campo instalado, e a sessão ficaria no lugar errado. Com o código, a pessoa entra no próprio app.
+
+### Proteções obrigatórias
+
+- Limite de pedidos por e-mail e por IP, e no máximo 5 tentativas por código.
+- Conferência de `Origin` em toda gravação.
+- Sessão com expiração e botão de sair, que a revoga no servidor.
+- Registro de logins, falhas e alterações de usuários, sem guardar tokens ou códigos.
+
+### Tabelas novas
+
+| Tabela | Guarda |
+|---|---|
+| `acesso.usuario` | E-mail, nome, perfil, distritos, situação e último acesso |
+| `acesso.token_login` | Hash do token e do código, validade, uso e tentativas |
+| `acesso.sessao` | Hash da sessão, usuário, validade e revogação |
+| `acesso.auditoria` | Quem fez o quê, quando, antes e depois |
+
+**Falta escolher quem envia o e-mail:** o SMTP institucional, se a organização liberar, ou um serviço transacional com o domínio remetente configurado (SPF e DKIM).
 
 ## 3. Riscos atuais que o login precisa fechar
 
@@ -48,8 +64,9 @@ Hoje a API não tem autenticação. Em um endereço público, qualquer pessoa po
 
 | Perfil | Para quem | O que faz |
 |---|---|---|
-| **Administrador** | Responsável pelo sistema | Tudo, inclusive usuários, dados, importação e processamento |
-| **Gestor** | Coordenação da GEVACZ | Abre, fecha e reabre ciclos, confere leituras, define o prazo das EDLs e exporta |
+| **Administrador** | Responsável pelo sistema | Tudo, inclusive dados, importação, processamento e outros administradores |
+| **Gestor** | Coordenação da GEVACZ | Abre, fecha e reabre ciclos, confere leituras, define o prazo das EDLs, exporta e gerencia usuários, exceto administradores |
+| **Analista** | Análise e apoio à gestão | Vê todos os painéis, pontos, ocorrências e andamento, e exporta. Não altera a operação |
 | **Supervisor** | Supervisão de distrito | Acompanha e resolve pendências do seu distrito |
 | **Laboratório** | Laboratoristas | Recebimento, contagem e devoluções |
 | **Agente** | Equipe de campo | App de campo, com a rota dos seus bairros |
@@ -57,24 +74,34 @@ Hoje a API não tem autenticação. Em um endereço público, qualquer pessoa po
 
 ### O que cada perfil acessa
 
-| Área | Admin | Gestor | Supervisor | Laboratório | Agente | Consulta |
-|---|:--:|:--:|:--:|:--:|:--:|:--:|
-| Painéis agregados | Sim | Sim | Sim | Sim | Não | Sim |
-| Pontos exatos no mapa | Sim | Sim | Seu DS | Não | Sua rota | Não |
-| Ocorrências com endereço e CSV | Sim | Sim | Seu DS | Não | Não | Não |
-| Painel do ciclo | Sim | Sim | Seu DS | Sim, sem endereço | Não | Não |
-| Abrir, fechar e reabrir ciclo | Sim | Sim | Não | Não | Não | Não |
-| Recebimento e laboratório | Sim | Sim | Não | Sim | Não | Não |
-| Conferência | Sim | Sim | Não | Não | Não | Não |
-| Pendências | Sim | Sim | Seu DS | Não | Não | Não |
-| Manutenção EDL | Sim | Sim | Seu DS | Não | Registra visita | Não |
-| App de campo | Sim | Sim | Sim | Não | Sim | Não |
-| Administração e usuários | Sim | Não | Não | Não | Não | Não |
+| Área | Admin | Gestor | Analista | Supervisor | Laboratório | Agente | Consulta |
+|---|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
+| Painéis agregados | Sim | Sim | Sim | Sim | Sim | Não | Sim |
+| Pontos exatos no mapa | Sim | Sim | Sim | Seu DS | Não | Sua rota | Não |
+| Ocorrências com endereço e CSV | Sim | Sim | Sim | Seu DS | Não | Não | Não |
+| Painel do ciclo | Sim | Sim | Leitura | Seu DS | Sem endereço | Não | Não |
+| Abrir, fechar e reabrir ciclo | Sim | Sim | Não | Não | Não | Não | Não |
+| Recebimento e laboratório | Sim | Sim | Não | Não | Sim | Não | Não |
+| Conferência | Sim | Sim | Leitura | Não | Não | Não | Não |
+| Pendências | Sim | Sim | Leitura | Seu DS | Não | Não | Não |
+| Manutenção EDL | Sim | Sim | Leitura | Seu DS | Não | Registra visita | Não |
+| App de campo | Sim | Sim | Não | Sim | Não | Sim | Não |
+| Usuários | Todos | Exceto Admin | Não | Não | Não | Não | Não |
+| Dados, importação e processamento | Sim | Não | Não | Não | Não | Não | Não |
+
+### Gestão de usuários
+
+- **Administrador** cria e atualiza usuários de todos os perfis.
+- **Gestor** cria e atualiza todos, **exceto Administradores**. Não pode promover ninguém a Administrador nem alterar o próprio perfil.
+- O sistema nunca permite ficar sem um Administrador ativo.
+- Usuário é **desativado, e não apagado**, para preservar a autoria do histórico.
+- Toda alteração fica na auditoria, com autor, antes e depois.
+- Essas regras são conferidas no backend.
 
 ## 5. Implementação em etapas
 
-1. **Proteção geral:** login Google, restrição de domínio validada no backend, sessão e bloqueio de todas as rotas.
-2. **Usuários e perfis:** tabela de usuários com e-mail, perfil, distritos e situação, tela de administração e primeiro administrador definido por variável de ambiente.
+1. **Proteção geral:** magic link com código, restrição de domínio no backend, sessão e bloqueio de todas as rotas.
+2. **Usuários e perfis:** tabela de usuários, tela de gestão para Administrador e Gestor, e primeiro administrador definido por variável de ambiente.
 3. **Permissões por rota e por distrito:** inclusive remoção de endereço das respostas para quem não pode vê-lo.
 4. **Auditoria (O27):** toda alteração registra autor, antes e depois. Isso substitui o registro sem autor da demonstração.
 5. **App de campo:** ao expirar a sessão sem sinal, os registros continuam na fila do aparelho e são enviados depois de um novo login.
@@ -85,17 +112,17 @@ Hoje a API não tem autenticação. Em um endereço público, qualquer pessoa po
 Validar com a Prefeitura antes de usar dados reais fora do ambiente local:
 
 - Base legal e responsável pelo tratamento.
-- Operadores envolvidos, incluindo a Descope, que passa a tratar nome e e-mail dos usuários.
+- Operadores envolvidos, incluindo o serviço de envio de e-mail, que recebe o endereço dos usuários.
 - Local de armazenamento e prazo de retenção.
 - Quem pode ver e exportar endereços.
 
 ## 7. Decisões pendentes
 
 1. Confirmar o domínio permitido.
-2. Confirmar Descope.
-3. Confirmar os perfis e a matriz de acesso.
-4. Indicar o e-mail do primeiro administrador. Ele precisa pertencer ao domínio permitido.
-5. Definir quem na organização pode criar a credencial **Interna** no Google Workspace.
+2. Confirmar magic link próprio.
+3. Escolher quem envia o e-mail.
+4. Confirmar os perfis, a matriz de acesso e se o Analista pode exportar endereços.
+5. Indicar o e-mail do primeiro administrador. Ele precisa pertencer ao domínio permitido.
 
 ## Fontes
 
