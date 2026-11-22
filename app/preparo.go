@@ -33,12 +33,17 @@ func (a *App) preparo(w http.ResponseWriter, r *http.Request) {
 	                COALESCE(sum(r.e) FILTER (WHERE a.zero_proximos > 0), 0) economias_sem_proximos,
 	                sum(r.e * a.zero_proximos) / NULLIF(sum(r.e) FILTER (WHERE a.dias_proximos > 0), 0) media_proximos
 	         FROM rel r LEFT JOIN ar a USING (area_id) GROUP BY r.bairro_id),
+	  diario AS (SELECT r.bairro_id, d.data, round((100.0 * sum(r.e) FILTER (WHERE d.hs = 0) / NULLIF(sum(r.e), 0))::numeric, 1) pct_sem,
+	                    round((100.0 * sum(r.e) FILTER (WHERE d.hs >= 23.9) / NULLIF(sum(r.e), 0))::numeric, 1) pct_integral,
+	                    round((100.0 * sum(r.e) / NULLIF((SELECT sum(r2.e) FROM rel r2 WHERE r2.bairro_id = r.bairro_id), 0))::numeric, 1) cobertura
+	             FROM rel r JOIN d USING (area_id) GROUP BY r.bairro_id, d.data),
 	  li AS (SELECT b.id, COALESCE(b.nome_exibicao, initcap(b.nome)) nome, d.nome ds,
 	                round((ba.sem_hoje * 100 / NULLIF(ba.base_hoje, 0))::numeric, 1) pct_hoje,
 	                round((ba.economias_sem_ultimos * 100 / NULLIF(ba.base_ultimos, 0))::numeric, 1) pct_ultimos,
 	                round(ba.media_ultimos::numeric, 1) dias_sem_ultimos,
 	                round((ba.economias_sem_proximos * 100 / NULLIF(ba.base_proximos, 0))::numeric, 1) pct_proximos,
-	                round(ba.media_proximos::numeric, 1) dias_sem_proximos
+	                round(ba.media_proximos::numeric, 1) dias_sem_proximos,
+	                COALESCE((SELECT json_agg(json_build_object('data', z.data, 'pct_sem', COALESCE(z.pct_sem, 0), 'pct_integral', COALESCE(z.pct_integral, 0), 'cobertura', z.cobertura) ORDER BY z.data) FROM diario z WHERE z.bairro_id = b.id), '[]') dias
 	         FROM ba JOIN ref.bairro b ON b.id = ba.bairro_id JOIN ref.distrito_sanitario d ON d.id = b.distrito_id
 	         WHERE ba.base_ultimos > 0 OR ba.base_proximos > 0)
 	  SELECT json_build_object('hoje', (SELECT hoje FROM h),
