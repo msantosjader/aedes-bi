@@ -256,7 +256,7 @@ As decisões de visualização, seus motivos e fontes ficam em [racional dos das
 - A variação entre visitas é calculada na consulta (`vig.edl_visita_variacao`), para continuar correta quando uma visita antiga é inserida depois.
 - Eventos com quantidade só podem ser ligados a visitas realizadas.
 - A data de ativação pertence ao ponto estratégico e só é preenchida com fonte confirmada.
-- O prazo de manutenção é opcional e começa desligado (decisão de 22/11/2026). Quando ligado na tela Manutenção EDL, é calculado por ponto a partir da última visita de manutenção realizada. Visita sem acesso não conta como manutenção. A coluna `situacao_manutencao` de `vig.edl_ponto_operacao` ainda traz a regra antiga de 30 dias e não é usada pelos painéis.
+- O prazo de manutenção é opcional e começa desligado (decisão de 22/11/2026). Quando ligado na tela Manutenção EDL, é calculado por ponto a partir da última visita de manutenção realizada. Visita sem acesso não conta como manutenção. A regra fixa de 30 dias saiu de `vig.edl_ponto_operacao` na migração 070. Ela só permanece na estrutura legada `vig.edl_manutencao_situacao`, que os painéis não usam.
 - Na carga, a aba distrital define identidade, categoria e quantidade. A posição vem do shapefile quando há ligação, e da aba quando não há. Linhas abaixo de `RETIRADO` não são pontos ativos.
 - `vig.edl_unidade` e `vig.edl_manutencao` ficam como estrutura legada por unidade; o fluxo operacional por ponto usa `vig.edl_visita` e `vig.edl_evento`.
 
