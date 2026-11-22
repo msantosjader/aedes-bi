@@ -67,7 +67,7 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Novas cargas históricas de Pernambuco ou de leituras de ovos exigem pedido explícito.
 
-**Próximo passo:** O23, o mapa de ovitrampas. As cargas O15 e O16 e toda a fase de processamento (O17 a O20 e O42) foram concluídas. A carga histórica de chuva, clima e Compesa está na fila. Migrações novas começam na `057`.
+**Próximo passo:** O24, o painel de operação. As cargas O15 e O16 e toda a fase de processamento (O17 a O20 e O42) foram concluídas. A carga histórica de chuva, clima e Compesa está na fila. Migrações novas começam na `057`.
 
 ## 4. Regras de dados
 
@@ -704,7 +704,7 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 | O21 | Criar o seletor de visual: Hexágonos ou Distritos e bairros | `feat/filtro-territorial` | Concluída: vale em Chuva, Temperatura e Abastecimento, com detalhe do distrito para bairro, e mantém a escolha ao recarregar. Testada no navegador, em celular e nos dois temas |
 | O47 | Criar as camadas opcionais de ovitrampas e EDLs | `feat/camadas-pontos` | Concluída: 2.871 ovitrampas e 367 EDLs, desligadas ao abrir, com forma distinta, agrupamento, área de ação e sem endereço, nome do local, morador ou agente. **A posição exata precisa ficar atrás de login antes de qualquer publicação (O26)** |
 | O22 | Transformar a Visão Geral em vigilância entomológica | `feat/visao-entomologica` | Concluída: conclusão do ciclo, KPIs, mapa nos dois visuais, prioridades, evolução, distritos, perdas e ação. Falta o teste dos 5 segundos com pessoa externa (O50) |
-| O23 | Criar o mapa de ovitrampas | `feat/mapa-ovitrampas` | Ciclo, indicador e “sem armadilha” corretos |
+| O23 | Criar o mapa de ovitrampas | `feat/mapa-ovitrampas` | Concluída: aba Ovitrampas com ciclo, 4 indicadores, mapa, pontos, ranking, série e mapa de calor, com “sem armadilha” separado de zero |
 | O24 | Criar o painel de operação | `feat/painel-operacao` | Andamento, pendências e tempos por DS |
 | O25 | Criar o painel de EDLs | `feat/painel-edl` | Locais, cobertura e manutenção atrasada |
 | O48 | Revisar os painéis atuais pelo racional | `feat/revisao-paineis` | Chuva, Temperatura, Abastecimento e InfoDengue passam no critério de pronto |

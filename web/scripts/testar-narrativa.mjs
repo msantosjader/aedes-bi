@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { ressalvas, subtitulo, titulo } from "../src/narrativa.ts";
+import { ressalvas, subtitulo, titulo, tituloCalor, tituloRanking } from "../src/narrativa.ts";
 
 const base = () => ({
   ciclo: { id: 60, ano: 2026, numero: 12, instalacao: "2026-06-25", coleta: "2026-07-13", versao: 1 }, ciclos: [], ultimo_ciclo: 60,
@@ -28,4 +28,14 @@ assert.ok(av.some((x) => x.includes("8 bairros não têm ovitrampa")));
 assert.ok(av.some((x) => x.includes("há 132 dias")));
 assert.ok(!ressalvas(com((r) => { r.ultimo_ciclo = 61; }), "2026-11-22").some((x) => x.includes("último ciclo")));
 for (const t of [titulo(base()), subtitulo(base()), ...av]) assert.ok(!/ porque | causou | devido a /.test(t), t);
+const u = (nome, valor, n = 20) => ({ id: nome, nome, valor, n });
+assert.equal(tituloRanking("ido", "IDO", "ciclo 12", [u("Monteiro", 499.5), u("Pequeno", 900, 4), u("Torre", 100)], 189.7, "bairro"), "Monteiro tem o maior IDO do ciclo 12: 499,5, contra 189,7 em Recife.");
+assert.equal(tituloRanking("cobertura", "Cobertura", "ciclo 12", [u("A", 95), u("B", 70)], 88, "bairro"), "B tem a menor cobertura do ciclo 12: 70,0%, contra 88,0% em Recife.");
+assert.match(tituloRanking("ipo", "IPO", "ciclo 12", [u("A", 100), u("B", 100), u("C", 90)], 97, "bairro"), /2 de 3 unidades têm IPO de 100%/);
+assert.match(tituloRanking("ido", "IDO", "ciclo 12", [u("A", 100, 3)], 90, "bairro"), /Nenhum bairro tem amostra suficiente/);
+const q = [160, 240, 340, 540];
+assert.equal(tituloCalor("ido", "IDO", q, [{ nome: "A", valores: [400, 350, 100], n: [10, 10, 10] }, { nome: "B", valores: [900, 100, null], n: [2, 10, null] }], ), "A teve IDO de 340 ou mais em 2 de 3 ciclos.");
+assert.match(tituloCalor("ido", "IDO", q, [{ nome: "A", valores: [10], n: [10] }]), /Nenhum bairro chegou/);
+assert.equal(tituloCalor("cobertura", "Cobertura", [70, 80, 90, 97], [{ nome: "A", valores: [60, 95], n: [5, 5] }]), "A ficou abaixo de 80% de cobertura em 1 de 2 ciclos.");
+assert.equal(tituloCalor("ipo", "IPO", [70, 80, 90, 97], [{ nome: "A", valores: [85, 100], n: [5, 5] }]), "A ficou abaixo de 90% de IPO em 1 de 2 ciclos.");
 console.log("narrativa ok");

@@ -6,6 +6,13 @@ export type Direcao = "alta" | "queda" | "estavel";
 
 export const ESCALA_IDO: Escala = PALETAS.ido;
 export const ESCALA_VARIACAO: Escala = PALETAS.variacao;
+export type Indicador = "ido" | "idv" | "ipo" | "cobertura";
+export const INDICADORES: Record<Indicador, { nome: string; explica: string; unidade: string; escala: Escala; sufixo: string }> = {
+  ido: { nome: "IDO", explica: "ovos por armadilha positiva", unidade: "", escala: PALETAS.ido, sufixo: "" },
+  idv: { nome: "IDV", explica: "ovos por armadilha examinada", unidade: "", escala: PALETAS.idv, sufixo: "" },
+  ipo: { nome: "IPO", explica: "% de armadilhas positivas", unidade: "%", escala: PALETAS.ipo, sufixo: "%" },
+  cobertura: { nome: "Cobertura", explica: "% de palhetas examinadas", unidade: "%", escala: PALETAS.cobertura, sufixo: "%" },
+};
 export const COR_SEM_DADO = PALETAS.semDado;
 export const COR_CONTORNO = PALETAS.contorno;
 /** Abaixo disso a taxa é instável: a unidade continua visível, com hachura. */
@@ -42,12 +49,13 @@ export const expressaoClasses = (e: Escala, estado = "v"): any => ["case",
   ["==", ["feature-state", estado], null], COR_SEM_DADO,
   ["step", ["to-number", ["feature-state", estado]], e.cores[0], ...e.quebras.flatMap((q, i) => [q, e.cores[i + 1]])]];
 
-export function rotulosIdo() {
-  const q = ESCALA_IDO.quebras;
-  return ESCALA_IDO.cores.map((cor, i) => ({
-    cor, nome: i === 0 ? `até ${num(q[0], 0)}` : i === q.length ? `${num(q[i - 1], 0)} ou mais` : `${num(q[i - 1], 0)} a ${num(q[i], 0)}`,
+export function rotulosEscala(e: Escala, s = "") {
+  const q = e.quebras;
+  return e.cores.map((cor, i) => ({
+    cor, nome: i === 0 ? `até ${num(q[0], 0)}${s}` : i === q.length ? `${num(q[i - 1], 0)}${s} ou mais` : `${num(q[i - 1], 0)} a ${num(q[i], 0)}${s}`,
   }));
 }
+export const rotulosIdo = () => rotulosEscala(ESCALA_IDO);
 
 export function rotulosVariacao() {
   const [a, b, c, d] = ESCALA_VARIACAO.quebras.map((x) => num(Math.abs(x), 0));

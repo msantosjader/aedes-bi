@@ -62,3 +62,34 @@ export function ressalvas(r: ResumoVigilancia, hoje: string) {
   if (r.ciclo.id === r.ultimo_ciclo && dias > 45) saida.push(`Este é o último ciclo com leituras. A coleta prevista foi em ${dataBR(r.ciclo.coleta)}, há ${inteiro(dias)} dias.`);
   return saida;
 }
+
+/** Conclusão do mapa de calor: quem ficou mais vezes nas duas classes mais críticas. */
+export function tituloCalor(ind: "ido" | "idv" | "ipo" | "cobertura", nomeInd: string, quebras: readonly number[], linhas: { nome: string; valores: (number | null)[]; n: (number | null)[] }[]) {
+  // No IPO saturado, a exceção é ficar abaixo de 90%. Na cobertura, o problema é ficar baixa.
+  const pior = ind === "cobertura" || ind === "ipo";
+  const limite = ind === "cobertura" ? quebras[1] : quebras[2];
+  const medida = ind === "ipo" ? "de IPO" : "de cobertura";
+  const s = ind === "ipo" || ind === "cobertura" ? "%" : "";
+  const conta = linhas.map((l) => ({ nome: l.nome, total: l.valores.filter((v, i) => v !== null && Number(l.n[i] ?? 0) >= 3).length,
+    c: l.valores.filter((v, i) => v !== null && Number(l.n[i] ?? 0) >= 3 && (pior ? Number(v) < limite : Number(v) >= limite)).length }));
+  const lider = conta.filter((x) => x.total > 0).sort((a, b) => b.c - a.c || a.nome.localeCompare(b.nome))[0];
+  if (!lider || !lider.c) return `Nenhum bairro ${pior ? `ficou abaixo de ${inteiro(limite)}%` : `chegou a ${nomeInd} de ${inteiro(limite)}${s}`} no período.`;
+  return `${lider.nome} ${pior ? `ficou abaixo de ${inteiro(limite)}% ${medida}` : `teve ${nomeInd} de ${inteiro(limite)}${s} ou mais`} em ${lider.c} de ${lider.total} ciclos.`;
+}
+
+export type UnidadeOvt = { id: string; nome: string; valor: number | null; n: number };
+
+/** Conclusão do ranking. Só unidades com 10 ou mais palhetas podem ser destacadas. */
+export function tituloRanking(ind: "ido" | "idv" | "ipo" | "cobertura", nomeInd: string, ciclo: string, unidades: UnidadeOvt[], recife: number | null, tipo: string) {
+  const s = ind === "ipo" || ind === "cobertura" ? "%" : "";
+  const validas = unidades.filter((u) => u.valor !== null && u.n >= 10);
+  if (!validas.length) return `Nenhum ${tipo} tem amostra suficiente para comparar o ${nomeInd} no ${ciclo}.`;
+  if (ind === "ipo") {
+    const cheias = validas.filter((u) => Number(u.valor) >= 100).length;
+    if (cheias > validas.length / 2) return `${inteiro(cheias)} de ${inteiro(validas.length)} unidades têm IPO de 100% no ${ciclo}, por isso ele distingue pouco os territórios.`;
+  }
+  const menor = ind === "cobertura";
+  const lider = [...validas].sort((a, b) => (menor ? Number(a.valor) - Number(b.valor) : Number(b.valor) - Number(a.valor)))[0];
+  const comparacao = recife === null ? "" : `, contra ${n1(recife)}${s} em Recife`;
+  return `${lider.nome} tem ${menor ? "a menor cobertura" : `o maior ${nomeInd}`} do ${ciclo}: ${n1(Number(lider.valor))}${s}${comparacao}.`;
+}

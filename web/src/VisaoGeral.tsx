@@ -1,136 +1,12 @@
-import maplibregl, { type Map as MLMap } from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api, dataBR, num } from "./api";
 import { useVisual } from "./estado";
 import Kpi from "./Kpi";
 import { ressalvas, subtitulo, titulo, type Prioridade, type ResumoVigilancia } from "./narrativa";
-import SeletorVisual from "./SeletorVisual";
-import { AMOSTRA_MINIMA, COR_SEM_DADO, ESCALA_IDO, expressaoClasses, formatarVariacao, rotulosIdo } from "./visual";
+import MapaOvt, { SITUACAO } from "./MapaOvt";
+import { formatarVariacao } from "./visual";
 
 const fx = (v: number | string | null) => (v === null ? "—" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
-const LIMITES: [[number, number], [number, number]] = [[-35.0167, -8.1551], [-34.859, -7.9292]];
-const CONSULTA = "municipios=2611606";
-const CAMADAS = ["vig-grade", "vig-distritos", "vig-bairros"];
-type Valores = Record<string, { ido: number | null; n: number; situacao: string; variacao_pct: number | null }>;
-const SITUACAO: Record<string, string> = { sustentada: "Elevação sustentada", atencao: "Alta neste ciclo", dentro_do_padrao: "Dentro do padrão", amostra_baixa: "Amostra baixa", sem_base: "Histórico curto" };
-
-// A folga evita que a legenda e a atribuição cubram o território.
-const enquadramento = (el: HTMLElement) => (el.clientWidth < 560 ? { top: 16, bottom: 36, left: 16, right: 16 } : { top: 20, bottom: 42, left: 170, right: 56 });
-
-function limitesDe(features: any[]): [[number, number], [number, number]] | null {
-  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
-  const ver = (x: any) => { if (typeof x[0] === "number") { a = Math.min(a, x[0]); b = Math.min(b, x[1]); c = Math.max(c, x[0]); d = Math.max(d, x[1]); } else x.forEach(ver); };
-  features.forEach((f) => ver(f.geometry.coordinates));
-  return Number.isFinite(a) ? [[a, b], [c, d]] : null;
-}
-
-function MapaVigilancia({ r, foco, onFoco }: { r: ResumoVigilancia; foco: Prioridade | null; onFoco: (p: Prioridade | null) => void }) {
-  const alvo = useRef<HTMLDivElement>(null);
-  const mapa = useRef<MLMap | null>(null);
-  const geo = useRef<{ distritos: any[]; bairros: any[] }>({ distritos: [], bairros: [] });
-  const valores = useRef<Valores>({});
-  const [pronto, setPronto] = useState(false);
-  const { visual, distrito, setDistrito } = useVisual();
-  const nivel = visual === "hexagonos" ? "hexagono" : distrito ? "bairro" : "distrito";
-  const nivelAtual = useRef(nivel);
-  nivelAtual.current = nivel;
-  const popup = useRef<maplibregl.Popup | null>(null);
-
-  useEffect(() => {
-    const m = new maplibregl.Map({ container: alvo.current!, style: "https://tiles.openfreemap.org/styles/positron", bounds: LIMITES, fitBoundsOptions: { padding: enquadramento(alvo.current!) }, attributionControl: { compact: true } });
-    mapa.current = m;
-    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
-    // Sem o mapa de fundo, os dados continuam legíveis sobre um fundo neutro.
-    let reserva = false;
-    m.on("error", () => { if (!reserva && !m.loaded() && !m.getStyle()?.layers?.length) { reserva = true; m.setStyle({ version: 8, sources: {}, layers: [{ id: "fundo", type: "background", paint: { "background-color": "#eef1f4" } }] }); } });
-    m.on("load", async () => {
-      const [d, b] = await Promise.all([api<any>("/geo/distritos.json"), api<any>("/geo/bairros.json")]);
-      geo.current = { distritos: d.features, bairros: b.features };
-      m.addSource("distritos", { type: "geojson", data: d, promoteId: "id" });
-      m.addSource("bairros", { type: "geojson", data: b, promoteId: "id" });
-      m.addSource("grade", { type: "vector", tiles: [`${location.origin}/tiles/grade/{z}/{x}/{y}.mvt?${CONSULTA}`], minzoom: 7, maxzoom: 15, promoteId: { grade: "id" } });
-      const tela = document.createElement("canvas"); tela.width = tela.height = 8;
-      const c = tela.getContext("2d")!; c.strokeStyle = "#40505f"; c.lineWidth = 1.1; c.beginPath(); c.moveTo(0, 8); c.lineTo(8, 0); c.moveTo(-2, 2); c.lineTo(2, -2); c.moveTo(6, 10); c.lineTo(10, 6); c.stroke();
-      m.addImage("amostra", c.getImageData(0, 0, 8, 8));
-      const fill = { "fill-color": expressaoClasses(ESCALA_IDO), "fill-opacity": 0.88 } as any;
-      const hachura = { "fill-pattern": "amostra", "fill-opacity": ["case", ["boolean", ["feature-state", "b"], false], 0.8, 0] } as any;
-      m.addLayer({ id: "vig-grade", type: "fill", source: "grade", "source-layer": "grade", layout: { visibility: "none" }, paint: { ...fill, "fill-outline-color": "rgba(255,255,255,.35)" } });
-      m.addLayer({ id: "vig-grade-h", type: "fill", source: "grade", "source-layer": "grade", layout: { visibility: "none" }, paint: hachura });
-      m.addLayer({ id: "vig-distritos", type: "fill", source: "distritos", layout: { visibility: "none" }, paint: fill });
-      m.addLayer({ id: "vig-bairros", type: "fill", source: "bairros", layout: { visibility: "none" }, paint: fill });
-      m.addLayer({ id: "vig-bairros-h", type: "fill", source: "bairros", layout: { visibility: "none" }, paint: hachura });
-      m.addLayer({ id: "vig-bairros-l", type: "line", source: "bairros", layout: { visibility: "none" }, paint: { "line-color": ["case", ["boolean", ["feature-state", "s"], false], "#05234b", "#ffffff"], "line-width": ["case", ["boolean", ["feature-state", "s"], false], 3, 0.8] } });
-      m.addLayer({ id: "vig-distritos-l", type: "line", source: "distritos", paint: { "line-color": "#05234b", "line-width": 1.3 } });
-      for (const l of CAMADAS) {
-        m.on("mouseenter", l, () => (m.getCanvas().style.cursor = "pointer"));
-        m.on("mouseleave", l, () => (m.getCanvas().style.cursor = ""));
-        m.on("click", l, (e) => {
-          const f = e.features?.[0];
-          if (!f) return;
-          if (l === "vig-distritos") { setDistrito({ id: Number(f.id), nome: String((f.properties as any).nome) }); return; }
-          const v = valores.current[String(f.id)], el = document.createElement("div");
-          const t = document.createElement("strong"); t.textContent = l === "vig-grade" ? "Hexágono de 500 m" : String((f.properties as any).nome);
-          const a = document.createElement("div"); a.textContent = v?.ido == null ? "Sem armadilha ou sem leitura" : `IDO ${num(v.ido)}`;
-          el.append(t, a);
-          if (v) { const s = document.createElement("small"); s.textContent = `n = ${num(v.n, 0)} examinadas · ${SITUACAO[v.situacao] ?? ""}`; el.append(s); }
-          popup.current?.remove();
-          popup.current = new maplibregl.Popup({ maxWidth: "230px" }).setLngLat(e.lngLat).setDOMContent(el).addTo(m);
-        });
-      }
-      setPronto(true);
-    });
-    const ajuste = new ResizeObserver(() => m.resize());
-    ajuste.observe(alvo.current!);
-    return () => { ajuste.disconnect(); m.remove(); };
-  }, []);
-
-  useEffect(() => {
-    const m = mapa.current;
-    if (!pronto || !m) return;
-    const ver = (l: string, v: boolean) => m.setLayoutProperty(l, "visibility", v ? "visible" : "none");
-    ver("vig-grade", nivel === "hexagono"); ver("vig-grade-h", nivel === "hexagono"); ver("vig-distritos", nivel === "distrito");
-    ver("vig-bairros", nivel === "bairro"); ver("vig-bairros-h", nivel === "bairro"); ver("vig-bairros-l", nivel === "bairro");
-    const filtro: any = distrito ? ["==", ["get", "distrito_id"], distrito.id] : null;
-    for (const l of ["vig-bairros", "vig-bairros-h", "vig-bairros-l"]) m.setFilter(l, filtro);
-    popup.current?.remove();
-    const limites = nivel === "bairro" && distrito ? limitesDe(geo.current.bairros.filter((f) => f.properties.distrito_id === distrito.id)) : LIMITES;
-    if (limites) m.fitBounds(limites, { padding: enquadramento(m.getContainer()), duration: 400, maxZoom: 14 });
-    let vivo = true;
-    api<{ valores: Valores }>(`/api/v1/vigilancia/territorios?ciclo=${r.ciclo.id}&nivel=${nivel}`).then((j) => {
-      if (!vivo) return;
-      valores.current = j.valores;
-      const estado = (source: string, sourceLayer: string | undefined, id: any) => {
-        const v = j.valores[String(id)];
-        m.setFeatureState({ source, sourceLayer, id }, { v: v?.ido ?? null, b: !!v && v.n < AMOSTRA_MINIMA });
-      };
-      if (nivel === "hexagono") {
-        for (const id of Object.keys(j.valores)) estado("grade", "grade", id);
-      } else for (const f of geo.current[nivel === "bairro" ? "bairros" : "distritos"]) estado(nivel === "bairro" ? "bairros" : "distritos", undefined, f.id);
-    }).catch(() => {});
-    return () => { vivo = false; };
-  }, [pronto, nivel, distrito?.id, r.ciclo.id]);
-
-  useEffect(() => {
-    const m = mapa.current;
-    if (!pronto || !m) return;
-    for (const f of geo.current.bairros) m.setFeatureState({ source: "bairros", id: f.id }, { s: String(f.id) === String(foco?.id) });
-    if (!foco || nivelAtual.current !== "bairro") return;
-    const f = geo.current.bairros.find((x) => String(x.id) === String(foco.id));
-    const l = f ? limitesDe([f]) : null;
-    if (l) m.fitBounds(l, { padding: 70, duration: 450, maxZoom: 15 });
-  }, [pronto, foco?.id, nivel]);
-
-  return <section class="cartao vig-mapa" aria-label="Mapa do IDO no ciclo">
-    <div class="cab"><div><h2>Onde o IDO está mais alto</h2><small>{nivel === "hexagono" ? "Hexágonos de 500 m" : distrito ? `Bairros do ${distrito.nome}` : "Distritos. Selecione um para abrir os bairros"}</small></div><SeletorVisual /></div>
-    {visual === "unidades" && distrito && <button type="button" class="vig-voltar" onClick={() => { onFoco(null); setDistrito(null); }}>‹ Voltar para os distritos</button>}
-    <div class="vig-mapa-corpo">
-      <div ref={alvo} class="mapa" role="application" aria-label={`Mapa do IDO no ciclo ${r.ciclo.numero} de ${r.ciclo.ano}. Os valores estão nas listas de bairros prioritários e de distritos.`} />
-      <div class="vig-legenda"><b>IDO</b><ul class="legenda-classes">{[...rotulosIdo()].reverse().map((c) => <li key={c.nome}><i style={{ background: c.cor }} />{c.nome}</li>)}<li><i style={{ background: COR_SEM_DADO }} />sem armadilha ou leitura</li>{nivel !== "distrito" && <li><i class="sem-dado" />menos de {AMOSTRA_MINIMA} palhetas</li>}</ul><small>Quebras naturais, classes fixas</small></div>
-    </div>
-  </section>;
-}
-
 function Evolucao({ r }: { r: ResumoVigilancia }) {
   const L = 760, A = 190, e = 40, d = 92, t = 18, b = 26;
   const s = r.serie, max = Math.max(...s.map((x) => Number(x.ido ?? 0)), 1) * 1.08;
@@ -199,7 +75,7 @@ export default function VisaoGeral() {
         <Kpi rotulo={`Mesmo ciclo de ${r.ciclo.ano - 1}`} valor={m.ido_ano_anterior === null ? null : Number(m.ido_ano_anterior)} aviso={m.ido_ano_anterior === null ? "Sem ciclo equivalente" : undefined} nota={m.variacao_ano_pct === null ? undefined : `Hoje: ${formatarVariacao(Number(m.variacao_ano_pct))}`} />
       </div>
       <div class="vig-corpo">
-        <MapaVigilancia r={r} foco={foco} onFoco={setFoco} />
+        <MapaOvt cicloId={r.ciclo.id} titulo="Onde o IDO está mais alto" foco={foco} onLimparFoco={() => setFoco(null)} />
         <section class="cartao vig-prioridades" aria-label="Bairros prioritários">
           <h2>{r.prioridades.length ? "Onde agir primeiro" : "Nenhum bairro exige prioridade"}</h2>
           <small>Comparado à média dos 6 ciclos anteriores de cada bairro</small>
