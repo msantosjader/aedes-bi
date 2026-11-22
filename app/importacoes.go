@@ -22,6 +22,11 @@ func (a *App) municipios(w http.ResponseWriter, r *http.Request) {
 	  WHERE m.geom IS NOT NULL ORDER BY m.ibge = '2611606' DESC, m.nome`)
 }
 
+const resumoFila = `jsonb_build_object('total', count(*),
+  'pendentes', count(*) FILTER (WHERE f.status='pendente'), 'rodando', count(*) FILTER (WHERE f.status='rodando'),
+  'concluidos', count(*) FILTER (WHERE f.status='concluido'), 'falhas', count(*) FILTER (WHERE f.status='falha'),
+  'cancelados', count(*) FILTER (WHERE f.status='cancelado'), 'linhas', COALESCE(sum(f.linhas), 0))`
+
 const resumoImportacao = `i.id, CASE WHEN i.abrangencia = 'uf' THEN 'Pernambuco'
     WHEN (SELECT count(*) FROM ops.importacao_municipio x WHERE x.importacao_id = i.id) > 1
       THEN (SELECT count(*) FROM ops.importacao_municipio x WHERE x.importacao_id = i.id)::text || ' municípios'
@@ -30,7 +35,8 @@ const resumoImportacao = `i.id, CASE WHEN i.abrangencia = 'uf' THEN 'Pernambuco'
   i.fontes, i.data_inicial, i.data_final, i.status, i.erro, i.criado_em, i.iniciado_em, i.finalizado_em,
   (SELECT count(*) FROM ops.importacao_etapa e WHERE e.importacao_id=i.id) etapas,
   (SELECT count(*) FROM ops.importacao_etapa e WHERE e.importacao_id=i.id AND e.status IN ('sucesso','falha','ignorada')) etapas_fim,
-  (SELECT COALESCE(sum(linhas_gravadas),0) FROM ops.importacao_etapa e WHERE e.importacao_id=i.id) gravadas`
+  (SELECT COALESCE(sum(linhas_gravadas),0) FROM ops.importacao_etapa e WHERE e.importacao_id=i.id) gravadas,
+  (SELECT ` + resumoFila + ` FROM ops.fila_carga f WHERE f.importacao_id=i.id) fila`
 
 func (a *App) listarImportacoes(w http.ResponseWriter, r *http.Request) {
 	a.lista(w, r, `SELECT `+resumoImportacao+` FROM ops.importacao i JOIN ref.municipio m ON m.ibge=i.municipio_ibge ORDER BY i.id DESC LIMIT 30`)
@@ -46,7 +52,9 @@ func (a *App) verImportacao(w http.ResponseWriter, r *http.Request) {
 	defer c()
 	var s *string
 	err = a.db.QueryRow(ctx, `SELECT (to_jsonb(x) || jsonb_build_object(
-	  'lista',(SELECT COALESCE(jsonb_agg(e ORDER BY e.ordem),'[]') FROM ops.importacao_etapa e WHERE e.importacao_id=$1),
+	  'lista',(SELECT COALESCE(jsonb_agg(to_jsonb(e) || jsonb_build_object('fila',
+	    (SELECT `+resumoFila+` FROM ops.fila_carga f WHERE f.etapa_id=e.id)) ORDER BY e.ordem),'[]')
+	    FROM ops.importacao_etapa e WHERE e.importacao_id=$1),
 	  'motor_atual',(SELECT to_jsonb(m) FROM ops.importacao_etapa e JOIN ops.motor_execucao m
 	    ON m.iniciado_em >= e.iniciado_em AND m.iniciado_em <= COALESCE(e.finalizado_em, 'infinity')
 	    WHERE e.importacao_id=$1 AND e.descricao IN ('QC da chuva','Superfície de chuva') ORDER BY m.id DESC LIMIT 1),
