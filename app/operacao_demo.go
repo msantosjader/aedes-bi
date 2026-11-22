@@ -118,6 +118,7 @@ func comDemo(f http.HandlerFunc) http.HandlerFunc {
 
 func (a *App) rotasDemo(m *http.ServeMux) {
 	m.HandleFunc("GET /api/v1/demo/estado", comDemo(a.demoEstado))
+	m.HandleFunc("GET /api/v1/demo/ocorrencias", comDemo(a.demoOcorrencias))
 	m.HandleFunc("POST /api/v1/demo/ciclos", comDemo(a.demoCriar))
 	m.HandleFunc("POST /api/v1/demo/ciclos/lote", comDemo(a.demoLote))
 	m.HandleFunc("PUT /api/v1/demo/ciclos/{id}", comDemo(a.demoEditar))
