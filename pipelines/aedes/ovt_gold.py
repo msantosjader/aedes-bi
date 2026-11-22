@@ -115,14 +115,22 @@ def publicar(cur, processamento_id: int) -> dict:
         raise ValueError(f"Publicação rejeitada: {erros}")
     motivos = dict(cur.execute("""SELECT COALESCE(motivo_fora, 'examinada'), count(*)
                                   FROM gold.ovt_palheta_ciclo_carga GROUP BY 1""").fetchall())
+    alterados = [c for (c,) in cur.execute(f"""
+        SELECT DISTINCT ciclo_id FROM (
+          (SELECT {COLUNAS} FROM gold.ovt_palheta_ciclo_carga EXCEPT SELECT {COLUNAS} FROM gold.ovt_palheta_ciclo)
+          UNION ALL
+          (SELECT {COLUNAS} FROM gold.ovt_palheta_ciclo EXCEPT SELECT {COLUNAS} FROM gold.ovt_palheta_ciclo_carga)
+        ) x ORDER BY 1""").fetchall()]
     cur.execute("DELETE FROM gold.ovt_palheta_ciclo")
     cur.execute(f"""INSERT INTO gold.ovt_palheta_ciclo ({COLUNAS}, processamento_id)
                     SELECT {COLUNAS}, processamento_id FROM gold.ovt_palheta_ciclo_carga""")
     cur.execute("TRUNCATE gold.ovt_palheta_ciclo_carga")
+    cur.execute("""UPDATE vig.ciclo SET versao_publicada = versao_publicada + 1, atualizado_em = now()
+                   WHERE id = ANY(%s) OR (versao_publicada = 0 AND id IN (SELECT ciclo_id FROM gold.ovt_palheta_ciclo))""", (alterados,))
     territorios = publicar_territorio(cur, processamento_id)
     hexagono = dict(cur.execute("SELECT origem_hexagono, count(*) FROM gold.ovt_palheta_ciclo GROUP BY 1").fetchall())
     return {"palhetas": sum(l[1] for l in calculado), "por_ano": resumir(calculado), "motivos": motivos,
-            "linhas_por_nivel": territorios, "palhetas_por_origem_hexagono": hexagono}
+            "linhas_por_nivel": territorios, "palhetas_por_origem_hexagono": hexagono, "ciclos_alterados": alterados}
 
 
 def executar(modo: str = "simulacao") -> dict:

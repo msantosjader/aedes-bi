@@ -52,7 +52,7 @@ Plano de 21/11/2026. Ele organiza o histórico da GEVACZ e a passagem do trabalh
 
 ### Estado no banco
 
-O schema `vig` é versionado pelas migrações `036` a `048`, e os indicadores e o contexto publicados pelas `049` a `052`. Após a O15 e a O16, contém 72 ciclos, 2.871 armadilhas com seus locais, 379 pontos de EDL com seus locais, 1.430 EDLs agregadas, 152.515 palhetas e visitas, 143.375 leituras e 723 pessoas. Há 5.710 palhetas recuperadas: 4.700 têm leitura e ficam fora dos indicadores; 1.010 não têm leitura. A visão `vig.palheta_indicador` contém 138.675 palhetas examinadas, e `stg.pendencia` ficou vazia.
+O schema `vig` é versionado pelas migrações `036` a `048`, e os indicadores e o contexto publicados pelas `049` a `053`. Após a O15 e a O16, contém 72 ciclos, 2.871 armadilhas com seus locais, 379 pontos de EDL com seus locais, 1.430 EDLs agregadas, 152.515 palhetas e visitas, 143.375 leituras e 723 pessoas. Há 5.710 palhetas recuperadas: 4.700 têm leitura e ficam fora dos indicadores; 1.010 não têm leitura. A visão `vig.palheta_indicador` contém 138.675 palhetas examinadas, e `stg.pendencia` ficou vazia.
 
 A execução `vig.processamento.id = 207` terminou com sucesso na versão `11d84f5`. O backup lógico `base/ovitrampas/backup_o15_11d84f5_20261122.dump` foi restaurado em uma base temporária e conferido antes da carga; o arquivo permanece fora do Git.
 
@@ -62,12 +62,12 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 
 ### Relação com o plano de Pernambuco
 
-- As tarefas T30 a T32 estão concluídas, e as migrações deste plano ocupam a faixa `035` a `052`.
+- As tarefas T30 a T32 estão concluídas, e as migrações deste plano ocupam a faixa `035` a `053`.
 - As frentes são independentes. Este plano não depende da T13 nem da carga histórica de Pernambuco (T18 e T19).
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Novas cargas históricas de Pernambuco ou de leituras de ovos exigem pedido explícito.
 
-**Próximo passo:** O42, depois os painéis da fase 4. As cargas O15 e O16 e as tarefas O17 a O20 foram concluídas. A carga histórica de chuva, clima e Compesa está na fila. Migrações novas começam na `053`.
+**Próximo passo:** O44 a O46 e O21, a base visual e o seletor territorial. As cargas O15 e O16 e toda a fase de processamento (O17 a O20 e O42) foram concluídas. A carga histórica de chuva, clima e Compesa está na fila. Migrações novas começam na `054`.
 
 ## 4. Regras de dados
 
@@ -339,8 +339,9 @@ A palheta aponta para a instalação da ovitrampa. Cada visita de EDL pertence a
 | **Mudança de local:** a armadilha foi fisicamente movida | Fecha a instalação e abre outra em **novo local** | Cada leitura fica no local em que foi feita, e a série mostra a mudança |
 
 - Nenhuma versão é apagada. A anterior deixa de ser vigente e continua consultável.
-- Uma correção reprocessa os ciclos afetados e gera nova versão publicada.
-- Uma mudança não reprocessa o passado.
+- Uma correção move todo o histórico daquele local. Os ciclos cujo conteúdo mudou sobem a `versao_publicada`.
+- Uma mudança mantém no local antigo as palhetas instaladas antes da data. Se for registrada depois do fato, as palhetas instaladas a partir da data passam para o novo local.
+- Local sem bairro usa o polígono que contém o ponto. Assim, uma correção não tira palhetas dos indicadores.
 - O código da armadilha continua o mesmo nos dois casos.
 - Se a data exata da mudança for desconhecida, registra-se o ciclo e a precisão da data.
 - O banco impede alterar ou apagar versões e instalações. Os registros passam por `vig.corrigir_local` e `vig.mudar_local_armadilha`.
@@ -567,6 +568,7 @@ A O20 colocou indicadores e contexto no contrato dos motores, como a etapa `ovit
 - A execução aparece em Administração → Processamento como “Indicadores de ovitrampas”.
 - A etapa roda sempre no Postgres, mesmo com o PySpark ligado, porque são cerca de 150 mil palhetas e a publicação leva cerca de 10 segundos.
 - A versão do código fica gravada na imagem, então recriar os workers não interrompe a publicação.
+- Correção ou mudança de local é detectada na rodada seguinte. A publicação compara o conteúdo e sobe `vig.ciclo.versao_publicada` só nos ciclos que mudaram. Republicar sem mudança não altera a versão.
 - Primeira publicação automática: `vig.processamento.id = 281`, versão `64496ee`, com os mesmos totais da publicação manual.
 
 ## 6. Fluxo do ciclo
@@ -660,7 +662,7 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 | O18 | Agregar por hexágono, bairro, DS e município | `feat/ovt-territorio` | Concluída: processamento 251, totais fechados nos 60 ciclos em todos os níveis |
 | O19 | Cruzar clima, abastecimento e EDLs no período de exposição | `feat/ovt-contexto` | Concluída: processamento 266, lacunas identificadas e sem estimativa. Republicar após a carga histórica |
 | O20 | Integrar a etapa aos motores | `feat/ovt-motor` | Concluída: etapa `ovitrampas_gold`, publicação atômica e republicação automática quando os dados mudam |
-| O42 | Reprocessar os ciclos afetados por correção de local | `feat/ovt-reprocessamento` | Correção recalcula o histórico, e mudança de local preserva o passado |
+| O42 | Reprocessar os ciclos afetados por correção de local | `feat/ovt-reprocessamento` | Concluída: correção move o histórico, mudança preserva o passado e só os ciclos alterados sobem de versão, com testes de ponta a ponta |
 
 ### Fase 4. Painéis
 

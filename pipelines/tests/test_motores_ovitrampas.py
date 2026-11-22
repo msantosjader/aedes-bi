@@ -17,8 +17,10 @@ class TestMudanca(unittest.TestCase):
     def test_fonte_mais_nova_publica(self):
         self.assertTrue(p.mudou(T, T + timedelta(seconds=1)))
 
+    def test_transacao_iniciada_pouco_antes_publica(self):
+        self.assertTrue(p.mudou(T, T - timedelta(minutes=1)))
+
     def test_sem_mudanca_nao_publica(self):
-        self.assertFalse(p.mudou(T, T))
         self.assertFalse(p.mudou(T, T - timedelta(hours=1)))
         self.assertFalse(p.mudou(T, None))
 
