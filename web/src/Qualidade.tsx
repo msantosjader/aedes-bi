@@ -33,7 +33,7 @@ export default function Qualidade() {
         {DIMENSOES.map(([id, nome, pergunta]) => (
           <section class="cartao" key={id}>
             <h2>{nome}</h2><p class="sub">{pergunta}</p>
-            <div class="rolavel"><table><caption class="sr-only">Verificações de {nome}</caption>
+            <div class="rolavel" tabIndex={0} role="region" aria-label={`Verificações de ${nome}`}><table><caption class="sr-only">Verificações de {nome}</caption>
               <thead><tr><th scope="col">Verificação</th><th scope="col" class="n">Valor</th><th scope="col" class="n">Limite</th><th scope="col">Status</th></tr></thead>
               <tbody>{regras?.filter((r) => r.dimensao === id).map((r) => <tr key={r.regra}><td class="quebra">{r.detalhe}</td><td class="n">{valor(r)}</td><td class="n">{r.limite}</td><td><span class={`estado ${ESTADO[r.status][1]}`}>{ESTADO[r.status][0]}</span></td></tr>)}</tbody>
             </table></div>
@@ -41,7 +41,7 @@ export default function Qualidade() {
         ))}
       </div>
       <section class="cartao"><h2>Atualização das fontes</h2>
-        <div class="rolavel"><table><caption class="sr-only">Última coleta de cada fonte</caption>
+        <div class="rolavel" tabIndex={0} role="region" aria-label="Última coleta de cada fonte"><table><caption class="sr-only">Última coleta de cada fonte</caption>
           <thead><tr><th scope="col">Fonte</th><th scope="col">Última coleta com sucesso</th><th scope="col">Dado mais recente</th><th scope="col">Última falha</th></tr></thead>
           <tbody>{fontes.map((f) => <tr key={f.fonte}><td>{FONTES[f.fonte] ?? f.fonte}</td><td>{dataHora(f.ultimo_sucesso)}</td><td>{f.ultimo_dado ? f.ultimo_dado.slice(0, 10).split("-").reverse().join("/") : "—"}</td><td>{dataHora(f.ultima_falha)}</td></tr>)}</tbody>
         </table></div>

@@ -22,7 +22,7 @@ function Prioridades({ r }: { r: ResumoEdl }) {
     <h2>{!pior ? "Nenhum bairro prioritário neste ciclo" : `${pior.nome} tem a menor proporção de ovitrampas perto de EDL entre os bairros prioritários`}</h2>
     <small>Ciclo {r.ciclo.numero} de {r.ciclo.ano} · raio de {num(r.raio, 0)} m. Prioritários são bairros com IDO pelo menos 25% acima da média dos seis ciclos anteriores, com pelo menos 10 palhetas examinadas. Dois ciclos seguidos nessa condição indicam elevação sustentada; apenas o atual indica alta neste ciclo.</small>
     <small>A lista considera todas as EDLs e está ordenada pela proporção de ovitrampas no raio. Proximidade não prova eficácia.</small>
-    <ol>{r.prioridades.map((p) => <li key={p.id} class={Number(p.ovt_perto) * 2 >= Number(p.ovt) ? "com-edl" : "sem-edl"}>
+    <ol tabIndex={0} aria-label="Bairros prioritários">{r.prioridades.map((p) => <li key={p.id} class={Number(p.ovt_perto) * 2 >= Number(p.ovt) ? "com-edl" : "sem-edl"}>
       <b>{p.nome}</b>
       <span class="dir"><b>{num(p.ovt_perto, 0)} de {num(p.ovt, 0)}</b><small>ovitrampas no raio · {num(p.edls, 0)} EDLs no bairro</small></span>
       <small>{p.distrito} · {p.situacao === "sustentada" ? "▲▲ Elevação sustentada" : "▲ Alta neste ciclo"}</small>
