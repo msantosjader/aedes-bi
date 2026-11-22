@@ -2,7 +2,7 @@
 import { NOME_EDL, svgEdl, TIPOS_EDL } from "../categoriasEdl";
 import type { DadosMapa, PontoMapa } from "./mapa";
 
-type Hist = { ano: number; ciclo: number; ovos: number | null; situacao: string; recuperada: boolean; examinada: boolean };
+type Hist = { ano: number; ciclo: number; ovos: number | null; situacao: string; recuperada: boolean; examinada: boolean; lida_em?: string | null };
 type Palheta = { id: number; codigo: string; ds: string; bairro: string; bairro_id: number; ordem: number; quarteirao: string | null; logradouro: string | null; numero: string | null; tipo_imovel: string | null; lat: number; lon: number; confianca: string | null; situacao: string | null; historico: Hist[]; ciclo_origem?: number; ano_origem?: number };
 type Edl = { id: number; categoria: string; tipo_local: string | null; quantidade: number | null; endereco: string | null; numero: string | null; lat: number | null; lon: number | null; ultima_visita: string | null; agua: string | null; tela_trocada: boolean | null; ultimo_resultado: string | null };
 type Rota = { v: 2; ciclo: { id: number; ano: number; numero: number; coleta: string }; bairro: number; contorno: any; palhetas: Palheta[]; edls?: Edl[]; recuperar?: Palheta[]; baixada: string };
@@ -146,24 +146,13 @@ function formEdl(x: Edl) {
     fila = await lerFila(); pintar(); sincronizar();
   };
 }
-const CHAVE_HIST = "aedes.campo.historico";
-const lerVistaHist = () => { try { return localStorage.getItem(CHAVE_HIST) === "tabela" ? "tabela" : "grafico"; } catch { return "grafico"; } };
+const dataCurta = (s: string) => { const [a, m, d] = s.slice(0, 10).split("-"); return `${d}/${m}/${a.slice(2)}`; };
 function blocoHistorico(p: Palheta) {
   if (!p.historico.length) return '<p class="sub">Sem contagens anteriores.</p>';
-  const l = [...p.historico].reverse(), max = Math.max(1, ...l.map((h) => Number(h.ovos ?? 0))), vista = lerVistaHist();
-  const sit = (h: Palheta["historico"][number]) => (h.recuperada ? "Fora dos índices" : h.examinada ? "Lida" : NOME[h.situacao] ?? h.situacao);
-  const desc = l.map((h) => `ciclo ${h.ciclo} de ${h.ano}: ${h.ovos ?? "sem contagem"}${h.recuperada ? ", recuperada" : ""}`).join("; ");
-  const grafico = `<div class="hist-graf" role="img" aria-label="Ovos por ciclo. ${esc(desc)}">${l.map((h) => `<div class="${h.recuperada ? "rec" : ""}"><b>${h.ovos ?? "—"}</b><span><i style="height:${h.ovos === null || h.ovos === undefined ? 0 : Math.max(2, (Number(h.ovos) * 100) / max)}%"></i></span><small>${h.ciclo}/${String(h.ano).slice(2)}</small><em>${h.recuperada ? "Recup." : ""}</em></div>`).join("")}</div><p class="leg hist-leg"><span><i></i>Lida</span><span><i class="rec"></i>Recuperada, fora dos índices</span></p>`;
-  const tabela = `<table class="hist"><thead><tr><th scope="col">Ciclo</th><th scope="col">Ovos</th><th scope="col">Recuperada</th><th scope="col">Situação</th></tr></thead><tbody>${p.historico.map((h) => `<tr><td>${h.ciclo}/${h.ano}</td><td>${h.ovos ?? "—"}</td><td>${h.recuperada ? "<b>Sim</b>" : "Não"}</td><td>${esc(sit(h))}</td></tr>`).join("")}</tbody></table>`;
-  return `<details class="hist-box"><summary>Últimas contagens (${l.length})</summary><div class="hist-vista" role="group" aria-label="Forma de exibir"><button type="button" data-h="grafico" aria-pressed="${vista === "grafico"}">Gráfico</button><button type="button" data-h="tabela" aria-pressed="${vista === "tabela"}">Tabela</button></div><div data-hv="grafico" ${vista === "grafico" ? "" : "hidden"}>${grafico}</div><div data-hv="tabela" ${vista === "tabela" ? "" : "hidden"}>${tabela}</div></details>`;
-}
-function ligarHistorico() {
-  $("#tela").querySelectorAll<HTMLButtonElement>("[data-h]").forEach((b) => { b.onclick = () => {
-    const v = b.dataset.h!;
-    try { localStorage.setItem(CHAVE_HIST, v); } catch { /* preferência opcional */ }
-    $("#tela").querySelectorAll<HTMLElement>("[data-h]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.h === v)));
-    $("#tela").querySelectorAll<HTMLElement>("[data-hv]").forEach((x) => { x.hidden = x.dataset.hv !== v; });
-  }; });
+  const l = [...p.historico].reverse(), max = Math.max(1, ...l.map((h) => Number(h.ovos ?? 0)));
+  const desc = l.map((h) => `ciclo ${h.ciclo} de ${h.ano}${h.lida_em ? `, lida em ${br(h.lida_em)}` : ""}: ${h.ovos ?? "sem contagem"}${h.recuperada ? ", recuperada" : ""}`).join("; ");
+  const grafico = `<div class="hist-graf" role="img" aria-label="Ovos por leitura. ${esc(desc)}">${l.map((h) => `<div class="${h.recuperada ? "rec" : ""}" title="Ciclo ${h.ciclo}/${h.ano}"><b>${h.ovos ?? "—"}</b><span><i style="height:${h.ovos === null || h.ovos === undefined ? 0 : Math.max(2, (Number(h.ovos) * 100) / max)}%"></i></span><small>${h.lida_em ? dataCurta(h.lida_em) : `Ciclo ${h.ciclo}/${String(h.ano).slice(2)}`}</small><em>${h.recuperada ? "Recup." : ""}</em></div>`).join("")}</div><p class="leg hist-leg"><span><i></i>Lida</span><span><i class="rec"></i>Recuperada, fora dos índices</span></p>`;
+  return `<details class="hist-box"><summary>Últimas contagens (${l.length})</summary><div>${grafico}</div></details>`;
 }
 function seletorBairro() {
   const atual = rota?.bairro ?? "";
@@ -290,7 +279,6 @@ function formulario(p: Palheta, soVisita = false) {
   scrollTo(0, 0);
   const soV = document.querySelector("#so-visita") as HTMLButtonElement | null;
   if (soV && doCiclo) soV.onclick = () => formulario(doCiclo, true);
-  ligarHistorico();
   const lerCampoData = ligarData();
   $("#tela").querySelectorAll<HTMLButtonElement>("[data-s]").forEach((b) => { b.onclick = () => { sit = b.dataset.s!; $("#tela").querySelectorAll("[data-s]").forEach((x) => x.setAttribute("aria-pressed", String((x as HTMLElement).dataset.s === sit))); }; });
   $("#tela").querySelectorAll<HTMLButtonElement>("[data-c]").forEach((b) => { b.onclick = () => { contar = b.dataset.c === "1"; $("#tela").querySelectorAll("[data-c]").forEach((x) => x.setAttribute("aria-pressed", String(((x as HTMLElement).dataset.c === "1") === contar))); }; });
