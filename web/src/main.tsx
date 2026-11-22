@@ -1,9 +1,11 @@
 import { render } from "preact";
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { carregarSessao, escolherPerfil, pode, sair, type Sessao } from "./acesso";
 import { api, inicioSemana, type MetaAnalise } from "./api";
 import { definirDia } from "./estado";
 import LinhaTempo from "./LinhaTempo";
+import { EscolherPerfil, Login } from "./Login";
 import SeletorTerritorio from "./SeletorTerritorio";
 import { consultaTerritorio, useMunicipios, useTerritorio, type FonteCobertura } from "./territorio";
 import { alternarTema, useTema } from "./tema";
@@ -36,6 +38,10 @@ const lerAba = () => {
   const h = location.hash.slice(1) === "arboviroses" ? "infodengue" : location.hash.slice(1);
   return VALIDAS.includes(h) ? h : "visao";
 };
+
+const CAP_TELA: Record<string, string[]> = { painel: ["operacao_ver"], ciclos: ["ciclos"], recebimento: ["laboratorio"], laboratorio: ["laboratorio"], conferencia: ["conferencia", "conferencia_ver"], pendencias: ["pendencias", "pendencias_ver"], manutencao: ["edl", "edl_ver"], administracao: ["sistema_ver"], importar: ["sistema_ver"], dados: ["sistema_real"], arquivos: ["sistema_real"], processamento: ["sistema_ver"], qualidade: ["sistema_ver"] };
+const podeTela = (k: string) => pode(...(CAP_TELA[k] ?? ["paineis"]));
+const primeiraTela = () => VALIDAS.find(podeTela) ?? "visao";
 
 function BotaoTema() {
   const tema = useTema();
@@ -77,8 +83,9 @@ const ICONES: Record<string, string> = {
 const CHAVE_MENU = "aedes.menu";
 const Icone = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d={d} /></svg>;
 
-function App() {
-  const [aba, setAba] = useState(lerAba);
+function App({ s }: { s: Sessao }) {
+  const [abaPedida, setAba] = useState(lerAba);
+  const aba = podeTela(abaPedida) ? abaPedida : primeiraTela();
   const [meta, setMeta] = useState<MetaAnalise | null>(null);
   const [erroMeta, setErroMeta] = useState("");
   const [recolhido, setRecolhido] = useState(() => { try { return localStorage.getItem(CHAVE_MENU) === "recolhido"; } catch { return false; } });
@@ -142,11 +149,12 @@ function App() {
           <button ref={fechar} class="lateral-fechar" aria-label="Fechar menu" onClick={() => { setGaveta(false); abrir.current?.focus(); }}><Icone d="M6 6l12 12M18 6L6 18" /></button>
         </div>
         <nav class="lateral-itens" aria-label="Análises">
-          {item("visao", "Visão geral")}
-          {GRUPOS_MENU.map(([nome, itens]) => <div class="menu-secao" role="group" aria-label={nome} key={nome}><p class="lateral-secao rotulo">{nome}</p>{itens.map(([k, n]) => item(k, n, "", k === "clima" ? emClima : k === aba))}</div>)}
-          {temDemo && <div class="menu-secao" role="group" aria-label="Operação"><p class="lateral-secao rotulo">Operação</p>{TRABALHO.map(([k, n]) => item(k, n))}<a href="/campo" title={recolhido ? "App de campo" : undefined}><Icone d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2" /><span class="rotulo">App de campo</span></a></div>}
+          {podeTela("visao") && item("visao", "Visão geral")}
+          {GRUPOS_MENU.map(([nome, itens]) => { const visiveis = itens.filter(([k]) => podeTela(k)); return visiveis.length ? <div class="menu-secao" role="group" aria-label={nome} key={nome}><p class="lateral-secao rotulo">{nome}</p>{visiveis.map(([k, n]) => item(k, n, "", k === "clima" ? emClima : k === aba))}</div> : null; })}
+          {temDemo && (TRABALHO.some(([k]) => podeTela(k)) || pode("campo")) && <div class="menu-secao" role="group" aria-label="Operação"><p class="lateral-secao rotulo">Operação</p>{TRABALHO.filter(([k]) => podeTela(k)).map(([k, n]) => item(k, n))}{pode("campo") && <a href="/campo" title={recolhido ? "App de campo" : undefined}><Icone d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2" /><span class="rotulo">App de campo</span></a>}</div>}
         </nav>
-        <nav class="lateral-admin" aria-label="Administração">{item("administracao", "Administração", "", aba === "administracao" || !!secaoAdmin)}</nav>
+        {podeTela("administracao") && <nav class="lateral-admin" aria-label="Administração">{item("administracao", "Administração", "", aba === "administracao" || !!secaoAdmin)}</nav>}
+        {!s.sem_login && <div class="lateral-perfil"><label>Perfil · demonstração<select value={s.perfil} onChange={async (e) => { try { await escolherPerfil((e.target as HTMLSelectElement).value); location.reload(); } catch { location.reload(); } }}>{s.perfis.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label><div><small title={s.email}>{s.email}</small><button type="button" onClick={async () => { try { await sair(); } finally { location.assign("/"); } }}>Sair</button></div></div>}
         <div class="lateral-base">
           <BotaoTema />
           <span class="lateral-espaco" />
@@ -163,7 +171,7 @@ function App() {
         <main class={`conteudo${comLinhaTempo && meta ? " com-linha-tempo" : ""}`} tabIndex={0} aria-label="Conteúdo da aba">
           {secaoAdmin && <nav class="admin-abas" aria-label="Seções da Administração">
             <a class="admin-voltar" href="#administracao"><span aria-hidden="true">‹</span> Administração</a>
-            {ADMIN.map(([k, n]) => <a key={k} href={`#${k}`} class={k === aba ? "ativa" : ""} aria-current={k === aba ? "page" : undefined}>{n}</a>)}
+            {ADMIN.filter(([k]) => podeTela(k)).map(([k, n]) => <a key={k} href={`#${k}`} class={k === aba ? "ativa" : ""} aria-current={k === aba ? "page" : undefined}>{n}</a>)}
           </nav>}
           {comLinhaTempo && meta && min && max && <LinhaTempo min={min} hoje={infodengue ? max : meta.hoje} max={max}
             passo={infodengue ? 7 : 1} provisorioDesde={infodengue ? meta.infodengue_consolidacao_desde ?? undefined : undefined}
@@ -173,7 +181,7 @@ function App() {
             antes={<SeletorTerritorio valor={territorio} onChange={setTerritorio} municipios={municipios} cobertura={cobertura[aba]} />} />}
           {comLinhaTempo && !meta && erroMeta && <p class="alerta" role="alert">{erroMeta}</p>}
           <Suspense fallback={<p class="vazio">Carregando…</p>}>
-            {emClima ? <div class="clima-shell"><nav class="clima-abas" aria-label="Seções de clima">{([["clima", "Resumo"], ["chuva", "Chuva"], ["temperatura", "Temperatura"]] as const).map(([k, n]) => <a href={`#${k}`} aria-current={aba === k ? "page" : undefined} class={aba === k ? "ativa" : ""}>{n}</a>)}</nav>{aba === "clima" ? <Clima /> : <Mapa key={aba} camada={aba as "chuva" | "temperatura"} meta={meta} />}</div> : CAMADAS.includes(aba) ? <Mapa camada={aba as any} meta={meta} /> : aba === "visao" ? <VisaoGeral /> : aba === "ovitrampas" ? <Ovitrampas /> : aba === "operacao" ? <Operacao /> : aba === "edls" ? <Edls /> : aba === "relacoes" ? <Relacoes /> : TRABALHO.some((t) => t[0] === aba) ? (temDemo ? <OperacaoDemo tela={aba as any} /> : <p class="vazio">A operação está desligada. Ela só funciona no modo de demonstração local.</p>) : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses meta={meta} /> : <Tela />}
+            {emClima ? <div class="clima-shell"><nav class="clima-abas" aria-label="Seções de clima">{([["clima", "Resumo"], ["chuva", "Chuva"], ["temperatura", "Temperatura"]] as const).map(([k, n]) => <a href={`#${k}`} aria-current={aba === k ? "page" : undefined} class={aba === k ? "ativa" : ""}>{n}</a>)}</nav>{aba === "clima" ? <Clima /> : <Mapa key={aba} camada={aba as "chuva" | "temperatura"} meta={meta} />}</div> : CAMADAS.includes(aba) ? <Mapa camada={aba as any} meta={meta} /> : aba === "visao" ? <VisaoGeral /> : aba === "ovitrampas" ? <Ovitrampas /> : aba === "operacao" ? <Operacao /> : aba === "edls" ? <Edls /> : aba === "relacoes" ? <Relacoes /> : TRABALHO.some((t) => t[0] === aba) ? (temDemo ? <OperacaoDemo tela={aba as any} /> : <p class="vazio">A operação está desligada. Ela só funciona no modo de demonstração local.</p>) : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses meta={meta} /> : <fieldset class="op-leitura" disabled={!pode("sistema_real")}>{!pode("sistema_real") && <p class="op-so-leitura" role="note">Somente visualização nesta demonstração.</p>}<Tela /></fieldset>}
           </Suspense>
         </main>
       </div>
@@ -181,4 +189,27 @@ function App() {
   );
 }
 
-render(<App />, document.getElementById("app")!);
+function Raiz() {
+  const [estado, setEstado] = useState<"carregando" | "login" | "perfil" | "app" | "erro">("carregando");
+  const [s, setS] = useState<Sessao | null>(null);
+  const carregar = async () => {
+    try {
+      const atual = await carregarSessao();
+      setS(atual);
+      const q = new URLSearchParams(location.search);
+      if (!atual) { setEstado("login"); return; }
+      if (!atual.perfil || q.has("perfil")) { setEstado("perfil"); return; }
+      if (q.get("voltar") === "/campo" || (!VALIDAS.some(podeTela) && pode("campo"))) { location.replace("/campo"); return; }
+      if (location.pathname === "/entrar") history.replaceState(null, "", "/");
+      setEstado("app");
+    } catch { setEstado("erro"); }
+  };
+  useEffect(() => { carregar(); }, []);
+  if (estado === "carregando") return <p class="vazio" role="status">Carregando…</p>;
+  if (estado === "erro") return <main class="login"><section class="login-cartao"><p class="alerta" role="alert">Não foi possível verificar o acesso.</p><button type="button" onClick={carregar}>Tentar novamente</button></section></main>;
+  if (estado === "login") return <Login onEntrou={carregar} />;
+  if (estado === "perfil") return <EscolherPerfil s={s!} onEscolheu={() => location.replace(new URLSearchParams(location.search).get("voltar") === "/campo" ? "/campo" : "/")} />;
+  return <App s={s!} />;
+}
+
+render(<Raiz />, document.getElementById("app")!);

@@ -1,6 +1,6 @@
 # Proposta de login e perfis (O26)
 
-Criada em 22/11/2026. **Proposta para decisão: nada aqui foi implementado.**
+Criada em 22/11/2026. **A fase de demonstração está implementada** e fica desligada até `AUTH_ATIVO=1`. A gestão de usuários, os perfis fixos e o filtro por distrito ficam para o staging.
 
 ## 1. Resumo
 
@@ -139,13 +139,29 @@ Validar com a Prefeitura antes de usar dados reais fora do ambiente local:
 - Local de armazenamento e prazo de retenção.
 - Quem pode ver e exportar endereços.
 
-## 7. Decisões pendentes
+## 7. Como ativar
 
-1. Escolher quem envia o e-mail.
-2. Confirmar o tratamento de endereços e posições na demonstração.
-3. Confirmar os perfis e a matriz de acesso.
+Preencher no `.env` do ambiente, sem levar esse arquivo ao Git:
 
-**Já definido:** domínio `@cesar.school`, magic link próprio, seletor de perfil na demonstração e administrador inicial configurado por variável de ambiente, fora do Git.
+| Variável | Valor |
+|---|---|
+| `AUTH_ATIVO` | `1` |
+| `OPERACAO_DEMO` | `1` |
+| `AUTH_ADMIN_INICIAL` | E-mail do administrador |
+| `AUTH_URL_BASE` | Endereço público com `https`, sem barra no final |
+| `AUTH_SEGREDO` | Resultado de `openssl rand -hex 32` |
+| `AUTH_CONFIA_PROXY` | `1`, somente atrás de um proxy que controle `X-Forwarded-For` |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | Dados do SMTP |
+
+Sem `AUTH_ATIVO=1`, o app só responde em `localhost`. Com login ativo e configuração incompleta, ele não inicia.
+
+## 8. Limites da demonstração
+
+- Qualquer conta do domínio pode escolher Gestor e alterar ciclos e registros do schema `demo`. Os dados oficiais não são afetados.
+- O perfil Supervisor ainda vê todos os distritos.
+- Só a conta administradora vê endereços completos, posições exatas, `Dados`, `Arquivos` e o CSV.
+
+**Já definido:** domínio `@cesar.school`, magic link próprio, seletor de perfil na demonstração, endereços mascarados e administrador inicial configurado por variável de ambiente, fora do Git.
 
 ## Fontes
 

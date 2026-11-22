@@ -1,5 +1,6 @@
 import { Fragment } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
+import { pode } from "./acesso";
 import { api, enviar, num } from "./api";
 import BarraCiclo from "./BarraCiclo";
 import { useCiclo, useRaioProximidade, useVisual } from "./estado";
@@ -149,7 +150,7 @@ export default function Ovitrampas() {
   const [indicador, setIndicador] = useState<Indicador>("ido");
   const [sel, setSel] = useState<UnidadeSelecionada>(RECIFE);
   const [recuperadas, setRecuperadas] = useState(true), [podeSalvar, setPodeSalvar] = useState(false), [erroPreferencia, setErroPreferencia] = useState(""), [comparando, setComparando] = useState(false);
-  useEffect(() => { let vivo = true; api<{ ovt_incluir_recuperadas: boolean; editavel: boolean }>("/api/v1/configuracoes").then((x) => { if (vivo) { setRecuperadas(x.ovt_incluir_recuperadas); setPodeSalvar(x.editavel); } }).catch(() => {}); return () => { vivo = false; }; }, []);
+  useEffect(() => { let vivo = true; api<{ ovt_incluir_recuperadas: boolean; editavel: boolean }>("/api/v1/configuracoes").then((x) => { if (vivo) { setRecuperadas(x.ovt_incluir_recuperadas); setPodeSalvar(x.editavel && pode("config")); } }).catch(() => {}); return () => { vivo = false; }; }, []);
   const mudarRecuperadas = (v: boolean) => { setRecuperadas(v); setErroPreferencia(""); if (podeSalvar) enviar("/api/v1/configuracoes/ovt-recuperadas", "PUT", { incluir: v }).catch(() => setErroPreferencia("Não foi possível salvar esta preferência.")); };
   const [cenario, setCenario] = useState<PontoSerie[]>([]);
   const [visao, setVisao] = useState<"indicadores" | "ocorrencias">("indicadores"), [temDemo, setTemDemo] = useState(false);
@@ -183,14 +184,14 @@ export default function Ovitrampas() {
           <button type="button" class="ovt-comparar" title="Comparar os ciclos com e sem palhetas recuperadas" aria-label="Comparar ciclos com e sem recuperadas" onClick={() => setComparando(true)}>Comparar ciclos</button></div>
         </div>}
       </header>
-      {temDemo && <nav class="ovt-visoes" aria-label="Visões de ovitrampas">{([["indicadores", "Indicadores"], ["ocorrencias", "Ocorrências"]] as const).map(([k, n]) => <button type="button" key={k} class={visao === k ? "ativa" : ""} aria-pressed={visao === k} onClick={() => setVisao(k)}>{n}</button>)}</nav>}
-      {temDemo && visao === "ocorrencias" ? <Ocorrencias cicloId={r.ciclo.id} /> : <>
+      {temDemo && pode("ocorrencias") && <nav class="ovt-visoes" aria-label="Visões de ovitrampas">{([["indicadores", "Indicadores"], ["ocorrencias", "Ocorrências"]] as const).map(([k, n]) => <button type="button" key={k} class={visao === k ? "ativa" : ""} aria-pressed={visao === k} onClick={() => setVisao(k)}>{n}</button>)}</nav>}
+      {temDemo && pode("ocorrencias") && visao === "ocorrencias" ? <Ocorrencias cicloId={r.ciclo.id} /> : <>
       <GuiaIndicadores ciclo={r.ciclo} recuperadasContadas={noCenario ? Number(r.municipio.recuperadas_com_contagem) : null} m={noCenario ? { palhetas: Number(noCenario.palhetas), examinadas: Number(noCenario.n), positivas: Number(noCenario.positivas), ovos: Number(noCenario.ovos), ipo: noCenario.ipo, ido: noCenario.ido, idv: noCenario.idv, cobertura: Number(noCenario.cobertura) } : r.municipio} />
       {erroPreferencia && <p class="alerta" role="alert">{erroPreferencia}</p>}
       {comparando && <ComparacaoRecuperadas unidade={sel} indicador={indicador} cicloId={r.ciclo.id} onFechar={() => setComparando(false)} />}
       {indicador === "ipo" && <p class="aviso-cobertura">O IPO é oficial, mas está saturado em Recife: 84% das unidades têm 100%. Para priorizar territórios, use o IDO.</p>}
       <div class="vig-corpo">
-        <MapaOvt recuperadas={recuperadas} raioAcao={raioAcao} comPontos cicloId={r.ciclo.id} indicador={indicador} titulo={`${ind.nome}: ${ind.explica}`} foco={sel.nivel === "bairro" || sel.nivel === "hexagono" ? { id: sel.id, nivel: sel.nivel } : null} onLimparFoco={() => setSel(RECIFE)} onSelecionar={escolher} />
+        <MapaOvt recuperadas={recuperadas} raioAcao={raioAcao} comPontos={pode("pontos")} cicloId={r.ciclo.id} indicador={indicador} titulo={`${ind.nome}: ${ind.explica}`} foco={sel.nivel === "bairro" || sel.nivel === "hexagono" ? { id: sel.id, nivel: sel.nivel } : null} onLimparFoco={() => setSel(RECIFE)} onSelecionar={escolher} />
         <Ranking recuperadas={recuperadas} indicador={indicador} ciclo={r.ciclo} nivel={nivelRanking} distrito={distrito} recife={recife} sel={sel} onEscolher={escolher} />
       </div>
       <div class="ovt-selecao">

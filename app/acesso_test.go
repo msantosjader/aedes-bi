@@ -1,0 +1,162 @@
+package main
+
+import (
+	"encoding/json"
+	"math"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestEmailPermitido(t *testing.T) {
+	for _, e := range []string{"a@cesar.school", "nome.sobrenome@cesar.school"} {
+		if !emailPermitido(e, "cesar.school") {
+			t.Errorf("recusou %s", e)
+		}
+	}
+	for _, e := range []string{"", "a@gmail.com", "a@cesar.school.evil.com", "a@x.cesar.school", "a@evilcesar.school", "a b@cesar.school", "a@cesar.school\r\nBcc: x@y.z"} {
+		if emailPermitido(e, "cesar.school") {
+			t.Errorf("aceitou %q", e)
+		}
+	}
+}
+
+func TestRequisicaoLocal(t *testing.T) {
+	r := httptest.NewRequest("GET", "http://localhost:8080/", nil)
+	if !requisicaoLocal(r) {
+		t.Fatal("recusou localhost")
+	}
+	r.Header.Set("X-Forwarded-For", "1.2.3.4")
+	if requisicaoLocal(r) {
+		t.Fatal("aceitou proxy")
+	}
+	if requisicaoLocal(httptest.NewRequest("GET", "http://exemplo.com/", nil)) {
+		t.Fatal("aceitou host público")
+	}
+}
+
+func TestMatrizDeAcesso(t *testing.T) {
+	casos := []struct {
+		perfil, metodo, caminho string
+		real, esperado          bool
+	}{
+		{"consulta", "GET", "/api/v1/vigilancia/resumo", false, true},
+		{"consulta", "GET", "/geo/ovitrampas.json", false, false},
+		{"consulta", "GET", "/api/v1/demo/ocorrencias", false, false},
+		{"consulta", "GET", "/api/v1/demo/ciclos/1/palhetas", false, false},
+		{"agente", "GET", "/api/v1/vigilancia/resumo", false, false},
+		{"agente", "GET", "/api/v1/demo/ciclos/1/rota/2", false, true},
+		{"laboratorio", "GET", "/api/v1/demo/ciclos/1/palhetas", false, true},
+		{"laboratorio", "POST", "/api/v1/demo/ciclos/1/fechar", false, false},
+		{"analista", "GET", "/api/v1/demo/ocorrencias", false, true},
+		{"analista", "POST", "/api/v1/demo/ciclos/1/abrir", false, false},
+		{"analista", "PUT", "/api/v1/configuracoes/edl-prazo", false, false},
+		{"gestor", "POST", "/api/v1/demo/ciclos/1/abrir", false, true},
+		{"gestor", "PUT", "/api/v1/configuracoes/edl-prazo", false, true},
+		{"gestor", "GET", "/api/v1/dados/vig/palheta", false, false},
+		{"administrador", "GET", "/api/v1/qualidade", false, true},
+		{"administrador", "GET", "/api/v1/dados/vig/palheta", false, false},
+		{"administrador", "DELETE", "/api/v1/dados/vig/palheta", false, false},
+		{"administrador", "POST", "/api/v1/importacoes", false, false},
+		{"administrador", "GET", "/api/v1/objetos/baixar", false, false},
+		{"administrador", "POST", "/api/v1/processamento/executar", false, false},
+		{"administrador", "DELETE", "/api/v1/dados/vig/palheta", true, true},
+		{"agente", "DELETE", "/api/v1/dados/vig/palheta", true, false},
+		{"administrador", "GET", "/api/v1/rota-nova", false, false},
+	}
+	for _, c := range casos {
+		s := &sessaoAtual{Perfil: c.perfil, AdminReal: c.real}
+		if v := permitido(s, regraRota(c.metodo, c.caminho)); v != c.esperado {
+			t.Errorf("%s %s %s = %v", c.perfil, c.metodo, c.caminho, v)
+		}
+	}
+	if permitido(&sessaoAtual{}, []string{"autenticado"}) {
+		t.Error("sessão sem perfil foi aceita")
+	}
+}
+
+func TestPermiteEvento(t *testing.T) {
+	if permiteEvento(&sessaoAtual{Perfil: "agente"}, "leitura") || !permiteEvento(&sessaoAtual{Perfil: "agente"}, "visita") {
+		t.Error("agente")
+	}
+	if permiteEvento(&sessaoAtual{Perfil: "laboratorio"}, "visita") || !permiteEvento(&sessaoAtual{Perfil: "laboratorio"}, "leitura") {
+		t.Error("laboratório")
+	}
+	if permiteEvento(&sessaoAtual{Perfil: "analista"}, "devolucao") || permiteEvento(&sessaoAtual{Perfil: "consulta"}, "visita") {
+		t.Error("somente leitura")
+	}
+}
+
+func TestSemNumero(t *testing.T) {
+	for e, s := range map[string]string{"RUA ESCRITOR J. NOBERTO, 72": "RUA ESCRITOR J. NOBERTO", "AV BEBERIBE, 1722": "AV BEBERIBE", "RUA DO SOL 45-A": "RUA DO SOL", "RUA X Nº 10": "RUA X", "AV. RECIFE, S/N": "AV. RECIFE"} {
+		if v := semNumero(e); v != s {
+			t.Errorf("%q = %q", e, v)
+		}
+	}
+}
+
+func TestMascarar(t *testing.T) {
+	chave := []byte("chave-de-teste")
+	decodificar := func(s string) any {
+		d := json.NewDecoder(strings.NewReader(s))
+		d.UseNumber()
+		var v any
+		if err := d.Decode(&v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	v := mascarar(decodificar(`{"numero":12,"contorno":{"type":"Polygon","coordinates":[[[-34.9,-8.0],[-34.8,-8.0]]]},"palhetas":[{"logradouro":"RUA A, 10","numero":"10","lat":-8.05,"lon":-34.9,"endereco_novo":"RUA B, 2","historico":[{"ciclo":3}]}]}`), false, chave).(map[string]any)
+	if v["numero"] == nil {
+		t.Error("apagou número do ciclo")
+	}
+	if !strings.Contains(mustJSON(t, v["contorno"]), "-34.9") {
+		t.Error("deslocou o contorno")
+	}
+	p := v["palhetas"].([]any)[0].(map[string]any)
+	if p["logradouro"] != "RUA A" || p["numero"] != nil || p["endereco_novo"] != nil {
+		t.Errorf("endereço exposto: %v", p)
+	}
+	dLat, dLon := (p["lat"].(float64)+8.05)*111320, (p["lon"].(float64)+34.9)*111320*math.Cos(-8.05*math.Pi/180)
+	if d := math.Hypot(dLat, dLon); d < 115 || d > 255 {
+		t.Errorf("deslocamento de %.0f m", d)
+	}
+	a1, a2 := deslocar(-8.05, -34.9, chave)
+	b1, b2 := deslocar(-8.05, -34.9, chave)
+	if a1 != b1 || a2 != b2 {
+		t.Error("deslocamento instável")
+	}
+	g := mascarar(decodificar(`{"type":"Feature","geometry":{"type":"Point","coordinates":[-34.9,-8.05]}}`), false, chave)
+	if strings.Contains(mustJSON(t, g), "-8.05,") || strings.Contains(mustJSON(t, g), "[-34.9,") {
+		t.Errorf("ponto exato exposto: %s", mustJSON(t, g))
+	}
+	s := mascarar(decodificar(`{"logradouro":"RUA A, 10","numero":"10","lat":-8.05,"lon":-34.9}`), true, chave).(map[string]any)
+	if s["logradouro"] != nil || s["lat"] != nil || s["lon"] != nil {
+		t.Errorf("sem endereço falhou: %v", s)
+	}
+}
+
+func mustJSON(t *testing.T, v any) string {
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func TestLimitadorIP(t *testing.T) {
+	l := limitadorIP{marcas: map[string][]time.Time{}}
+	agora := time.Now()
+	for i := 0; i < maxPedidosIP; i++ {
+		if !l.permite("1.1.1.1", agora) {
+			t.Fatal("bloqueou cedo")
+		}
+	}
+	if l.permite("1.1.1.1", agora) {
+		t.Fatal("não bloqueou")
+	}
+	if !l.permite("1.1.1.1", agora.Add(validadeToken+time.Second)) {
+		t.Fatal("não liberou depois da janela")
+	}
+}

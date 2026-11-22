@@ -1,3 +1,5 @@
+import { pode } from "./acesso";
+
 const SECOES = [
   { href: "#importar", nome: "Importar", texto: "Traga dados históricos por município, fonte e período, acompanhando o progresso." },
   { href: "#dados", nome: "Dados", texto: "Consulte as tabelas do banco e faça correções pontuais nos registros." },
@@ -12,7 +14,7 @@ export default function Administracao() {
     <div class="pagina visao">
       <header class="visao-topo"><div><h1>Administração</h1><p class="sub">Gerencie os dados e o funcionamento do Aedes BI.</p></div></header>
       <div class="central tres">
-        {SECOES.map((s) => <a key={s.href} class="cartao" href={s.href}>
+        {SECOES.filter((s) => !["#dados", "#arquivos"].includes(s.href) || pode("sistema_real")).map((s) => <a key={s.href} class="cartao" href={s.href}>
           <h2>{s.nome}</h2>
           <p>{s.texto}</p>
           <span>Abrir <i aria-hidden="true">→</i></span>

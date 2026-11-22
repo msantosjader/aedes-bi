@@ -32,7 +32,7 @@ Atualizado em 22/11/2026, ao fim da execução autônoma.
 | O49, Relações | **Estudo interno** em `metodologia-relacoes.md`. Fila concluída e análise repetida em 22/11/2026. O app mostra só “em estudo”; falta validar prazos com a GEVACZ |
 | O50, acessibilidade | Auditoria automática sem problemas. Falta o teste com pessoas |
 | O51, casos por bairro | **Adiada por decisão do responsável (22/11/2026):** a base demora a ser atualizada. Ver a nota na Etapa 3 |
-| O26 e versão real de O28 a O34, O43, O63 e O64 | **Próximo passo.** Proposta em [`proposta-login-perfis.md`](proposta-login-perfis.md), aguardando decisão. Também falta LGPD e o nº de ordem da ficha no modelo |
+| O26 e versão real de O28 a O34, O43, O63 e O64 | **Demonstração implementada** com magic link e troca de perfil, em [`proposta-login-perfis.md`](proposta-login-perfis.md). Para a versão real faltam perfis fixos, gestão de usuários, filtro por distrito, LGPD e o nº de ordem da ficha no modelo |
 | O35 a O37, implantação | Depende da operação real, de HTTPS e de teste em celular físico |
 
 ## 2. Decisões já tomadas
@@ -229,8 +229,8 @@ Registradas em 22/11/2026, **sem efeito por enquanto**. As respostas viram um tr
 
 ### Antes de publicar online
 
-- **Não publicar com `OPERACAO_DEMO=1`.** Sem login, essa opção expõe endereços reais, ocorrências e a tela de operação a quem tiver o link.
-- **Não publicar nenhuma versão sem login.** Hoje a API permite alterar e apagar dados, iniciar importações e baixar originais sem autenticação, mesmo sem `OPERACAO_DEMO`.
+- **Publicar sempre com `AUTH_ATIVO=1`.** Sem isso, o app recusa acessos fora de `localhost`. A configuração está em [`proposta-login-perfis.md`](proposta-login-perfis.md).
+- Antes do primeiro acesso online, testar o envio real de e-mail e confirmar que ele não cai no spam.
 - Um teste online da operação exige login (O26) ou, no mínimo, acesso restrito por rede ou autenticação na entrada, além de HTTPS.
 
 ### Acessibilidade (O50)

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { pode } from "./acesso";
 import { api, num } from "./api";
 import { useVisual, type Visual } from "./estado";
 import SeletorVisual from "./SeletorVisual";
@@ -173,7 +174,7 @@ export default function Ocorrencias({ cicloId }: { cicloId: number }) {
         <label class="op-filtro">Mínimo<select value={minimo} onChange={(e) => setMinimo(Number((e.target as HTMLSelectElement).value))}>{[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n === 1 ? "1 ocorrência" : `${n} ocorrências`}</option>)}</select></label>
         <label class="op-filtro">Distrito Sanitário<select value={ds} onChange={(e) => { setDs((e.target as HTMLSelectElement).value); setBairro(""); setSel(null); }}><option value="">Todos</option>{dsLista.map((x) => <option key={x}>{x}</option>)}</select></label>
         <label class="op-filtro">Bairro<select value={bairro} onChange={(e) => { const v = (e.target as HTMLSelectElement).value; setBairro(v); if (v) setDs(d.bairros.find((x) => x.nome === v)?.distrito ?? ds); setSel(null); }}><option value="">Todos</option>{bairros.map((x) => <option key={x}>{x}</option>)}</select></label>
-        <button type="button" class="oc-exportar" disabled={!pontos.length} onClick={() => exportar(pontos, janela)}>Exportar CSV</button>
+        {pode("exportar") && <button type="button" class="oc-exportar" disabled={!pontos.length} onClick={() => exportar(pontos, janela)}>Exportar CSV</button>}
       </div>
     </section>
     <div class="vig-corpo">
@@ -199,6 +200,6 @@ export default function Ocorrencias({ cicloId }: { cicloId: number }) {
         </button></li>)}</ol>
       </section>}
     </div>
-    <p class="fonte">Fonte: planilhas da GEVACZ. Ocorrência é a palheta sem leitura válida no ciclo pelos motivos marcados. Repetição indica dificuldade de coleta, não maior infestação. Uso interno: contém endereços.</p>
+    <p class="fonte">Fonte: planilhas da GEVACZ. Ocorrência é a palheta sem leitura válida no ciclo pelos motivos marcados. Repetição indica dificuldade de coleta, não maior infestação. {pode("exportar") ? "Uso interno: contém endereços." : "Número do imóvel oculto e posição aproximada."}</p>
   </>;
 }

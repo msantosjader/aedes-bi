@@ -64,7 +64,8 @@ const tirarEvento = (id: string) => banco("fila", "readwrite", (s) => s.delete(i
 
 let rota: Rota | undefined, fila: Evento[] = [], tela: "rota" | "mapa" | "edls" | "envio" = "rota", enviando = false, avisoEnvio = "", bairros: Bairro[] = [], cicloAberto: Rota["ciclo"] | null = null, minhaPos: [number, number] | null = null, avisoGps = "", vista: { x: number; y: number; z: number } = { x: 0, y: 0, z: 1 }, baixando = false;
 let incluirEdls = false;
-let estadoRota: "carregando" | "pronto" | "sem_ciclo" | "sem_sinal" | "falha" = "carregando";
+let estadoRota: "carregando" | "pronto" | "sem_ciclo" | "sem_sinal" | "falha" | "sem_login" | "sem_perfil" = "carregando";
+let rotuloPosicao = "Posição";
 
 async function pedir<T>(url: string, init?: RequestInit): Promise<T> {
   const c = new AbortController(), t = setTimeout(() => c.abort(), ESPERA);
@@ -119,7 +120,7 @@ function formEdl(x: Edl) {
   fecharGl();
   let res = "realizada", agua = "", tela_ = "";
   const grupo = (id: string, ops: [string, string][], v: string) => `<div role="group" aria-label="${id}" class="ops" data-g="${id}">${ops.map(([k, n]) => `<button type="button" data-v="${k}" aria-pressed="${k === v}">${esc(n)}</button>`).join("")}</div>`;
-  const pos = x.lat !== null ? `<br>Local exato: ${x.lat.toFixed(6)}, ${x.lon!.toFixed(6)}` : "<br>Sem posição no cadastro";
+  const pos = x.lat !== null ? `<br>${rotuloPosicao}: ${x.lat.toFixed(6)}, ${x.lon!.toFixed(6)}` : "<br>Sem posição no cadastro";
   $("#tela").innerHTML = `<h1>${esc(CAT[x.categoria] ?? x.categoria)}</h1><p class="sub">${esc(x.endereco ?? "Sem endereço")}${x.numero ? `, ${esc(x.numero)}` : ""}<br>${x.quantidade ?? 0} EDLs no local${pos}<br><b>${esc(textoVisita(ultimaEdl(x)))}</b></p>${x.lat !== null ? `<a class="sec lnk" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lon}">Abrir no mapa do celular</a>` : ""}<form id="f" novalidate>${campoData("Data da visita")}<label>Resultado</label>${grupo("Resultado", RES_EDL, res)}<div id="det"><label for="qtd">Quantidade de EDLs</label><div class="passo"><button type="button" id="qtd-menos" aria-label="Diminuir quantidade">−</button><input id="qtd" type="number" inputmode="numeric" min="0" max="999" step="1" value="${x.quantidade ?? 0}"><button type="button" id="qtd-mais" aria-label="Aumentar quantidade">+</button></div><p class="sub" id="qtd-nota" hidden></p><label>Nível da água</label>${grupo("Água", [["ok", "Ok"], ["baixa", "Baixa"], ["seca", "Seca"]], agua)}<label>Tela com larvicida</label>${grupo("Tela", [["sim", "Trocada"], ["nao", "Mantida"]], tela_)}</div><label>Observação<input id="obs" maxlength="200" autocomplete="off"></label><p class="err" id="msg" role="alert"></p><button class="pri">Salvar no aparelho</button><button type="button" class="sec" id="voltar">Voltar</button></form>`;
   scrollTo(0, 0);
   const lerCampoData = ligarData(), qtd = $("#qtd") as HTMLInputElement, qtdInicial = x.quantidade ?? 0;
@@ -275,7 +276,7 @@ function formulario(p: Palheta, soVisita = false) {
   let sit = recuperar ? "recuperada" : atual, contar = false;
   const dist = minhaPos ? `<br>A ${metros(minhaPos, [p.lat, p.lon])} m de você` : "";
   const hist = blocoHistorico(p);
-  $("#tela").innerHTML = `${recuperar ? '<p class="ficha-rec">Ficha de Recuperação</p>' : ""}<h1>${esc(p.codigo)}</h1>${p.ciclo_origem ? `<p class="demo">Palheta do ciclo ${p.ciclo_origem} de ${p.ano_origem}, não recolhida. Fica fora dos índices.</p>` : ""}<p class="sub">${esc(endereco(p))}${p.quarteirao ? ` · QT ${esc(p.quarteirao)}` : ""}${p.tipo_imovel ? ` · Tipo ${esc(p.tipo_imovel)}` : ""}<br>${esc(p.bairro)} · ${esc(p.ds)}<br>Local exato: ${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}${p.confianca === "baixa" ? " (posição a conferir)" : ""}${dist}</p><a class="sec lnk" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}">Abrir no mapa do celular</a>${hist}<form id="f" novalidate>${campoData(recuperar ? "Data do recolhimento" : "Data da visita")}${recuperar ? `<p><b>Palheta recuperada</b></p><div role="group" aria-label="Destino da palheta" class="ops"><button type="button" data-c="0" aria-pressed="true">Substituída, sem contagem</button><button type="button" data-c="1" aria-pressed="false">Enviar para contagem</button></div><p class="sub">Recomendado: substituir. A contagem é opcional e fica fora dos índices.</p>` : `<div role="group" aria-label="Situação" class="ops">${SIT.map(([k, n]) => `<button type="button" data-s="${k}" aria-pressed="${k === sit}">${esc(n)}</button>`).join("")}</div>`}<label>Novo endereço (se mudou)<input id="end" maxlength="120" autocomplete="off"></label><p class="err" id="msg" role="alert"></p><button class="pri">Salvar no aparelho</button>${recuperar && doCiclo ? '<button type="button" class="sec" id="so-visita">Não é recuperação: registrar visita</button>' : ""}<button type="button" class="sec" id="voltar">Voltar</button></form>`;
+  $("#tela").innerHTML = `${recuperar ? '<p class="ficha-rec">Ficha de Recuperação</p>' : ""}<h1>${esc(p.codigo)}</h1>${p.ciclo_origem ? `<p class="demo">Palheta do ciclo ${p.ciclo_origem} de ${p.ano_origem}, não recolhida. Fica fora dos índices.</p>` : ""}<p class="sub">${esc(endereco(p))}${p.quarteirao ? ` · QT ${esc(p.quarteirao)}` : ""}${p.tipo_imovel ? ` · Tipo ${esc(p.tipo_imovel)}` : ""}<br>${esc(p.bairro)} · ${esc(p.ds)}<br>${rotuloPosicao}: ${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}${p.confianca === "baixa" ? " (posição a conferir)" : ""}${dist}</p><a class="sec lnk" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}">Abrir no mapa do celular</a>${hist}<form id="f" novalidate>${campoData(recuperar ? "Data do recolhimento" : "Data da visita")}${recuperar ? `<p><b>Palheta recuperada</b></p><div role="group" aria-label="Destino da palheta" class="ops"><button type="button" data-c="0" aria-pressed="true">Substituída, sem contagem</button><button type="button" data-c="1" aria-pressed="false">Enviar para contagem</button></div><p class="sub">Recomendado: substituir. A contagem é opcional e fica fora dos índices.</p>` : `<div role="group" aria-label="Situação" class="ops">${SIT.map(([k, n]) => `<button type="button" data-s="${k}" aria-pressed="${k === sit}">${esc(n)}</button>`).join("")}</div>`}<label>Novo endereço (se mudou)<input id="end" maxlength="120" autocomplete="off"></label><p class="err" id="msg" role="alert"></p><button class="pri">Salvar no aparelho</button>${recuperar && doCiclo ? '<button type="button" class="sec" id="so-visita">Não é recuperação: registrar visita</button>' : ""}<button type="button" class="sec" id="voltar">Voltar</button></form>`;
   scrollTo(0, 0);
   const soV = document.querySelector("#so-visita") as HTMLButtonElement | null;
   if (soV && doCiclo) soV.onclick = () => formulario(doCiclo, true);
@@ -308,6 +309,8 @@ async function baixarBairro(c: Rota["ciclo"], bairro: number) {
 function telaSemRota() {
   const botao = (t: string) => `<button class="sec" id="atualizar">${t}</button>`;
   if (estadoRota === "carregando") return '<p class="sub" role="status">Buscando o ciclo aberto…</p>';
+  if (estadoRota === "sem_login") return '<p class="sub">Entre com seu e-mail @cesar.school para baixar a rota.</p><a class="pri lnk" href="/?voltar=/campo">Entrar</a>';
+  if (estadoRota === "sem_perfil") return '<p class="sub">Seu perfil atual não usa o app de campo.</p><a class="pri lnk" href="/?perfil=1&voltar=/campo">Trocar perfil</a>';
   if (estadoRota === "sem_sinal") return `<p class="sub" role="status">Sem internet. A rota será buscada quando o sinal voltar.</p>${botao("Tentar agora")}`;
   if (estadoRota === "falha") return `<p class="err" role="alert">Não foi possível falar com o servidor. Tentando de novo automaticamente.</p>${botao("Tentar agora")}`;
   if (estadoRota === "sem_ciclo") return `<p class="sub">Nenhum ciclo aberto no momento.</p>${botao("Verificar novamente")}`;
@@ -328,7 +331,7 @@ async function baixarRota() {
     else if (rota && !fila.length) { await apagarRota(); rota = undefined; }
     estadoRota = "pronto";
     if (!$("#f")) pintar();
-  } catch { estadoRota = navigator.onLine ? "falha" : "sem_sinal"; repintar(); } // Com rota guardada, o trabalho continua.
+  } catch (e) { const m = (e as Error).message; estadoRota = m === "401" ? "sem_login" : m === "403" ? "sem_perfil" : navigator.onLine ? "falha" : "sem_sinal"; repintar(); } // Com rota guardada, o trabalho continua.
 }
 
 async function sincronizar() {
@@ -348,7 +351,7 @@ async function sincronizar() {
         else throw new Error("falha temporária");
       }
     }
-  } catch { avisoEnvio = navigator.onLine ? "O sinal oscilou. Os registros continuam salvos e o envio será repetido." : ""; }
+  } catch (e) { const m = (e as Error).message; avisoEnvio = m === "401" ? "Sua sessão expirou. Os registros continuam salvos. Entre novamente para enviar." : m === "403" ? "Seu perfil atual não envia registros de campo. Os registros continuam salvos." : navigator.onLine ? "O sinal oscilou. Os registros continuam salvos e o envio será repetido." : ""; }
   enviando = false;
   fila = await lerFila();
   if (houveEnvio) await baixarRota();
@@ -393,6 +396,7 @@ if ("serviceWorker" in navigator) {
   if (rota && !fila.length && Date.parse(rota.ciclo.coleta) + VALIDADE_DIAS * 86400000 < Date.now()) { await apagarRota(); rota = undefined; }
   pintarTema(); pintar();
   navigator.storage?.persist?.();
+  pedir<{ mascarado: boolean; sem_login: boolean; perfil: string }>("/api/v1/auth/sessao").then((x) => { rotuloPosicao = x.mascarado ? "Posição aproximada" : "Local exato"; const l = document.querySelector("#perfil") as HTMLElement | null; if (l && !x.sem_login) l.hidden = false; }).catch(() => {});
   await baixarRota();
   sincronizar();
 })();
