@@ -138,12 +138,15 @@ A tarefa do leitor define o gráfico (Munzner; AVD, aula 5).
 
 ### Sistema visual medido (O46)
 
-As cores e classes estão em `web/src/paletas.ts`. Qualquer mudança deve passar por `node web/scripts/medir-paletas.mjs`, que hoje aprova as 36 regras.
+As cores e classes estão em `web/src/paletas.ts`. Qualquer mudança deve passar por `node web/scripts/medir-paletas.mjs`, que hoje aprova as 85 regras.
 
 | Escala | Classes | Como foi definida |
 |---|---|---|
 | **IDO** | até 160, 160 a 240, 240 a 340, 340 a 540, 540 ou mais | Quebras naturais (Fisher-Jenks), 5 classes, em 15.998 valores de hexágonos e bairros com n ≥ 3. Explicam 90% da variância |
 | **Variação** | queda ≥ 50%, queda de 15% a 50%, oscilação comum até 15%, alta de 15% a 50%, alta ≥ 50% | Classes de leitura. **Não são meta** |
+| **IDV** | até 150, 150 a 240, 240 a 340, 340 a 530, 530 ou mais | Quebras naturais, explicam 90% da variância |
+| **IPO** | até 70%, 70% a 80%, 80% a 90%, 90% a 97%, 97% ou mais | Quebras naturais arredondadas. A última classe reúne 86% dos valores |
+| **Cobertura** | até 70%, 70% a 80%, 80% a 90%, 90% a 97%, 97% ou mais | Quebras naturais arredondadas, em azul |
 | **Sem dado** | Cinza com hachura | Separado de todas as classes, também em daltonismo |
 
 - **Medições:** vizinhas separadas em visão normal, protanopia, deuteranopia e tritanopia; claridade sempre crescente no IDO; passos visíveis em cinza; textos com pelo menos 4,5:1 nos dois temas.
@@ -219,7 +222,20 @@ Chuva, Temperatura e Abastecimento têm o seletor **Hexágonos | Distritos e bai
 
 ### Ovitrampas
 
-Mapa, seletor de ciclo e indicador, camadas de pontos, ranking, série da unidade selecionada e mapa de calor bairro × ciclo.
+**Quem olha:** gestão dos distritos e análise técnica. **Decisão:** quais bairros acionar e se o problema é pontual ou repetido.
+
+| Pergunta | Visual |
+|---|---|
+| Onde está mais alto? | Mapa nos dois visuais, com classes fixas e pontos opcionais |
+| Quem priorizar? | Ranking com barras a partir de zero, marca de Recife e n |
+| Como evoluiu? | Linha da unidade contra Recife, sem dois eixos, com rótulo direto e pico anotado |
+| É pontual ou se repete? | Mapa de calor bairro × ciclo, nos últimos 24 ciclos |
+
+- **Indicadores:** IDO, IDV, IPO e Cobertura. Cada um tem classes fixas por quebras naturais. Cobertura usa azul, para não ser confundida com infestação.
+- **IPO saturado:** 84% das unidades têm 100%. O painel avisa isso, e o título destaca as exceções abaixo de 90%, e não quem chegou a 100%.
+- **Amostra pequena não lidera:** só unidade com 10 ou mais palhetas recebe destaque. Com menos de 3, vai para o fim e aparece com hachura.
+- **Ciclo sem dado interrompe a linha**, em vez de ligar os pontos vizinhos.
+- **Alternativas em texto:** o ranking, a tabela da série e os valores das células ficam disponíveis para leitor de tela.
 
 ### EDLs
 
@@ -301,3 +317,5 @@ Um painel só é concluído quando:
 | V20 | Título distingue previsão de fato e não elege vencedor em empate | Integridade da leitura |
 | V21 | Prioridade por dois ciclos 25% acima da própria média recente | Marca 6,7% dos bairros, e 51,9% seguem altos, contra 29,4% sem filtro |
 | V22 | Visão Geral em quatro atos: conclusão, evidência, objeção e ação | Apostila 5.3.1 |
+| V23 | Amostra menor que 10 não recebe destaque no ranking | Taxa instável não deve definir a mensagem |
+| V24 | No IPO saturado, destacar exceções abaixo de 90% | 84% das unidades têm 100% |

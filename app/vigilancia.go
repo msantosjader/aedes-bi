@@ -96,8 +96,11 @@ func (a *App) vigilanciaTerritorios(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "private, max-age=60")
-	a.jsonSQL(w, r, `WITH `+cicloVigilancia+`
+	a.jsonSQL(w, r, `WITH `+cicloVigilancia+`, `+nomesVigilancia+`
 	  SELECT json_build_object('nivel', $2::text, 'ciclo', (SELECT id FROM alvo), 'valores', COALESCE(json_object_agg(s.territorio_id::text,
-	    json_build_object('ido', s.ido, 'n', s.examinadas, 'situacao', s.situacao, 'variacao_pct', s.variacao_pct)) FILTER (WHERE s.territorio_id IS NOT NULL), '{}'))::text
-	  FROM alvo LEFT JOIN gold.v_ovt_situacao s ON s.ciclo_id = alvo.id AND s.nivel = $2::text`, c.ciclo, c.nivel)
+	    json_build_object('ido', s.ido, 'idv', s.idv, 'ipo', s.ipo, 'cobertura', s.cobertura, 'n', s.examinadas, 'palhetas', s.palhetas,
+	      'situacao', s.situacao, 'variacao_pct', s.variacao_pct, 'nome', n.nome, 'distrito', n.distrito, 'distrito_id', s.distrito_id))
+	    FILTER (WHERE s.territorio_id IS NOT NULL), '{}'))::text
+	  FROM alvo LEFT JOIN gold.v_ovt_situacao s ON s.ciclo_id = alvo.id AND s.nivel = $2::text
+	  LEFT JOIN nomes n ON n.nivel = s.nivel AND n.id = s.territorio_id`, c.ciclo, c.nivel)
 }

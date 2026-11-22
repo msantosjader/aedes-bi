@@ -5,6 +5,12 @@ export const PALETAS = {
     quebras: [160, 240, 340, 540],
     cores: ["#d9f0ea", "#8fd4c6", "#3fa698", "#10716d", "#06393f"],
   },
+  // Mesmo método e mesmas cores do IDO, com as quebras do próprio indicador.
+  idv: { quebras: [150, 240, 340, 530], cores: ["#d9f0ea", "#8fd4c6", "#3fa698", "#10716d", "#06393f"] },
+  // O IPO está saturado: 84% das unidades têm 100%. As classes mostram justamente as exceções.
+  ipo: { quebras: [70, 80, 90, 97], cores: ["#d9f0ea", "#8fd4c6", "#3fa698", "#10716d", "#06393f"] },
+  // Azul separa a qualidade da coleta dos indicadores de infestação. Mais escuro é mais cobertura.
+  cobertura: { quebras: [70, 80, 90, 97], cores: ["#dcebf8", "#a3cbee", "#5a9edb", "#1f6bb5", "#0b3d73"] },
   // Classes de leitura, não são meta. O centro cobre oscilação comum entre ciclos.
   variacao: {
     quebras: [-50, -15, 15, 50],

@@ -11,6 +11,7 @@ import "./style.css";
 
 const Mapa = lazy(() => import("./Mapa"));
 const VisaoGeral = lazy(() => import("./VisaoGeral"));
+const Ovitrampas = lazy(() => import("./Ovitrampas"));
 const Arboviroses = lazy(() => import("./Arboviroses"));
 const Administracao = lazy(() => import("./Administracao"));
 const Importar = lazy(() => import("./Importar"));
@@ -19,7 +20,7 @@ const Arquivos = lazy(() => import("./Arquivos"));
 const Processamento = lazy(() => import("./Processamento"));
 const Qualidade = lazy(() => import("./Qualidade"));
 
-const ANALISE = [["visao", "Visão geral"], ["chuva", "Chuva"], ["temperatura", "Temperatura"], ["abastecimento", "Abastecimento"], ["infodengue", "InfoDengue"]] as const;
+const ANALISE = [["visao", "Visão geral"], ["ovitrampas", "Ovitrampas"], ["chuva", "Chuva"], ["temperatura", "Temperatura"], ["abastecimento", "Abastecimento"], ["infodengue", "InfoDengue"]] as const;
 const PAINEIS = ANALISE.slice(1);
 const ADMIN = [["importar", "Importar", Importar], ["dados", "Dados", Dados], ["arquivos", "Arquivos", Arquivos], ["processamento", "Processamento", Processamento], ["qualidade", "Qualidade", Qualidade]] as const;
 const CAMADAS = ["chuva", "temperatura", "abastecimento"];
@@ -44,6 +45,7 @@ function BotaoTema() {
 const ICONES: Record<string, string> = {
   administracao: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
   visao: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  ovitrampas: "M7 9h10l-1 11H8zM5 9h14M10 9V6a2 2 0 0 1 4 0v3M10 14h4",
   chuva: "M7 16a4 4 0 0 1 .5-8 5.5 5.5 0 0 1 10.6 1.5A3.5 3.5 0 0 1 17 16M9 19l-1 2M13 18l-1 3M17 19l-1 2",
   temperatura: "M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z",
   abastecimento: "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z",
@@ -89,6 +91,7 @@ function App() {
   });
   const secaoAdmin = ADMIN.find((a) => a[0] === aba);
   const emPainel = PAINEIS.some((a) => a[0] === aba);
+  const comLinhaTempo = emPainel && aba !== "ovitrampas";
   const infodengue = aba === "infodengue";
   const compesa = aba === "abastecimento";
   const [territorio, setTerritorio] = useTerritorio();
@@ -96,7 +99,7 @@ function App() {
   const consulta = consultaTerritorio(territorio);
   const cobertura: Record<string, FonteCobertura> = { chuva: "chuvas", temperatura: "clima", abastecimento: "compesa", infodengue: "infodengue" };
   useEffect(() => {
-    if (!emPainel) return;
+    if (!comLinhaTempo) return;
     let vivo = true;
     api<MetaAnalise>(`/api/v1/meta?${consulta}`).then((dados) => {
       if (!vivo) return;
@@ -105,7 +108,7 @@ function App() {
       definirDia((dia) => dia || dados.hoje);
     }).catch((e) => { if (vivo) setErroMeta(e.message); });
     return () => { vivo = false; };
-  }, [emPainel, consulta]);
+  }, [comLinhaTempo, consulta]);
   const semanaAtiva = meta && (meta.infodengue_ultima_semana ?? inicioSemana(meta.hoje));
   const max = infodengue ? semanaAtiva : meta?.max;
   const min = infodengue ? meta?.infodengue_inicio ?? semanaAtiva : meta?.min;
@@ -144,20 +147,20 @@ function App() {
           <img src="/logo-simbolo.png" alt="" width="24" height="30" />
           <strong>{atual}</strong>
         </header>
-        <main class={`conteudo${emPainel && meta ? " com-linha-tempo" : ""}`} tabIndex={0} aria-label="Conteúdo da aba">
+        <main class={`conteudo${comLinhaTempo && meta ? " com-linha-tempo" : ""}`} tabIndex={0} aria-label="Conteúdo da aba">
           {secaoAdmin && <nav class="admin-abas" aria-label="Seções da Administração">
             <a class="admin-voltar" href="#administracao"><span aria-hidden="true">‹</span> Administração</a>
             {ADMIN.map(([k, n]) => <a key={k} href={`#${k}`} class={k === aba ? "ativa" : ""} aria-current={k === aba ? "page" : undefined}>{n}</a>)}
           </nav>}
-          {emPainel && meta && min && max && <LinhaTempo min={min} hoje={infodengue ? max : meta.hoje} max={max}
+          {comLinhaTempo && meta && min && max && <LinhaTempo min={min} hoje={infodengue ? max : meta.hoje} max={max}
             passo={infodengue ? 7 : 1} provisorioDesde={infodengue ? meta.infodengue_consolidacao_desde ?? undefined : undefined}
             previsaoDesde={infodengue || compesa ? null : meta.previsao_desde}
             pendencias={compesa ? meta.compesa_pendencias : undefined}
             rotulos={infodengue ? { consolidado: "semanas anteriores", provisorio: "em consolidação" } : compesa ? null : undefined}
             antes={<SeletorTerritorio valor={territorio} onChange={setTerritorio} municipios={municipios} cobertura={cobertura[aba]} />} />}
-          {emPainel && !meta && erroMeta && <p class="alerta" role="alert">{erroMeta}</p>}
+          {comLinhaTempo && !meta && erroMeta && <p class="alerta" role="alert">{erroMeta}</p>}
           <Suspense fallback={<p class="vazio">Carregando…</p>}>
-            {CAMADAS.includes(aba) ? <Mapa camada={aba as any} meta={meta} /> : aba === "visao" ? <VisaoGeral /> : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses meta={meta} /> : <Tela />}
+            {CAMADAS.includes(aba) ? <Mapa camada={aba as any} meta={meta} /> : aba === "visao" ? <VisaoGeral /> : aba === "ovitrampas" ? <Ovitrampas /> : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses meta={meta} /> : <Tela />}
           </Suspense>
         </main>
       </div>

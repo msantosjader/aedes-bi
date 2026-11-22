@@ -415,3 +415,29 @@ summary { cursor: pointer; font-weight: 500; }
 .vig-lista { display: grid; gap: 6px; margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
 @media (max-width: 1000px) { .vig-corpo, .vig-duas, .vig-duas.iguais { grid-template-columns: minmax(0, 1fr); } .vig-prioridades { max-height: none; } }
 @media (max-width: 640px) { .vig-topo { flex-direction: column; } .vig-topo h1 { font-size: 21px; } .vig-ciclo { width: 100%; } .vig-ciclo select { flex: 1; } .vig-mapa-corpo { height: 400px; } }
+
+/* Painel de ovitrampas */
+.ovt-topo h1 { font-size: 21px; } .ovt-controles { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.vig-mapa .seletor-pontos { flex: none; border-top: 0; padding-top: 0; } .vig-mapa .seletor-pontos fieldset { flex: none; min-height: 0; }
+.vig-mapa-corpo { flex: 1 0 500px; }
+.ovt-ranking { min-width: 0; max-height: 640px; } .ovt-ranking h2 { line-height: 1.32; } .ovt-ranking .ranking { flex: 1; min-height: 0; overflow: auto; align-content: start; }
+.ovt-ranking .ranking button { grid-template-columns: minmax(82px, 36%) minmax(36px, 1fr) 50px 42px; }
+.n-linha { color: var(--texto2); font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }
+.ranking .baixa .nome, .ranking .baixa strong { color: var(--texto2); font-weight: 400; }
+.ranking .baixa .trilho u { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--texto2) 60%, var(--superficie)) 0 2px, transparent 2px 4px); }
+.ovt-selecao { display: grid; gap: 7px; min-width: 0; } .ovt-serie { min-width: 0; } .ovt-serie svg { width: 100%; height: auto; display: block; margin-top: 4px; }
+.ovt-serie text { fill: var(--texto2); font-size: 11px; } .ovt-serie .grade { stroke: var(--borda); stroke-width: 1; } .ovt-serie .alvo { fill: transparent; } .ovt-serie .alvo:hover { fill: color-mix(in srgb, var(--destaque) 25%, transparent); }
+.ovt-serie .linha-unidade { fill: none; stroke: var(--destaque); stroke-width: 2.5; stroke-linejoin: round; } .ovt-serie .linha-ref { fill: none; stroke: color-mix(in srgb, var(--texto2) 65%, var(--superficie)); stroke-width: 2; stroke-linejoin: round; }
+.ovt-serie .atual circle { fill: var(--destaque); stroke: var(--superficie); stroke-width: 2; } .ovt-serie .atual text { fill: var(--texto); font-size: 12px; font-weight: 700; } .ovt-serie .rotulo-ref { fill: var(--texto2); font-size: 12px; }
+.ovt-serie .nota circle { fill: var(--superficie); stroke: var(--texto2); stroke-width: 2; } .ovt-serie .nota text { fill: var(--texto); font-weight: 600; paint-order: stroke; stroke: var(--superficie); stroke-width: 4px; }
+.legenda-classes.em-linha { display: flex; flex-wrap: wrap; gap: 3px 12px; margin: 6px 0; }
+.ovt-calor { min-width: 0; } /* Relativo: o texto para leitor de tela não pode alargar a página no celular. */
+.calor-rolagem { position: relative; max-height: 560px; overflow: auto; border: 1px solid var(--borda); border-radius: 6px; }
+table.calor { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 1px; font-size: 11px; }
+.calor thead th { position: sticky; top: 0; z-index: 2; height: 21px; padding: 1px 2px; background: var(--superficie); color: var(--texto2); text-align: center; font-weight: 600; }
+.calor thead tr + tr th { top: 22px; } .calor .canto { left: 0; z-index: 4; text-align: left; }
+.calor tbody th { position: sticky; left: 0; z-index: 1; padding: 0; background: var(--superficie); font-weight: 400; text-align: left; }
+.calor tbody th button { width: 150px; min-height: 19px; padding: 0 5px; border: 0; border-radius: 0; background: transparent; font-size: 11px; justify-content: flex-start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.calor td { min-width: 22px; height: 19px; padding: 0; } .calor td.baixa { background-image: repeating-linear-gradient(135deg, #40505f88 0 1px, transparent 1px 4px); }
+.calor tr.selecionado th button { color: var(--destaque); font-weight: 700; }
+@media (max-width: 640px) { .ovt-controles { justify-content: flex-start; width: 100%; } .ovt-controles .janelas { width: 100%; } .ovt-controles .janelas button { flex: 1; padding-inline: 3px; } .calor tbody th button { width: 104px; } }

@@ -34,20 +34,23 @@ function adjacentes(nome, cores, minimo) {
   }
 }
 
-const seq = P.ido.cores;
-adjacentes("IDO", seq, 8);
-for (const [v, m] of Object.entries(visoes)) {
-  const l = seq.map((c) => oklab(m(c))[0]);
-  regra(`IDO, claridade sempre cai em ${v}`, l.every((x, i) => !i || x < l[i - 1]), l.map(f).join(" "));
-}
-const cinza = seq.map((c) => lum(linear(c)));
-const passos = cinza.slice(1).map((x, i) => (cinza[i] + 0.05) / (x + 0.05));
-regra("IDO, passos em cinza (razão >= 1,3)", Math.min(...passos) >= 1.3, passos.map(f).join(" "));
-regra("IDO, classe mais alta contra o mapa (>= 3:1)", contraste(seq[4], P.superficies.mapa) >= 3, f(contraste(seq[4], P.superficies.mapa)));
-regra("Contorno contra a classe mais clara (>= 3:1)", contraste(P.contorno, seq[0]) >= 3, f(contraste(P.contorno, seq[0])));
-for (const [v, m] of Object.entries(visoes)) {
-  const d = Math.min(...seq.map((c) => dE(m(P.semDado), m(c))));
-  regra(`Sem dado separado das classes em ${v} (ΔE >= 6, com hachura)`, d >= 6, f(d));
+for (const nome of ["ido", "idv", "ipo", "cobertura"]) {
+  const seq = P[nome].cores, R = nome.toUpperCase();
+  regra(`${R}, quebras crescentes e 5 classes`, seq.length === 5 && P[nome].quebras.every((q, i, a) => !i || q > a[i - 1]), P[nome].quebras.join(" "));
+  adjacentes(R, seq, 8);
+  for (const [v, m] of Object.entries(visoes)) {
+    const l = seq.map((c) => oklab(m(c))[0]);
+    regra(`${R}, claridade sempre cai em ${v}`, l.every((x, i) => !i || x < l[i - 1]), l.map(f).join(" "));
+  }
+  const cinza = seq.map((c) => lum(linear(c)));
+  const passos = cinza.slice(1).map((x, i) => (cinza[i] + 0.05) / (x + 0.05));
+  regra(`${R}, passos em cinza (razão >= 1,3)`, Math.min(...passos) >= 1.3, passos.map(f).join(" "));
+  regra(`${R}, classe mais alta contra o mapa (>= 3:1)`, contraste(seq[4], P.superficies.mapa) >= 3, f(contraste(seq[4], P.superficies.mapa)));
+  regra(`Contorno contra a classe mais clara de ${R} (>= 3:1)`, contraste(P.contorno, seq[0]) >= 3, f(contraste(P.contorno, seq[0])));
+  for (const [v, m] of Object.entries(visoes)) {
+    const d = Math.min(...seq.map((c) => dE(m(P.semDado), m(c))));
+    regra(`Sem dado separado de ${R} em ${v} (ΔE >= 6, com hachura)`, d >= 6, f(d));
+  }
 }
 
 const div = P.variacao.cores;
