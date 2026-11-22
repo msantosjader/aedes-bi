@@ -587,3 +587,5 @@ table.calor { table-layout: fixed; width: 100%; min-width: calc(310px + var(--ci
   .pagina.operacao-demo { display: block; padding: 0; } .fichas { display: block; }
   .ficha { break-after: page; color: #000; font-size: 10.5px; } .ficha header { display: flex; justify-content: space-between; margin-bottom: 5px; } .ficha header div { display: grid; } .ficha table { width: 100%; border-collapse: collapse; } .ficha th, .ficha td { height: 25px; padding: 2px 3px; border: 1px solid #000; color: #000; background: #fff; text-align: left; font-size: 10px; } .ficha p { margin: 5px 0 0; } .ficha .assina { display: flex; justify-content: space-between; margin-top: 12px; }
 }
+
+.ctx-janelas th small { display: block; color: var(--texto2); font-size: 11px; font-weight: 400; } .ctx-janelas table { width: 100%; margin-top: 8px; } .ctx-janelas tbody th { text-align: left; font-weight: 600; } .ctx-janelas td { font-variant-numeric: tabular-nums; }

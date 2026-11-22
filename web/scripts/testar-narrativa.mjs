@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { tituloLeituras, avisoCoberturaDistrito, avisosEdl, etapaMaisLenta, pendenciasOperacao, subtituloEdl, tituloEdl, ressalvas, subtitulo, subtituloOperacao, titulo, tituloCalor, tituloOperacao, tituloRanking } from "../src/narrativa.ts";
+import { janelasDoCiclo, tituloJanelas, tituloLeituras, avisoCoberturaDistrito, avisosEdl, etapaMaisLenta, pendenciasOperacao, subtituloEdl, tituloEdl, ressalvas, subtitulo, subtituloOperacao, titulo, tituloCalor, tituloOperacao, tituloRanking } from "../src/narrativa.ts";
 
 const base = () => ({
   ciclo: { id: 60, ano: 2026, numero: 12, instalacao: "2026-06-25", coleta: "2026-07-13", versao: 1 }, ciclos: [], ultimo_ciclo: 60,
@@ -43,6 +43,9 @@ assert.equal(avisoCoberturaDistrito("DS IV", 4, 12), "Só 4 dos 12 bairros do DS
 assert.equal(avisoCoberturaDistrito("DS I", 11, 11), null);
 assert.match(avisoCoberturaDistrito("DS X", 0, 3), /Nenhum dos 3/);
 assert.equal(tituloLeituras([{ ano: 2026, ciclo: 1, palhetas: 100, examinadas: 90 }, { ano: 2026, ciclo: 2, palhetas: 100, examinadas: 80 }]), "O ciclo 2 de 2026 teve a maior perda de amostra: 20,0% das palhetas ficaram fora do cálculo.");
+{ const j = janelasDoCiclo("2026-06-25", "2026-07-13"); assert.deepEqual(j.map((x) => [x.de, x.ate, x.dias]), [["2026-05-28", "2026-06-10", 14], ["2026-06-11", "2026-06-24", 14], ["2026-06-25", "2026-07-13", 19]]); }
+assert.equal(tituloJanelas("Recife", 85.4, 99), "Recife teve 85 mm de chuva nos 14 dias antes da instalação e 99 mm durante a exposição.");
+assert.match(tituloJanelas("Recife", null, 99), /não tem chuva completa/);
 const fluxo = (o = {}) => ({ palhetas: 100, examinadas: 90, lidas: 90, coletas: 90, apoio: 95, laboratorio: 95, leitura: 90, digitacao: 90, envio: 100, sem_acesso: 5, extraviadas: 3, recuperadas: 2, sem_informacao: 0, fora_de_ordem: 0, d_coleta_apoio: 2, d_apoio_laboratorio: 6, d_laboratorio_leitura: 5, d_leitura_digitacao: 2, d_digitacao_envio: 4, d_coleta_leitura: 13, d_coleta_envio: 18, p90_coleta_envio: 23, p90_coleta_leitura: 20, ...o });
 const op = (o = {}) => ({ ciclo: { id: 60, ano: 2026, numero: 12 }, ciclos: [], municipio: fluxo(), distritos: [{ id: 1, nome: "DS IV", v: fluxo({ d_coleta_envio: 23, examinadas: 80 }) }, { id: 2, nome: "DS VII", v: fluxo({ d_coleta_envio: 23 }) }, { id: 3, nome: "DS I", v: fluxo({ d_coleta_envio: 18, examinadas: 97 }) }], serie: [], sem_dados: [], ...o });
 assert.equal(tituloOperacao(op()), "Apoio até o laboratório é o maior gargalo do ciclo 12 de 2026: mediana de 6 dias em um fluxo de 18 dias.");

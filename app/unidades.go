@@ -20,7 +20,9 @@ func lerConsultaUnidade(q url.Values) (consultaUnidade, error) {
 	c := consultaUnidade{dias: 7, nivel: "distrito"}
 	if s := q.Get("dias"); s != "" {
 		d, err := strconv.Atoi(s)
-		if err != nil || (d != 7 && d != 15 && d != 30) {
+		// As janelas do ciclo têm duração própria. Os mapas seguem com os períodos fixos.
+		fixo := d == 7 || d == 15 || d == 30
+		if err != nil || (!fixo && !(q.Get("janela") == "ciclo" && d >= 1 && d <= 45)) {
 			return c, errors.New("período inválido")
 		}
 		c.dias = d
