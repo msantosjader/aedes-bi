@@ -10,7 +10,7 @@ export type TerritorioOc = { id: number; nome: string; distrito_id?: number; dis
 export type PontoOcorrencia = { id: number; codigo: string; distrito_id: number | null; ds: string | null; bairro_id: number | null; bairro: string | null; endereco: string | null; numero: string | null; quarteirao: string | null; lat: number | null; lon: number | null; total: number; historico: Historico[] };
 export type RespostaOcorrencias = { ciclos: { id: number; ano: number; numero: number }[]; armadilhas: number; ocorrencias: number; por_tipo: Partial<Record<Tipo, number>>; distritos: TerritorioOc[]; bairros: TerritorioOc[]; pontos: PontoOcorrencia[] };
 
-const TIPOS: [Tipo, string, string][] = [["fechado", "Fechado", "#f0a468"], ["recusado", "Recusado", "#d9701f"], ["desocupado", "Desocupado", "#7d8794"], ["ovt_extraviada", "OVT extraviada", "#b13f0c"], ["palheta_extraviada", "Palheta extraviada", "#7a2b08"], ["ovt_seca", "OVT seca", "#b9a13a"], ["recuperada", "Recuperada", "#6d4bb0"]];
+const TIPOS: [Tipo, string, string][] = [["desocupado", "Desocupado", "#7d8794"], ["fechado", "Fechado", "#f0a468"], ["ovt_extraviada", "OVT extraviada", "#b13f0c"], ["ovt_seca", "OVT seca", "#b9a13a"], ["palheta_extraviada", "Palheta extraviada", "#7a2b08"], ["recuperada", "Recuperada", "#6d4bb0"], ["recusado", "Recusado", "#d9701f"]];
 const TODOS_TIPOS = TIPOS.map((t) => t[0]);
 const contar = (p: PontoOcorrencia, t: Tipo) => p.historico.filter((h) => h.tipo === t).length;
 const minusculo = (n: string) => (n.startsWith("OVT") ? n : n.toLowerCase());
