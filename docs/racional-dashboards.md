@@ -349,6 +349,7 @@ Um painel só é concluído quando:
 | V28 | O corte do mapa de calor (como IDO ≥ 340) é o início das classes altas da escala por quebras naturais, sem valor de meta ou risco oficial, e isso aparece no painel | Não inventar metas |
 | V30 | A malha se chama "Malha hexagonal", pois é uma grade própria de 500 m de lado e não H3. Cada célula é "Hexágono 402 · Várzea": código fixo e bairro de maior área, com o segundo bairro quando cobre ao menos 30% | Identificação estável, sem nomes inventados |
 | V31 | Três visões territoriais: Malha hexagonal (onde está o foco), Distritos (qual gestão, abrindo seus bairros) e Bairros (os 94 da cidade, sem filtro). A preferência antiga abre em Distritos | Cada visão responde a uma pergunta |
+| V32 | Com distrito aberto, o mapa de calor avisa quantos bairros têm leitura no ciclo, sem explicar a causa | Recorte declarado (apostila 5.3.2) |
 | V29 | Título afirma o achado sem causa não comprovada. A ação fica em recomendação separada, pois a Big Idea completa exige uma causa que os dados não sustentam | Knaflic (2015), apostila 5.3 e ED2 aula 2 |
 | V21 | Prioridade por dois ciclos 25% acima da própria média recente | Marca 6,7% dos bairros, e 51,9% seguem altos, contra 29,4% sem filtro |
 | V22 | Visão Geral em quatro atos: conclusão, evidência, objeção e ação | Apostila 5.3.1 |
@@ -357,3 +358,18 @@ Um painel só é concluído quando:
 | V25 | Tempos por mediana, sem empilhar etapas | Medianas não se somam |
 | V26 | Data ausente é falta de registro, e não etapa não realizada | Só 2026 tem datas de fluxo |
 | V27 | Painel de EDLs mostra presença e proximidade, sem medir eficácia | Sem histórico de instalação |
+
+## Revisão dos títulos (22/11/2026, O56)
+
+Critério: apostila 5.3, estudo dirigido ED2 aula 2 e Knaflic (2015). O título afirma um achado, com número e posição. A Big Idea completa também pede causa e ação, mas os dados não comprovam causa, por isso a ação fica em “O que fazer”.
+
+| Painel | Resultado |
+|---|---|
+| Visão geral | Títulos passam. O contexto agora declara o período e que as semanas anteriores ainda não entram |
+| Ovitrampas | Ranking e mapa de calor passam, com empate sem vencedor. “Ovitrampas por território” segue como nome da página |
+| Operação | Título principal reescrito como achado. Tempos e perdas passam |
+| EDLs | Passam. Nenhum título afirma eficácia, e a expansão cita a fonte |
+| Contexto | Títulos por unidade passam: previsão é identificada e empate não elege vencedor |
+| Administração | Títulos descritivos mantidos, pois são telas de trabalho e não de análise |
+
+A revisão foi feita sem validação humana. O teste dos 5 segundos continua pendente na O50.

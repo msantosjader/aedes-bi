@@ -5,7 +5,7 @@ import { useVisual } from "./estado";
 import GraficoLinhas from "./GraficoLinhas";
 import { carregarNomesHexagono, nomeHexagono } from "./hexagonos";
 import MapaOvt, { SITUACAO, useValoresOvt, type UnidadeSelecionada } from "./MapaOvt";
-import { tituloCalor, tituloRanking, type ResumoVigilancia } from "./narrativa";
+import { avisoCoberturaDistrito, tituloCalor, tituloRanking, type ResumoVigilancia } from "./narrativa";
 import { AMOSTRA_MINIMA, COR_SEM_DADO, corDe, INDICADORES, rotulosEscala, type Indicador } from "./visual";
 
 type PontoSerie = { id: number; ano: number; ciclo: number; n: number | null } & Record<string, number | null>;
@@ -108,12 +108,15 @@ function MapaCalor({ indicador, cicloId, distrito, naMalha }: { naMalha: boolean
   const ciclos = c.ciclos.slice(inicio);
   const moverDica = (e: PointerEvent) => { const td = (e.target as HTMLElement).closest?.("td[data-dica]") as HTMLElement | null; setDica(td ? { x: e.clientX, y: e.clientY, texto: td.dataset.dica! } : null); };
   const anos = ciclos.reduce<{ ano: number; n: number }[]>((a, x) => { const f = a[a.length - 1]; if (f?.ano === x.ano) f.n++; else a.push({ ano: x.ano, n: 1 }); return a; }, []);
+  const ultimo = c.ciclos.length - 1;
+  const avisoParcial = distrito ? avisoCoberturaDistrito(distrito.nome, c.bairros.filter((l) => l[indicador][ultimo] !== null).length, c.bairros.length) : null;
   const titulo = tituloCalor(indicador, ind.nome, ind.escala.quebras, linhas.map(({ l }) => ({ nome: l.nome, valores: l[indicador].slice(inicio), n: l.n.slice(inicio) })));
   const corte = menor ? `< ${num(limite, 0)}%` : `≥ ${num(limite, 0)}${ind.sufixo}`;
   return <section class="cartao ovt-calor" aria-label={`Bairros que repetem ${ind.nome} crítico`}>
     <div class="cab"><div><h2>{titulo}</h2><small>{distrito ? `Bairros do ${distrito.nome}` : naMalha ? "Esta tabela é sempre por bairro" : "Bairros de Recife"}, em ordem {ordem === "nome" ? "alfabética" : `de ciclos com ${ind.nome} ${corte}`}. O corte vem das classes da escala e não é meta oficial</small></div>
       <div class="ovt-calor-opcoes"><div class="janelas pequena" role="group" aria-label="Ciclos">{([12, 24] as const).map((n) => <button key={n} class={janela === n ? "ativo" : ""} aria-pressed={janela === n} onClick={() => setJanela(n)}>{n} ciclos</button>)}</div></div></div>
     <ul class="legenda-classes em-linha">{rotulosEscala(ind.escala, ind.sufixo).map((x) => <li key={x.nome}><i style={{ background: x.cor }} />{x.nome}</li>)}<li><i style={{ background: COR_SEM_DADO }} />sem dado</li><li><i class="sem-dado" />n &lt; {AMOSTRA_MINIMA}</li></ul>
+    {avisoParcial && <p class="aviso-cobertura">{avisoParcial}</p>}
     <div class="calor-rolagem" tabIndex={0} role="region" aria-label="Tabela por bairro e ciclo">
       <table class="calor" style={{ "--ciclos": ciclos.length } as any}><caption class="sr-only">{ind.nome} por bairro nas colunas de ciclo</caption>
         <thead><tr><th scope="col" rowSpan={2} class="canto" aria-sort={ordem === "nome" ? "ascending" : "none"}><button type="button" class="ordenar" onClick={() => setOrdem("nome")}>Bairro{ordem === "nome" ? " ↑" : ""}</button></th>{anos.map((a) => <th key={a.ano} scope="colgroup" colSpan={a.n}>{a.ano}</th>)}<th scope="col" rowSpan={2} class="total" aria-sort={ordem === "ciclos" ? "descending" : "none"}><button type="button" class="ordenar" onClick={() => setOrdem("ciclos")}>Ciclos{ordem === "ciclos" ? " ↓" : ""}<br />({ind.nome} {corte})</button></th></tr><tr>{ciclos.map((x) => <th key={x.id} scope="col" title={`Ciclo ${x.numero} de ${x.ano}`}>{x.numero}</th>)}</tr></thead>

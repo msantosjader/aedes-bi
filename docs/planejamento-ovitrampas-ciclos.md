@@ -727,7 +727,7 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 | O48 | Revisar os painéis atuais pelo racional | `feat/revisao-paineis` | Chuva, Temperatura, Abastecimento e InfoDengue passam no critério de pronto |
 | O54 | Separar as visões em Malha hexagonal, Distritos e Bairros | `feat/visoes-territoriais` | Concluída: vale em Chuva, Temperatura, Abastecimento, Visão geral, Ovitrampas e EDLs, com distrito abrindo seus bairros |
 | O55 | Abrir o detalhe do bairro na linha do mapa de calor | `fix/calor-detalhe` | Concluída: a evolução abre na própria linha, sem alterar mapa, ranking nem rolagem |
-| O56 | Revisar títulos e textos | `fix/titulos-paineis` | Títulos afirmam achados, sem causa não comprovada |
+| O56 | Revisar títulos e textos | `fix/titulos-paineis` | Concluída: inventário no racional, títulos afirmam achados e não afirmam causa |
 | O57 | Dar leitura própria ao painel de EDLs | `feat/edl-alcance` | Pontos, alcance, categoria e IDO alto fora do raio, sem seletor de ciclo |
 | O58 | Trazer os gráficos úteis do `cesar-aedes-bi` | `feat/graficos-proximidade` | Perto × longe e leituras válidas e ausentes publicados |
 | O59 | Localizar os 12 pontos de EDL sem posição | `fix/edl-locais` | Candidatos aprovados e gravados com backup |

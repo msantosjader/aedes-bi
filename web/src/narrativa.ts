@@ -82,6 +82,12 @@ export function tituloCalor(ind: "ido" | "idv" | "ipo" | "cobertura", nomeInd: s
   return `${lider.nome} ${pior ? `ficou abaixo de ${inteiro(limite)}% ${medida}` : `teve ${nomeInd} de ${inteiro(limite)}${s} ou mais`} em ${lider.c} de ${lider.total} ciclos.`;
 }
 
+/** Bairro sem leitura não entra na média do distrito, então o recorte precisa ficar visível. */
+export function avisoCoberturaDistrito(nome: string, comLeitura: number, total: number) {
+  if (!total || comLeitura >= total) return null;
+  return comLeitura ? `Só ${inteiro(comLeitura)} dos ${inteiro(total)} bairros do ${nome} têm leitura neste ciclo. O valor do distrito representa apenas esses bairros.` : `Nenhum dos ${inteiro(total)} bairros do ${nome} tem leitura neste ciclo.`;
+}
+
 export type UnidadeOvt = { id: string; nome: string; valor: number | null; n: number };
 
 /** Conclusão do ranking. Só unidades com 10 ou mais palhetas podem ser destacadas. */

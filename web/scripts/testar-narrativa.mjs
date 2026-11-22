@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { avisosEdl, etapaMaisLenta, pendenciasOperacao, subtituloEdl, tituloEdl, ressalvas, subtitulo, subtituloOperacao, titulo, tituloCalor, tituloOperacao, tituloRanking } from "../src/narrativa.ts";
+import { avisoCoberturaDistrito, avisosEdl, etapaMaisLenta, pendenciasOperacao, subtituloEdl, tituloEdl, ressalvas, subtitulo, subtituloOperacao, titulo, tituloCalor, tituloOperacao, tituloRanking } from "../src/narrativa.ts";
 
 const base = () => ({
   ciclo: { id: 60, ano: 2026, numero: 12, instalacao: "2026-06-25", coleta: "2026-07-13", versao: 1 }, ciclos: [], ultimo_ciclo: 60,
@@ -39,6 +39,9 @@ assert.match(tituloCalor("ido", "IDO", q, [{ nome: "A", valores: [10], n: [10] }
 assert.match(tituloCalor("ido", "IDO", q, [{ nome: "A", valores: [400], n: [10] }, { nome: "B", valores: [400], n: [10] }]), /A e B empatam com 1 ciclo/);
 assert.equal(tituloCalor("cobertura", "Cobertura", [70, 80, 90, 97], [{ nome: "A", valores: [60, 95], n: [5, 5] }]), "A ficou abaixo de 80% de cobertura em 1 de 2 ciclos.");
 assert.equal(tituloCalor("ipo", "IPO", [70, 80, 90, 97], [{ nome: "A", valores: [85, 100], n: [5, 5] }]), "A ficou abaixo de 90% de IPO em 1 de 2 ciclos.");
+assert.equal(avisoCoberturaDistrito("DS IV", 4, 12), "Só 4 dos 12 bairros do DS IV têm leitura neste ciclo. O valor do distrito representa apenas esses bairros.");
+assert.equal(avisoCoberturaDistrito("DS I", 11, 11), null);
+assert.match(avisoCoberturaDistrito("DS X", 0, 3), /Nenhum dos 3/);
 const fluxo = (o = {}) => ({ palhetas: 100, examinadas: 90, lidas: 90, coletas: 90, apoio: 95, laboratorio: 95, leitura: 90, digitacao: 90, envio: 100, sem_acesso: 5, extraviadas: 3, recuperadas: 2, sem_informacao: 0, fora_de_ordem: 0, d_coleta_apoio: 2, d_apoio_laboratorio: 6, d_laboratorio_leitura: 5, d_leitura_digitacao: 2, d_digitacao_envio: 4, d_coleta_leitura: 13, d_coleta_envio: 18, p90_coleta_envio: 23, p90_coleta_leitura: 20, ...o });
 const op = (o = {}) => ({ ciclo: { id: 60, ano: 2026, numero: 12 }, ciclos: [], municipio: fluxo(), distritos: [{ id: 1, nome: "DS IV", v: fluxo({ d_coleta_envio: 23, examinadas: 80 }) }, { id: 2, nome: "DS VII", v: fluxo({ d_coleta_envio: 23 }) }, { id: 3, nome: "DS I", v: fluxo({ d_coleta_envio: 18, examinadas: 97 }) }], serie: [], sem_dados: [], ...o });
 assert.equal(tituloOperacao(op()), "Apoio até o laboratório é o maior gargalo do ciclo 12 de 2026: mediana de 6 dias em um fluxo de 18 dias.");

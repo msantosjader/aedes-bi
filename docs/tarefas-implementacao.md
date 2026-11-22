@@ -39,13 +39,13 @@ docker compose build app && docker compose up -d --no-deps app
 | C06 | Conferir Visão geral e EDLs nas três visões | C03 | Concluído |
 | C07 | Linha de detalhe no mapa de calor | C00 | Concluído |
 | C08 | Clique do mapa de calor abre a linha | C07 | Concluído |
-| C09 | Inventário dos títulos | C00 | A fazer |
-| C10 | Títulos de Visão geral e Ovitrampas | C09 | A fazer |
-| C11 | Títulos de Operação e EDLs | C09 | A fazer |
-| C12 | Títulos de Contexto | C09 | A fazer |
+| C09 | Inventário dos títulos | C00 | Concluído |
+| C10 | Títulos de Visão geral e Ovitrampas | C09 | Concluído |
+| C11 | Títulos de Operação e EDLs | C09 | Concluído |
+| C12 | Títulos de Contexto | C09 | Concluído |
 | C13 | Escala do InfoDengue | C00 | A fazer |
 | C14 | Escala do Abastecimento | C00 | A fazer |
-| C15 | Aviso de cobertura parcial do distrito | C05 | A fazer |
+| C15 | Aviso de cobertura parcial do distrito | C05 | Concluído |
 | C16 | Remover seletor de ciclo do mapa de EDLs | C06 | A fazer |
 | C17 | Filtro de categoria das EDLs | C16 | A fazer |
 | C18 | Gráfico de leituras válidas e ausentes | C00 | A fazer |
