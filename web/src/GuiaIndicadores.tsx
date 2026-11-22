@@ -1,0 +1,21 @@
+import { num } from "./api";
+
+type Numeros = { palhetas: number; examinadas: number; positivas: number; ovos: number; ipo: number | null; ido: number | null; idv: number | null; cobertura: number };
+
+const Fracao = ({ a, b }: { a: string; b: string }) => <span class="guia-fracao"><span>{a}</span><span>{b}</span></span>;
+
+/** O que cada sigla significa e como é calculada, com os números do ciclo em análise. */
+export default function GuiaIndicadores({ m, ciclo }: { m: Numeros; ciclo: { numero: number; ano: number } }) {
+  const n = (v: number) => num(v, 0), r = (v: number | null) => (v === null ? "—" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+  const itens = [
+    { s: "IPO", nome: "Índice de Positividade de Ovitrampas", txt: "Porcentagem de armadilhas com ao menos um ovo.", f: <><Fracao a="Armadilhas positivas" b="Armadilhas examinadas" /> × 100</>, ex: `${n(m.positivas)} ÷ ${n(m.examinadas)} × 100 = ${r(m.ipo)}%` },
+    { s: "IDO", nome: "Índice de Densidade de Ovos", txt: "Média de ovos apenas nas armadilhas positivas.", f: <Fracao a="Total de ovos" b="Armadilhas positivas" />, ex: `${n(m.ovos)} ÷ ${n(m.positivas)} = ${r(m.ido)} ovos` },
+    { s: "IDV", nome: "Índice de Densidade Vetorial", txt: "Média de ovos por armadilha examinada, com ou sem ovos.", f: <Fracao a="Total de ovos" b="Armadilhas examinadas" />, ex: `${n(m.ovos)} ÷ ${n(m.examinadas)} = ${r(m.idv)} ovos` },
+    { s: "Cobertura", nome: "Cobertura do ciclo", txt: "Porcentagem das palhetas previstas que foram examinadas.", f: <><Fracao a="Palhetas examinadas" b="Palhetas previstas" /> × 100</>, ex: `${n(m.examinadas)} ÷ ${n(m.palhetas)} × 100 = ${r(m.cobertura)}%` },
+  ];
+  return <details class="cartao guia-indicadores">
+    <summary>O que significam IPO, IDO, IDV e Cobertura</summary>
+    <div class="guia-grade">{itens.map((i) => <section key={i.s}><h3>{i.s}</h3><b>{i.nome}</b><p>{i.txt}</p><div class="guia-formula">{i.f}</div><small>{i.ex}</small></section>)}</div>
+    <p class="guia-nota">Exemplos com os números oficiais de Recife no ciclo {ciclo.numero} de {ciclo.ano}. Os indicadores oficiais não incluem palhetas recuperadas.</p>
+  </details>;
+}

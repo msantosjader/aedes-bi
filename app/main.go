@@ -94,6 +94,7 @@ func main() {
 	m.HandleFunc("DELETE /api/v1/dados/{schema}/{tabela}", a.excluir)
 	m.HandleFunc("GET /api/v1/configuracoes", a.configuracoes)
 	m.HandleFunc("PUT /api/v1/configuracoes/edl-prazo", comDemo(a.definirPrazoEdl))
+	m.HandleFunc("PUT /api/v1/configuracoes/ovt-recuperadas", comDemo(a.definirRecuperadas))
 	m.HandleFunc("GET /api/v1/processamento", a.processamento)
 	m.HandleFunc("PUT /api/v1/processamento/motor", a.definirMotor)
 	m.HandleFunc("POST /api/v1/processamento/executar", a.processarAgora)

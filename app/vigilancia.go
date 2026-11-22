@@ -71,7 +71,7 @@ func (a *App) vigilanciaResumo(w http.ResponseWriter, r *http.Request) {
 	      WHERE t.nivel = 'bairro' AND t.sem_acesso + t.extraviadas > 0
 	      ORDER BY t.sem_acesso + t.extraviadas DESC, nome LIMIT 3) x), '[]'),
 	    'municipio', (SELECT json_build_object('ido', ido, 'ido_anterior', ido_anterior, 'ido_ano_anterior', ido_ano_anterior, 'variacao_pct', variacao_pct,
-	       'variacao_ano_pct', variacao_ano_pct, 'ipo', ipo, 'idv', idv, 'cobertura', cobertura, 'palhetas', palhetas, 'examinadas', examinadas,
+	       'variacao_ano_pct', variacao_ano_pct, 'ipo', ipo, 'idv', idv, 'cobertura', cobertura, 'palhetas', palhetas, 'examinadas', examinadas, 'positivas', positivas, 'ovos', ovos,
 	       'recuperadas', recuperadas_com_contagem + recuperadas_sem_contagem, 'recuperadas_com_contagem', recuperadas_com_contagem,
 	       'sem_acesso', sem_acesso, 'extraviadas', extraviadas, 'sem_informacao', sem_informacao) FROM m),
 	    'cobertura_anterior', (SELECT s.cobertura FROM s JOIN m ON s.nivel = 'municipio' AND s.territorio_id = m.territorio_id

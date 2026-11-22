@@ -241,6 +241,7 @@ As decisões de visualização, seus motivos e fontes ficam em [racional dos das
 - As 4.700 leituras ficam guardadas com a marca `recuperada`, e os indicadores podem ser recalculados se a decisão mudar.
 - O resultado pode diferir dos resumos da GEVACZ, que em geral incluem essas palhetas. Por bairro e ciclo, 1.159 das 3.035 células diferem só por isso.
 - A regra está em `stg.regra` como `indicador_examinada`, versão 4, e na visão `vig.palheta_indicador`.
+- **Exibição (22/11/2026):** a aba Ovitrampas abre com “Incluir recuperadas” ligado, por pedido do responsável, e guarda a escolha em `ops.configuracao`. Isso muda só a exibição dessa aba. O indicador oficial, a classificação de prioridade e a Visão geral continuam sem recuperadas.
 
 ## D21. Nomes diferentes na mesma matrícula
 
