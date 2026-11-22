@@ -10,7 +10,7 @@ from shapely.geometry import Point
 
 from .comum import conectar
 from .gevacz_leitores import Fonte, LinhaGeorreferenciamento, PontoShapefile
-from .gevacz_normaliza import (converter_coordenada, distancia_m, normalizar_bairro, normalizar_codigo,
+from .gevacz_normaliza import (converter_coordenada, dentro_de_recife, distancia_m, normalizar_bairro, normalizar_codigo,
                                texto_chave, variantes_latitude)
 from .procedencia import processamento
 
@@ -82,6 +82,7 @@ def _parear_sem_id(pendentes: dict[str, LinhaGeorreferenciamento], pontos: list[
 def resolver_posicoes(georreferenciamento: list[LinhaGeorreferenciamento], pontos: list[PontoShapefile],
                       bairros: dict[str, object]) -> tuple[dict[str, Posicao], list[str]]:
     """Aplica a ordem: shapefile por ID, shapefile pareado, Excel validado no bairro."""
+    pontos = [p for p in pontos if dentro_de_recife(p.lat, p.lon)]  # Feição com eixos trocados não vale como posição.
     geo = {}
     for linha in georreferenciamento:
         codigo = normalizar_codigo(linha.id_original)

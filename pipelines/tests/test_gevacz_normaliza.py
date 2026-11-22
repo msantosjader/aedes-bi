@@ -198,6 +198,10 @@ def ponto(codigo, lat, lon, indice=0):
 class TestPosicoes(unittest.TestCase):
     bairros = {"CENTRO": box(-34.95, -8.15, -34.85, -8.0)}
 
+    def test_shapefile_fora_de_recife_usa_excel(self):
+        p, _ = cad.resolver_posicoes([geo("ABC2001", "-8.05", "-34.90")], [ponto("ABC2001", -34.99, 0.0)], self.bairros)
+        self.assertEqual((p["ABC2001"].fonte, p["ABC2001"].lat, p["ABC2001"].lon), ("excel_convertido", -8.05, -34.90))
+
     def test_shapefile_tem_prioridade(self):
         p, conflitos = cad.resolver_posicoes([geo("ABC2001", "-8.09", "-34.91")], [ponto("ABC2001", -8.05, -34.90)], self.bairros)
         self.assertEqual((p["ABC2001"].lat, p["ABC2001"].fonte, p["ABC2001"].confianca), (-8.05, "shapefile", "alta"))
