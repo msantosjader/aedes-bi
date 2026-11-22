@@ -4,13 +4,17 @@ import { useVisual, type Visual } from "./estado";
 import SeletorVisual from "./SeletorVisual";
 import { AMOSTRA_MINIMA } from "./visual";
 
-type Tipo = "sem_acesso" | "extraviada" | "recuperada";
+type Tipo = "fechado" | "recusado" | "desocupado" | "ovt_extraviada" | "palheta_extraviada" | "ovt_seca" | "recuperada";
 type Historico = { ciclo_id: number; ano: number; ciclo: number; tipo: Tipo };
 export type TerritorioOc = { id: number; nome: string; distrito_id?: number; distrito?: string; armadilhas: number; reincidentes: number; ocorrencias: number; pct: number };
-export type PontoOcorrencia = { id: number; codigo: string; distrito_id: number | null; ds: string | null; bairro_id: number | null; bairro: string | null; endereco: string | null; numero: string | null; quarteirao: string | null; lat: number | null; lon: number | null; total: number; sem_acesso: number; extraviada: number; recuperada: number; historico: Historico[] };
-export type RespostaOcorrencias = { ciclos: { id: number; ano: number; numero: number }[]; armadilhas: number; ocorrencias: number; distritos: TerritorioOc[]; bairros: TerritorioOc[]; pontos: PontoOcorrencia[] };
+export type PontoOcorrencia = { id: number; codigo: string; distrito_id: number | null; ds: string | null; bairro_id: number | null; bairro: string | null; endereco: string | null; numero: string | null; quarteirao: string | null; lat: number | null; lon: number | null; total: number; historico: Historico[] };
+export type RespostaOcorrencias = { ciclos: { id: number; ano: number; numero: number }[]; armadilhas: number; ocorrencias: number; por_tipo: Partial<Record<Tipo, number>>; distritos: TerritorioOc[]; bairros: TerritorioOc[]; pontos: PontoOcorrencia[] };
 
-const TIPOS: [Tipo, string, string][] = [["sem_acesso", "Sem acesso", "#d9701f"], ["extraviada", "Extraviada", "#7a2b08"], ["recuperada", "Recuperada", "#6d4bb0"]];
+const TIPOS: [Tipo, string, string][] = [["fechado", "Fechado", "#f0a468"], ["recusado", "Recusado", "#d9701f"], ["desocupado", "Desocupado", "#7d8794"], ["ovt_extraviada", "OVT extraviada", "#b13f0c"], ["palheta_extraviada", "Palheta extraviada", "#7a2b08"], ["ovt_seca", "OVT seca", "#b9a13a"], ["recuperada", "Recuperada", "#6d4bb0"]];
+const TODOS_TIPOS = TIPOS.map((t) => t[0]);
+const contar = (p: PontoOcorrencia, t: Tipo) => p.historico.filter((h) => h.tipo === t).length;
+const minusculo = (n: string) => (n.startsWith("OVT") ? n : n.toLowerCase());
+const detalhe = (p: PontoOcorrencia) => TIPOS.map(([k, n]) => [contar(p, k), n] as const).filter(([v]) => v > 0).map(([v, n]) => `${v} ${minusculo(n)}`).join(" · ");
 const NOME = Object.fromEntries(TIPOS.map((t) => [t[0], t[1]])) as Record<Tipo, string>;
 const COR = Object.fromEntries(TIPOS.map((t) => [t[0], t[2]])) as Record<Tipo, string>;
 const PASSO_LISTA = 100;
@@ -21,8 +25,8 @@ const ordemDs = (s: string) => ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"
 const celula = (v: unknown) => { const s = String(v ?? ""), t = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s; return `"${t.replace(/"/g, '""')}"`; };
 
 function exportar(pontos: PontoOcorrencia[], janela: number) {
-  const cab = ["Código", "Distrito Sanitário", "Bairro", "Endereço", "Número", "Quarteirão", `Ocorrências em ${janela} ciclos`, "Sem acesso", "Extraviada", "Recuperada", "Última ocorrência"];
-  const linhas = pontos.map((p) => [p.codigo, p.ds, p.bairro, p.endereco, p.numero, p.quarteirao, p.total, p.sem_acesso, p.extraviada, p.recuperada, p.historico[0] ? `${p.historico[0].ciclo}/${p.historico[0].ano} (${NOME[p.historico[0].tipo]})` : ""].map(celula).join(";"));
+  const cab = ["Código", "Distrito Sanitário", "Bairro", "Endereço", "Número", "Quarteirão", `Ocorrências em ${janela} ciclos`, ...TIPOS.map((t) => t[1]), "Última ocorrência"];
+  const linhas = pontos.map((p) => [p.codigo, p.ds, p.bairro, p.endereco, p.numero, p.quarteirao, p.total, ...TODOS_TIPOS.map((t) => contar(p, t)), p.historico[0] ? `${p.historico[0].ciclo}/${p.historico[0].ano} (${NOME[p.historico[0].tipo]})` : ""].map(celula).join(";"));
   const url = URL.createObjectURL(new Blob([`﻿${[cab.map(celula).join(";"), ...linhas].join("\r\n")}`], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a"); a.href = url; a.download = `ovitrampas-ocorrencias-${janela}-ciclos.csv`; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -123,7 +127,7 @@ function MapaOcorrencias(props: PropsMapa) {
 /** Levanta as ovitrampas em que a coleta falha com mais frequência. */
 export default function Ocorrencias({ cicloId }: { cicloId: number }) {
   const { visual } = useVisual();
-  const [janela, setJanela] = useState<6 | 12 | 24>(12), [minimo, setMinimo] = useState(3), [tipos, setTipos] = useState<Tipo[]>(["sem_acesso", "extraviada", "recuperada"]);
+  const [janela, setJanela] = useState<6 | 12 | 24>(12), [minimo, setMinimo] = useState(3), [tipos, setTipos] = useState<Tipo[]>(TODOS_TIPOS), [ordem, setOrdem] = useState<"total" | Tipo>("total");
   const [ds, setDs] = useState(""), [bairro, setBairro] = useState(""), [sel, setSel] = useState<number | null>(null), [limite, setLimite] = useState(PASSO_LISTA);
   const [d, setD] = useState<RespostaOcorrencias | null>(null), [erro, setErro] = useState("");
   const geral = () => { setDs(""); setBairro(""); setSel(null); };
@@ -134,7 +138,8 @@ export default function Ocorrencias({ cicloId }: { cicloId: number }) {
     return () => { vivo = false; };
   }, [cicloId, janela, minimo, tipos.join(",")]);
   useEffect(() => { setLimite(PASSO_LISTA); }, [d, ds, bairro, visual]);
-  const pontos = useMemo(() => (d?.pontos ?? []).filter((p) => (!ds || p.ds === ds) && (!bairro || p.bairro === bairro)), [d, ds, bairro]);
+  const ordemAtiva = ordem !== "total" && tipos.includes(ordem) ? ordem : "total";
+  const pontos = useMemo(() => { const l = (d?.pontos ?? []).filter((p) => (!ds || p.ds === ds) && (!bairro || p.bairro === bairro)); return ordemAtiva === "total" ? l : [...l].sort((a, b) => contar(b, ordemAtiva) - contar(a, ordemAtiva) || b.total - a.total); }, [d, ds, bairro, ordemAtiva]);
   useEffect(() => { if (sel !== null) document.getElementById(`oc-${sel}`)?.scrollIntoView({ block: "nearest" }); }, [sel]);
   if (erro && !d) return <p class="alerta" role="alert">{erro}</p>;
   if (!d) return <p class="vazio" role="status">Levantando as ocorrências…</p>;
@@ -156,9 +161,9 @@ export default function Ocorrencias({ cicloId }: { cicloId: number }) {
   return <>
     <section class="cartao oc-filtros" aria-label="Filtros de ocorrências">
       <div><h2 aria-live="polite">{num(pontos.length, 0)} OVTs com {minimo} ou mais ocorrências nos últimos {janela} ciclos{bairro ? ` em ${bairro}` : ds ? ` no ${ds}` : ""}</h2>
-        <small>{ds || bairro ? "" : `${num(d.pontos.length, 0)} de ${num(d.armadilhas, 0)} OVTs concentram ${num(parcela, 0)}% das ${num(d.ocorrencias, 0)} ocorrências. `}Fechado e recusado aparecem juntos como sem acesso no histórico.</small></div>
+        <small>{ds || bairro ? "" : `${num(d.pontos.length, 0)} de ${num(d.armadilhas, 0)} OVTs concentram ${num(parcela, 0)}% das ${num(d.ocorrencias, 0)} ocorrências. `}Escolha abaixo quais ocorrências entram na análise.</small></div>
       <div class="oc-controles">
-        <div class="op-chips" role="group" aria-label="Tipos de ocorrência">{TIPOS.map(([k, n, c]) => <button type="button" key={k} class={tipos.includes(k) ? "ativo" : ""} aria-pressed={tipos.includes(k)} onClick={() => alternar(k)}><i style={{ background: c }} />{n}</button>)}</div>
+        <div class="op-chips oc-tipos" role="group" aria-label="Ocorrências incluídas"><button type="button" class={tipos.length === TODOS_TIPOS.length ? "ativo" : ""} aria-pressed={tipos.length === TODOS_TIPOS.length} onClick={() => setTipos(TODOS_TIPOS)}>Todas</button>{TIPOS.map(([k, n, c]) => { const v = d.por_tipo[k] ?? 0; return <button type="button" key={k} class={tipos.includes(k) ? "ativo" : ""} aria-pressed={tipos.includes(k)} disabled={!v} title={v ? undefined : "Sem registros neste período"} onClick={() => alternar(k)}><i style={{ background: c }} />{n} ({num(v, 0)})</button>; })}</div>
         <div class="janelas pequena" role="group" aria-label="Período">{([6, 12, 24] as const).map((n) => <button type="button" key={n} class={janela === n ? "ativo" : ""} aria-pressed={janela === n} onClick={() => { setJanela(n); if (minimo > n) setMinimo(n); }}>{n} ciclos</button>)}</div>
         <label class="op-filtro">Mínimo<select value={minimo} onChange={(e) => setMinimo(Number((e.target as HTMLSelectElement).value))}>{[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n === 1 ? "1 ocorrência" : `${n} ocorrências`}</option>)}</select></label>
         <label class="op-filtro">Distrito Sanitário<select value={ds} onChange={(e) => { setDs((e.target as HTMLSelectElement).value); setBairro(""); setSel(null); }}><option value="">Todos</option>{dsLista.map((x) => <option key={x}>{x}</option>)}</select></label>
@@ -170,12 +175,12 @@ export default function Ocorrencias({ cicloId }: { cicloId: number }) {
       <section class="cartao vig-mapa" aria-label="Mapa de ocorrências"><div class="cab"><div><h2>Onde a coleta falha com mais frequência</h2><small>{visual === "hexagonos" || bairro ? `Pontos maiores e mais escuros repetem mais${semPosicao ? `. ${semPosicao} sem posição ficam só na lista` : ""}` : "Parcela das OVTs do território com ocorrências repetidas. Clique para abrir"}</small></div><SeletorVisual /></div>
         <MapaOcorrencias pontos={pontos} distritos={d.distritos} bairros={d.bairros} janela={janela} sel={sel} visual={visual} dsId={dsId} bairroId={bairroId} rotuloVoltar={rotuloVoltar} onVoltar={voltar} onPonto={focarPonto} onDistrito={abrirDistrito} onBairro={abrirBairro} onFora={geral} /></section>
       {nivelLista === "ovt" ? <section class="cartao oc-lista" aria-label="Lista de ovitrampas com ocorrências">
-        <h2>Mais reincidentes primeiro</h2>
+        <div class="oc-lista-cab"><h2>{ordemAtiva === "total" ? "Mais reincidentes primeiro" : `Mais casos de ${minusculo(NOME[ordemAtiva])} primeiro`}</h2><label class="op-filtro">Ordenar por<select value={ordemAtiva} onChange={(e) => setOrdem((e.target as HTMLSelectElement).value as "total" | Tipo)}><option value="total">Total de ocorrências</option>{TIPOS.filter((t) => tipos.includes(t[0]) && d.por_tipo[t[0]]).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label></div>
         <small>Cada quadrado é um ciclo, do mais antigo ao mais recente</small>
-        <p class="oc-legenda">{TIPOS.filter((t) => tipos.includes(t[0])).map(([k, n, c]) => <span key={k}><i style={{ background: c }} />{n}</span>)}</p>
+        <p class="oc-legenda">{TIPOS.filter((t) => tipos.includes(t[0]) && d.por_tipo[t[0]]).map(([k, n, c]) => <span key={k}><i style={{ background: c }} />{n}</span>)}</p>
         {!pontos.length ? <p class="vazio">Nenhuma OVT com esses filtros.</p> : <ol>{pontos.slice(0, Math.max(limite, sel === null ? 0 : pontos.findIndex((p) => p.id === sel) + 1)).map((p) => { const h = new Map(p.historico.map((x) => [x.ciclo_id, x.tipo])); return <li key={p.id} id={`oc-${p.id}`} class={sel === p.id ? "selecionado" : ""}><button type="button" aria-pressed={sel === p.id} onClick={() => focarPonto(p.id)}>
-          <span class="oc-nome"><b>{p.codigo}</b><small>{endereco(p)}</small><small>{p.bairro ?? "Sem bairro"} · {p.ds ?? "—"}{p.quarteirao ? ` · QT ${p.quarteirao}` : ""}</small></span>
-          <strong aria-label={`${p.total} ocorrências: ${TIPOS.filter((t) => p[t[0]]).map((t) => `${p[t[0]]} ${t[1].toLowerCase()}`).join(", ")}`}>{p.total}</strong>
+          <span class="oc-nome"><b>{p.codigo}</b><small>{endereco(p)}</small><small>{p.bairro ?? "Sem bairro"} · {p.ds ?? "—"}{p.quarteirao ? ` · QT ${p.quarteirao}` : ""}</small><small class="oc-detalhe">{detalhe(p)}</small></span>
+          <strong aria-label={`${p.total} ocorrências: ${detalhe(p).replace(/ · /g, ", ")}`}>{p.total}</strong>
           <span class="oc-ciclos" aria-hidden="true">{d.ciclos.map((c) => { const t = h.get(c.id); return <i key={c.id} title={`Ciclo ${c.numero}/${c.ano}: ${t ? NOME[t] : "sem ocorrência"}`} style={t ? { background: COR[t] } : undefined} />; })}</span>
         </button></li>; })}</ol>}
         {pontos.length > limite && <button type="button" class="oc-mais" onClick={() => setLimite((n) => n + PASSO_LISTA)}>Mostrar mais ({num(pontos.length - limite, 0)})</button>}
@@ -189,6 +194,6 @@ export default function Ocorrencias({ cicloId }: { cicloId: number }) {
         </button></li>)}</ol>
       </section>}
     </div>
-    <p class="fonte">Fonte: planilhas da GEVACZ. Ocorrência é a palheta sem leitura válida no ciclo por falta de acesso, extravio ou recuperação. Repetição indica dificuldade de coleta, não maior infestação. Uso interno: contém endereços.</p>
+    <p class="fonte">Fonte: planilhas da GEVACZ. Ocorrência é a palheta sem leitura válida no ciclo pelos motivos marcados. Repetição indica dificuldade de coleta, não maior infestação. Uso interno: contém endereços.</p>
   </>;
 }

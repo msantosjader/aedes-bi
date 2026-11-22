@@ -4,9 +4,13 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 )
+
+// tiposOcorrencia usa os mesmos nomes da ficha e do app de campo.
+var tiposOcorrencia = []string{"fechado", "recusado", "desocupado", "ovt_extraviada", "palheta_extraviada", "ovt_seca", "recuperada"}
 
 type consultaOcorrencias struct {
 	ciclo  *int
@@ -17,7 +21,7 @@ type consultaOcorrencias struct {
 
 // lerConsultaOcorrencias aplica o padrão de 3 ou mais ocorrências em 12 ciclos, com todos os tipos.
 func lerConsultaOcorrencias(q url.Values) (consultaOcorrencias, error) {
-	c := consultaOcorrencias{janela: 12, minimo: 3, tipos: []string{"sem_acesso", "extraviada", "recuperada"}}
+	c := consultaOcorrencias{janela: 12, minimo: 3, tipos: tiposOcorrencia}
 	if s := q.Get("ciclo"); s != "" {
 		v, err := strconv.Atoi(s)
 		if err != nil || v <= 0 {
@@ -46,7 +50,7 @@ func lerConsultaOcorrencias(q url.Values) (consultaOcorrencias, error) {
 		vistos := map[string]bool{}
 		c.tipos = nil
 		for _, t := range strings.Split(s, ",") {
-			if t != "sem_acesso" && t != "extraviada" && t != "recuperada" {
+			if !slices.Contains(tiposOcorrencia, t) {
 				return c, errors.New("tipo inválido")
 			}
 			if !vistos[t] {
@@ -73,15 +77,17 @@ func (a *App) demoOcorrencias(w http.ResponseWriter, r *http.Request) {
 	    ORDER BY x.ano DESC, x.numero DESC LIMIT $2::int
 	  ), o AS (
 	    SELECT g.armadilha_id, g.bairro_id, g.ciclo_id, g.ano, g.ciclo,
-	           CASE WHEN g.motivo_fora IN ('recuperada_com_contagem', 'recuperada_sem_contagem') THEN 'recuperada'
-	                WHEN g.motivo_fora IN ('sem_acesso', 'extraviada') THEN g.motivo_fora END tipo
+	           CASE WHEN g.examinada THEN NULL
+	                WHEN g.motivo_fora IN ('recuperada_com_contagem', 'recuperada_sem_contagem') THEN 'recuperada'
+	                WHEN g.situacao = 'sem_acesso' THEN v.resultado
+	                WHEN g.situacao IN ('ovt_extraviada', 'palheta_extraviada', 'ovt_seca') THEN g.situacao END tipo
 	    FROM gold.ovt_palheta_ciclo g JOIN u ON u.id = g.ciclo_id
+	    LEFT JOIN LATERAL (SELECT x.resultado FROM vig.visita x WHERE x.palheta_id = g.palheta_id AND x.resultado IN ('fechado', 'recusado', 'desocupado')
+	      ORDER BY x.sequencia DESC, x.id DESC LIMIT 1) v ON g.situacao = 'sem_acesso'
 	  ), f AS (
 	    SELECT DISTINCT ON (armadilha_id, ciclo_id) * FROM o WHERE tipo = ANY($3::text[]) ORDER BY armadilha_id, ciclo_id, tipo
 	  ), t AS (
 	    SELECT armadilha_id, count(*) total,
-	           count(*) FILTER (WHERE tipo = 'sem_acesso') sem_acesso, count(*) FILTER (WHERE tipo = 'extraviada') extraviada,
-	           count(*) FILTER (WHERE tipo = 'recuperada') recuperada,
 	           json_agg(json_build_object('ciclo_id', ciclo_id, 'ano', ano, 'ciclo', ciclo, 'tipo', tipo) ORDER BY ano DESC, ciclo DESC) historico
 	    FROM f GROUP BY 1 HAVING count(*) >= $4::int
 	  ), loc AS (
@@ -95,7 +101,7 @@ func (a *App) demoOcorrencias(w http.ResponseWriter, r *http.Request) {
 	  ), p AS (
 	    SELECT x.armadilha_id id, x.codigo, u2.distrito_id, u2.ds, u2.bairro_id, u2.bairro, x.endereco, x.numero, x.quarteirao,
 	           round(ST_Y(x.geom)::numeric, 6) lat, round(ST_X(x.geom)::numeric, 6) lon,
-	           t.total, t.sem_acesso, t.extraviada, t.recuperada, t.historico
+	           t.total, t.historico
 	    FROM t JOIN vig.armadilha_atual x ON x.armadilha_id = t.armadilha_id
 	    LEFT JOIN base u2 ON u2.armadilha_id = t.armadilha_id
 	  )
@@ -103,6 +109,7 @@ func (a *App) demoOcorrencias(w http.ResponseWriter, r *http.Request) {
 	    'ciclos', COALESCE((SELECT json_agg(json_build_object('id', id, 'ano', ano, 'numero', numero) ORDER BY ano, numero) FROM u), '[]'),
 	    'armadilhas', (SELECT count(DISTINCT armadilha_id) FROM o),
 	    'ocorrencias', (SELECT count(*) FROM f),
+	    'por_tipo', COALESCE((SELECT json_object_agg(tipo, n) FROM (SELECT tipo, count(DISTINCT (armadilha_id, ciclo_id)) n FROM o WHERE tipo IS NOT NULL GROUP BY 1) x), '{}'),
 	    'distritos', COALESCE((SELECT json_agg(x) FROM (SELECT distrito_id id, ds nome, count(*) armadilhas, count(*) FILTER (WHERE reincidente) reincidentes,
 	       sum(ocorrencias) ocorrencias, round(100.0 * count(*) FILTER (WHERE reincidente) / count(*), 1) pct FROM base GROUP BY 1, 2) x), '[]'),
 	    'bairros', COALESCE((SELECT json_agg(x) FROM (SELECT bairro_id id, bairro nome, distrito_id, ds distrito, count(*) armadilhas, count(*) FILTER (WHERE reincidente) reincidentes,
