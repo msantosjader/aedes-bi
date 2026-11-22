@@ -268,3 +268,11 @@ Cada nível soma as palhetas e recalcula IPO, IDO e IDV, sem média de médias. 
 - Ponto além desse limite fica sem hexágono, mas continua em bairro, distrito e município.
 - A publicação é recusada se bairro, distrito e hexágono não fecharem com o município em cada ciclo.
 - Feição de shapefile fora de Recife não vale como posição, e o ETL usa o Excel validado no bairro. Assim foram corrigidas `VAR4219` e `VAR4220`, com autorização de Jader Santos em 22/11/2026.
+
+## D24. Contexto das ovitrampas
+
+O contexto é a média do que as palhetas examinadas viveram na janela de exposição. Ele não é a média de área do território, usada nos painéis gerais de clima, porque a pergunta aqui é a que condições as armadilhas ficaram expostas.
+
+- Lacunas ficam vazias e identificadas, sem estimativa.
+- Abastecimento exige 70% dos dias e 70% das economias do hexágono, como a classificação de abastecimento.
+- EDL sem data confirmada não conta como ativa no ciclo.

@@ -52,7 +52,7 @@ Plano de 21/11/2026. Ele organiza o histórico da GEVACZ e a passagem do trabalh
 
 ### Estado no banco
 
-O schema `vig` é versionado pelas migrações `036` a `048`, e os indicadores publicados pelas `049` e `050`. Após a O15 e a O16, contém 72 ciclos, 2.871 armadilhas com seus locais, 379 pontos de EDL com seus locais, 1.430 EDLs agregadas, 152.515 palhetas e visitas, 143.375 leituras e 723 pessoas. Há 5.710 palhetas recuperadas: 4.700 têm leitura e ficam fora dos indicadores; 1.010 não têm leitura. A visão `vig.palheta_indicador` contém 138.675 palhetas examinadas, e `stg.pendencia` ficou vazia.
+O schema `vig` é versionado pelas migrações `036` a `048`, e os indicadores e o contexto publicados pelas `049` a `052`. Após a O15 e a O16, contém 72 ciclos, 2.871 armadilhas com seus locais, 379 pontos de EDL com seus locais, 1.430 EDLs agregadas, 152.515 palhetas e visitas, 143.375 leituras e 723 pessoas. Há 5.710 palhetas recuperadas: 4.700 têm leitura e ficam fora dos indicadores; 1.010 não têm leitura. A visão `vig.palheta_indicador` contém 138.675 palhetas examinadas, e `stg.pendencia` ficou vazia.
 
 A execução `vig.processamento.id = 207` terminou com sucesso na versão `11d84f5`. O backup lógico `base/ovitrampas/backup_o15_11d84f5_20261122.dump` foi restaurado em uma base temporária e conferido antes da carga; o arquivo permanece fora do Git.
 
@@ -62,12 +62,12 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 
 ### Relação com o plano de Pernambuco
 
-- As tarefas T30 a T32 estão concluídas, e as migrações deste plano ocupam a faixa `035` a `050`.
+- As tarefas T30 a T32 estão concluídas, e as migrações deste plano ocupam a faixa `035` a `052`.
 - As frentes são independentes. Este plano não depende da T13 nem da carga histórica de Pernambuco (T18 e T19).
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Novas cargas históricas de Pernambuco ou de leituras de ovos exigem pedido explícito.
 
-**Próximo passo:** O19, cruzar clima, abastecimento e EDLs no período de exposição. As cargas O15 e O16 e as publicações da O17 e O18 foram concluídas. Migrações novas começam na `051`.
+**Próximo passo:** O20, integrar a etapa aos motores. As cargas O15 e O16 e as publicações da O17 a O19 foram concluídas. A carga histórica de contexto ainda não foi feita. Migrações novas começam na `053`.
 
 ## 4. Regras de dados
 
@@ -535,6 +535,28 @@ A O18 soma as palhetas em cada nível e recalcula IPO, IDO e IDV. **Não há mé
 - **Amostra pequena:** 1.492 das 13.093 linhas de hexágono (11,4%) têm menos de 3 palhetas examinadas, e 98 têm nenhuma, com indicadores vazios. O painel deve avisar quando o denominador for baixo.
 - Os 155 hexágonos sem linha aparecem como “sem armadilha”, nunca como zero.
 
+### Contexto na janela de exposição
+
+A O19 publica em `gold.ovt_contexto_ciclo`, nos mesmos níveis e ciclos dos indicadores, o que as **palhetas examinadas** viveram entre a instalação e a coleta. Publicação de 22/11/2026: `vig.processamento.id = 266`, versão `f7a2d73`.
+
+**A carga histórica ainda não foi feita.** Por isso, as lacunas abaixo descrevem os dados atuais e devem diminuir quando ela rodar. Depois de cada carga, basta republicar com `python -m aedes.ovt_contexto --modo reprocessamento`.
+
+| Dado | 2024 | 2025 | 2026 | Situação |
+|---|---:|---:|---:|---|
+| Palhetas examinadas | 54.989 | 54.904 | 28.782 | |
+| Chuva completa | 52.723 | 54.904 | 28.782 | Falta 31/12/2023, no ciclo 1 de 2024 |
+| Temperatura média e umidade | 52.723 | 54.904 | 28.782 | Falta o mesmo dia |
+| Mínima e máxima | 0 | 16.086 | 28.782 | Disponíveis de forma completa a partir do ciclo 18 de 2025 |
+| Abastecimento | 0 | 0 | 0 | Aguarda a fila da importação #15, só para 2026 |
+| Pontos de EDL com data confirmada | 0 | 0 | 9 a 16 | Só 16 dos 379 pontos têm data |
+
+- **Janela:** começa na instalação do calendário oficial, porque a instalação real não é registrada por palheta, e termina na coleta. Em 305 palhetas com data ausente, anterior à instalação ou de baixa confiança, usa a coleta prevista.
+- **Chuva e temperatura** exigem todos os dias da janela. Sem isso, ficam vazias. Em 4,13% dos dias usados, a chuva vem do modelo, identificada como tal.
+- **Abastecimento** exige 70% dos dias da janela, e cada dia exige 70% das economias do hexágono. A área entra pelo peso de economias × fração da área no hexágono. Só usa dados consolidados ou provisórios. O cálculo foi testado com dados fictícios em transação desfeita.
+- **EDLs:** ponto sem data aparece como “sem data”, porque não se sabe se estava ativo no ciclo. A quantidade não entra, pois só existe a atual. Doze pontos sem posição não entram em hexágono.
+- **Validação:** a publicação é recusada se linhas, palhetas ou totais por nível não fecharem. A chuva municipal dos 12 ciclos de 2026 foi recalculada por outra consulta, com resultado igual.
+- O cruzamento mostra **associação, não causa**.
+
 ## 6. Fluxo do ciclo
 
 ```text
@@ -624,7 +646,7 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 |---|---|---|---|
 | O17 | Calcular os indicadores por palheta e território | `feat/ovt-gold` | Concluída: processamento 230, 152.515 palhetas publicadas, 138.675 no denominador e todas iguais às planilhas |
 | O18 | Agregar por hexágono, bairro, DS e município | `feat/ovt-territorio` | Concluída: processamento 251, totais fechados nos 60 ciclos em todos os níveis |
-| O19 | Cruzar clima, abastecimento e EDLs no período de exposição | `feat/ovt-contexto` | Janelas usam instalação e coleta reais |
+| O19 | Cruzar clima, abastecimento e EDLs no período de exposição | `feat/ovt-contexto` | Concluída: processamento 266, lacunas identificadas e sem estimativa. Republicar após a carga histórica |
 | O20 | Integrar a etapa aos motores | `feat/ovt-motor` | Validação e publicação atômica no contrato atual |
 | O42 | Reprocessar os ciclos afetados por correção de local | `feat/ovt-reprocessamento` | Correção recalcula o histórico, e mudança de local preserva o passado |
 
