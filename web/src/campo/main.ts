@@ -1,4 +1,6 @@
 // App de campo sem framework: carrega rápido em 3G e funciona sem internet.
+import type { DadosMapa, PontoMapa } from "./mapa";
+
 type Hist = { ano: number; ciclo: number; ovos: number | null; situacao: string; recuperada: boolean; examinada: boolean };
 type Palheta = { id: number; codigo: string; ds: string; bairro: string; bairro_id: number; ordem: number; quarteirao: string | null; logradouro: string | null; numero: string | null; tipo_imovel: string | null; lat: number; lon: number; confianca: string | null; situacao: string | null; historico: Hist[] };
 type Edl = { id: number; categoria: string; tipo_local: string | null; quantidade: number | null; endereco: string | null; numero: string | null; lat: number | null; lon: number | null; ultima_visita: string | null; agua: string | null; tela_trocada: boolean | null; ultimo_resultado: string | null };
@@ -9,7 +11,7 @@ type Bairro = { id: number; nome: string; ds: string; armadilhas: number };
 const SIT: [string, string][] = [["visitado", "Visitado"], ["fechado", "Fechado"], ["recusado", "Recusado"], ["ovt_seca", "OVT seca"], ["ovt_extraviada", "OVT extraviada"], ["palheta_extraviada", "Palheta extraviada"]];
 const NOME: Record<string, string> = { ...Object.fromEntries(SIT), recuperada: "Recuperada", sem_acesso: "Sem acesso", lida: "Lida" };
 const RES_EDL: [string, string][] = [["realizada", "Realizada"], ["fechado", "Fechado"], ["recusado", "Recusado"], ["nao_localizada", "Não localizada"]];
-const CAT: Record<string, string> = { ponto_estrategico: "Ponto Estratégico", outros_equipamentos: "Outros Equipamentos", unidade_saude_apoio: "Unidade de Saúde (PA)", demais_unidades_saude: "Demais Unidades de Saúde" };
+const CAT: Record<string, string> = { ponto_estrategico: "Ponto Estratégico", outros_equipamentos: "Outros Equipamentos", unidade_saude_apoio: "Unidade de Saúde / Ponto de Apoio", demais_unidades_saude: "Demais Unidades de Saúde" };
 const LOTE = 20, ESPERA = 15000, VALIDADE_DIAS = 45;
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -96,6 +98,7 @@ function itemEdl(x: Edl) {
   return `<button class="item ${p ? "salvo" : u ? "env" : ""}" data-e="${x.id}"><b>${esc(x.endereco ?? "Sem endereço")}${x.numero ? `, ${esc(x.numero)}` : ""}</b><span class="est">${p ? "Falta enviar" : `${x.quantidade ?? 0} EDLs`}</span><small>${esc(CAT[x.categoria] ?? x.categoria)}${dist}<br><span class="${u ? "" : "sem-visita"}">${esc(textoVisita(u))}</span></small></button>`;
 }
 function formEdl(x: Edl) {
+  fecharGl();
   let res = "realizada", agua = "", tela_ = "";
   const grupo = (id: string, ops: [string, string][], v: string) => `<div role="group" aria-label="${id}" class="ops" data-g="${id}">${ops.map(([k, n]) => `<button type="button" data-v="${k}" aria-pressed="${k === v}">${esc(n)}</button>`).join("")}</div>`;
   const pos = x.lat !== null ? `<br>Local exato: ${x.lat.toFixed(6)}, ${x.lon!.toFixed(6)}` : "<br>Sem posição no cadastro";
@@ -143,6 +146,13 @@ function mapaSvg(lista: Palheta[]) {
 function pintar() {
   pintarRede(); pintarNav();
   const m = $("#tela");
+  if (tela === "mapa" && rota && gl && document.querySelector("#mapa-gl")) {
+    gl.atualizar(dadosMapa(), glBairro !== rota.bairro);
+    glBairro = rota.bairro;
+    $("#mapa-t").textContent = `Ciclo ${rota.ciclo.numero}: ${rota.palhetas.filter((p) => estado(p).sit).length} de ${rota.palhetas.length}`;
+    return;
+  }
+  fecharGl();
   if (tela === "envio") {
     m.innerHTML = `<h1>Envio</h1><p class="sub">${fila.length ? `${fila.length} registros guardados neste aparelho. Eles são enviados sozinhos quando houver sinal.` : "Nenhum registro aguardando envio."}</p>${avisoEnvio ? `<p class="err" role="alert">${esc(avisoEnvio)}</p>` : ""}${fila.map((e) => `<div class="item salvo"><b>${esc(e.codigo ?? e.palheta_id)}</b><span class="est">${e.estado === "erro" ? "Erro" : "Salvo"}</span><small>${esc(e.tipo === "edl_visita" ? `Visita ${RES_EDL.find((r) => r[0] === e.dados.resultado)?.[1] ?? ""}` : NOME[String(e.dados.situacao)])} · ${br(iso(new Date(e.ocorrido_em)))}${e.motivo ? ` · ${esc(e.motivo)}` : ""}</small></div>`).join("")}<button class="pri" id="enviar" ${!fila.length || enviando ? "disabled" : ""}>Enviar agora</button><button class="sec" id="atualizar">Atualizar rota</button>`;
     return;
@@ -157,9 +167,38 @@ function pintar() {
     m.innerHTML = `<h1>EDLs: ${l.length} locais</h1><p class="sub">${sem ? `${sem} sem visita registrada. ` : ""}Há mais tempo sem visita primeiro.</p>${seletorBairro()}${l.map(itemEdl).join("") || '<p class="sub">Nenhuma EDL neste bairro.</p>'}`;
     return;
   }
-  if (tela === "mapa") { m.innerHTML = `<h1>Ciclo ${rota.ciclo.numero}: ${feitas} de ${rota.palhetas.length}</h1>${seletorBairro()}${mapaSvg(rota.palhetas)}${gps}`; ligarMapa(); return; }
+  if (tela === "mapa") { m.innerHTML = `<h1 id="mapa-t">Ciclo ${rota.ciclo.numero}: ${feitas} de ${rota.palhetas.length}</h1>${seletorBairro()}<div class="camadas" role="group" aria-label="Camadas do mapa"><label><input type="checkbox" id="ver-ovt" ${ver.ovt ? "checked" : ""}>Ovitrampas</label><label><input type="checkbox" id="ver-edl" ${ver.edl ? "checked" : ""}>EDLs</label></div><div id="mapa-slot"><div class="gl-box"><div id="mapa-gl"></div><p id="mapa-msg" role="status">Carregando o mapa…</p></div><p class="leg"><span><i class="a"></i>A visitar</span><span><i class="s"></i>Falta enviar</span><span><i class="e"></i>Enviado</span><span><i class="d"></i>EDL</span><span><i class="v"></i>Você</span></p></div>${gps}`; montarGl(); return; }
   const lista = tela === "recuperar" ? rota.palhetas.filter((p) => ["fechado", "recusado", "recuperada"].includes(estado(p).sit)) : ordenar(rota.palhetas);
   m.innerHTML = `<h1>${tela === "rota" ? `Ciclo ${rota.ciclo.numero}: ${feitas} de ${rota.palhetas.length}` : "Recuperação"}</h1><p class="sub">${tela === "rota" ? (minhaPos ? "Mais próximas primeiro." : "Toque na armadilha para registrar.") : "Palhetas que não foram recolhidas com as demais."}</p>${seletorBairro()}${tela === "rota" ? gps : ""}${lista.map(item).join("") || '<p class="sub">Nada a recuperar neste bairro.</p>'}`;
+}
+let gl: Awaited<ReturnType<typeof import("./mapa").criarMapa>> | null = null, glBairro = 0, glAbrindo = false, ver = { ovt: true, edl: true };
+function dadosMapa(): DadosMapa {
+  const ovt: PontoMapa[] = (rota?.palhetas ?? []).map((p) => ({ tipo: "ovt", id: p.id, lat: p.lat, lon: p.lon, rotulo: p.codigo, estado: estado(p).classe as PontoMapa["estado"] }));
+  const edl: PontoMapa[] = (rota?.edls ?? []).filter((x) => x.lat !== null).map((x) => ({ tipo: "edl", id: x.id, lat: x.lat!, lon: x.lon!, rotulo: `${x.quantidade ?? 0} EDLs`, estado: pendenteEdl(x.id) ? "salvo" : ultimaEdl(x) ? "env" : "" }));
+  return { contorno: rota?.contorno, pontos: [...ovt, ...edl], eu: minhaPos };
+}
+function fecharGl() { gl?.destruir(); gl = null; glBairro = 0; }
+function abrirPonto(tipo: "ovt" | "edl", id: number) {
+  if (tipo === "edl") { const x = rota?.edls?.find((y) => y.id === id); if (x) formEdl(x); }
+  else { const p = rota?.palhetas.find((y) => y.id === id); if (p) formulario(p); }
+}
+function usarSvg() {
+  const s = document.querySelector("#mapa-slot");
+  if (!s || !rota) return;
+  s.innerHTML = `<p class="demo">Sem internet: mapa simplificado, sem as ruas.</p>${mapaSvg(rota.palhetas)}`;
+  ligarMapa();
+}
+async function montarGl() {
+  const el = document.querySelector("#mapa-gl") as HTMLElement | null;
+  if (!el || glAbrindo) return;
+  if (!navigator.onLine && !(await caches.has?.("aedes-campo-mapa").catch(() => false))) { usarSvg(); return; }
+  glAbrindo = true;
+  try {
+    const { criarMapa } = await import("./mapa");
+    const novo = await criarMapa(el, dadosMapa(), abrirPonto);
+    if (tela !== "mapa" || !document.body.contains(el)) novo.destruir();
+    else { gl = novo; glBairro = rota?.bairro ?? 0; gl.filtrar(ver); document.querySelector("#mapa-msg")?.remove(); }
+  } catch { usarSvg(); } finally { glAbrindo = false; }
 }
 function ligarMapa() {
   const s = $("#mapa") as unknown as SVGSVGElement;
@@ -192,9 +231,10 @@ function zoom(f: number) {
 function pedirGps() {
   if (!navigator.geolocation) { avisoGps = "Este aparelho não informa a localização."; pintar(); return; }
   avisoGps = "";
-  navigator.geolocation.getCurrentPosition((p) => { minhaPos = [p.coords.latitude, p.coords.longitude]; pintar(); }, () => { avisoGps = "Não foi possível obter a localização. Confira a permissão e o GPS."; pintar(); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+  navigator.geolocation.getCurrentPosition((p) => { minhaPos = [p.coords.latitude, p.coords.longitude]; pintar(); gl?.irPara(minhaPos); }, () => { avisoGps = "Não foi possível obter a localização. Confira a permissão e o GPS."; pintar(); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
 }
 function formulario(p: Palheta) {
+  fecharGl();
   const recuperar = tela === "recuperar", atual = estado(p).sit;
   let sit = recuperar ? "recuperada" : atual;
   const dist = minhaPos ? `<br>A ${metros(minhaPos, [p.lat, p.lon])} m de você` : "";
@@ -279,13 +319,20 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("change", async (e) => {
   const t = e.target as HTMLSelectElement;
+  if (t.id === "ver-ovt" || t.id === "ver-edl") { ver = { ...ver, [t.id.slice(4)]: (t as unknown as HTMLInputElement).checked }; gl?.filtrar(ver); return; }
   if (t.id === "bairro" && t.value && cicloAberto) { await baixarBairro(cicloAberto, Number(t.value)); pintar(); }
 });
 addEventListener("online", () => { sincronizar(); baixarRota(); });
 addEventListener("offline", pintarRede);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) sincronizar(); });
 setInterval(sincronizar, 30000);
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/campo-sw.js", { scope: "/campo" }).catch(() => {});
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/campo-sw.js", { scope: "/campo" }).catch(() => {});
+  // Versão nova só recarrega fora de um formulário, para não perder o que está sendo digitado.
+  let novaVersao = false;
+  navigator.serviceWorker.addEventListener("message", (e) => { if (e.data === "nova-versao") { novaVersao = true; if (!document.querySelector("#f")) location.reload(); } });
+  document.addEventListener("click", () => setTimeout(() => { if (novaVersao && !document.querySelector("#f")) location.reload(); }, 0));
+}
 
 (async () => {
   [rota, fila] = await Promise.all([lerRota(), lerFila()]);

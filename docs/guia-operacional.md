@@ -187,7 +187,7 @@ OPERACAO_DEMO=1 docker compose up -d --no-deps app
 
 Sem essa variável, a API responde 404 e a seção Operação some do menu. **Não exponha este modo fora da máquina local.**
 
-**Calendário de ciclos:** a tela Ciclos mostra o calendário completo, conferido com o papel da GEVACZ de 2026. Ciclo planejado pode ser editado, aberto ou excluído. Ciclo aberto pode ser editado, fechado ou cancelado. Fechar com pendências exige motivo, e as palhetas pendentes ficam fora dos índices. Cancelar sem registros volta ao planejado, e com registros exige motivo e preserva tudo. Vários ciclos podem ser cadastrados colando as datas em dd/mm/aaaa. Essas edições não alteram `vig.ciclo`.
+**Calendário de ciclos:** a tela Ciclos mostra o calendário completo, conferido com o papel da GEVACZ de 2026. **Início e fim são o planejado.** Abrir e Fechar registram as datas reais. Um novo ciclo aceita qualquer número livre, desde que as datas não se sobreponham; o fim pode coincidir com o início do seguinte. Ciclo planejado pode ser editado, aberto ou excluído. Ciclo aberto pode ser editado, fechado ou cancelado. Fechar com pendências exige motivo, e as palhetas pendentes ficam fora dos índices. Cancelar sem registros volta ao planejado, e com registros exige motivo e preserva tudo. Vários ciclos podem ser cadastrados colando as datas em dd/mm/aaaa. Essas edições não alteram `vig.ciclo`.
 
 **Visitas às EDLs:** não há prazo obrigatório. A visita é registrada quando ocorrer, no app de campo, e cada local mostra a última visita. Locais há mais tempo sem visita aparecem primeiro.
 

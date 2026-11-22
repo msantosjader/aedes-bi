@@ -12,7 +12,7 @@ import { ESCALA_EDL } from "./visual";
 const ANOS = [{ ano: 2024, edls: 223 }, { ano: 2025, edls: 628 }, { ano: 2026, edls: 1416 }];
 const fx = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const pct = (a: number, b: number) => (b ? (a * 100) / b : 0);
-const PLURAL: Record<string, string> = { ponto_estrategico: "Pontos estratégicos", outros_equipamentos: "Outros equipamentos", unidade_saude_apoio: "Unidades de Saúde (PA)", demais_unidades_saude: "Demais Unidades de Saúde" };
+const PLURAL: Record<string, string> = { ponto_estrategico: "Pontos estratégicos", outros_equipamentos: "Outros equipamentos", unidade_saude_apoio: "Unidades de Saúde / Pontos de Apoio", demais_unidades_saude: "Demais Unidades de Saúde" };
 
 function Prioridades({ r }: { r: ResumoEdl }) {
   const pior = r.prioridades.find((p) => Number(p.ovt) > 0);

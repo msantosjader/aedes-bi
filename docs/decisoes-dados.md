@@ -295,6 +295,19 @@ Um bairro está em **elevação sustentada** quando o IDO fica pelo menos 25% ac
 
 Os nomes seguem a apresentação “Estações Disseminadoras 2026” da GEVACZ: **Pontos Estratégicos, Unidades de Saúde (PA), demais Unidades de Saúde e Outros Equipamentos**. O nome “Unidades de saúde e apoio”, criado no painel, foi corrigido. O resumo da GEVACZ continua com pequenas diferenças de contagem, registradas no planejamento.
 
+### Origem das categorias de EDL
+
+As categorias não foram definidas pelo sistema. Elas vêm dos **títulos das seções** de cada aba de `TOTAL DE EDL POR DS.xlsx`:
+
+| Seção da planilha | Categoria | Pontos | Tipos mais comuns |
+|---|---|---:|---|
+| EDL - Ponto Estratégico GEVACZ e Ponto Estratégico Distrito | Ponto Estratégico | 148 | Ferro-velho, oficina, borracharia, acumulador, recicláveis |
+| EDL - Outros Equipamentos | Outros Equipamentos | 88 | Outros, escola, comércio, hospital |
+| EDL - Unidades de Saúde / Pontos de Apoio | Unidade de Saúde / Ponto de Apoio | 71 | Unidade de saúde |
+| EDL - Demais Unidades de Saúde | Demais Unidades de Saúde | 72 | Unidade de saúde |
+
+O material não define a diferença entre as duas categorias de saúde. A apresentação indica que em 2025 entraram as “Unidades de Saúde com Ponto de Apoio” e em 2026 as “demais Unidades de Saúde”. A leitura provável é que a primeira reúne unidades que servem de base às equipes, **a confirmar com a GEVACZ**. A planilha também separa Ponto Estratégico da GEVACZ e do Distrito, e o sistema une os dois.
+
 ## IDO não é percentual (22/11/2026, a confirmar com a GEVACZ)
 
 O slide de treinamento escreve IPO e IDO com “× 100”. O **IPO é percentual**. O **IDO é uma média de ovos por armadilha positiva**, como o próprio slide define, então o sistema não multiplica por 100 nem usa “%”. O mesmo vale para o IDV. Sem o “× 100”, o IDO recalculado fica igual ao consolidado da GEVACZ em 93,28% das células de bairro e ciclo, o que indica que o “× 100” do IDO é um erro do slide.
