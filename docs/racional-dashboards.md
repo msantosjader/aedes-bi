@@ -178,11 +178,32 @@ As cores e classes estão em `web/src/paletas.ts`. Qualquer mudança deve passar
 
 ### Visão Geral
 
-- **Mensagem:** frase no topo com o resultado do ciclo, gerada a partir dos dados e sem afirmar causa.
-- **Principal:** IDO com comparação e tendência.
-- **Apoio:** áreas em elevação, cobertura e variação.
-- **Mapa:** no visual escolhido pelo usuário.
-- **Lista:** unidades prioritárias, ordenadas pela variação.
+**Quem olha:** gestão da GEVACZ e dos distritos, a cada ciclo. **Decisão:** quais bairros inspecionar primeiro. **Se piorar:** inspecionar e intensificar as ações em raio de 200 m (Nota Técnica nº 3/2025, item 4.29).
+
+A página segue a estrutura de narrativa da apostila (5.3.1):
+
+| Ato | Na tela |
+|---|---|
+| **Conclusão** | Título com número e posição, como “O IDO caiu 15,1% no ciclo 12 de 2026, mas 3 bairros seguem em elevação sustentada” |
+| **Evidência** | IDO dominante, três KPIs de apoio, mapa, lista de prioridades, evolução e distritos |
+| **Objeção** | “Antes de concluir”: perdas, queda de cobertura, bairros sem classificação, sem armadilha e idade do dado |
+| **Ação** | “O que fazer com isso”: o que fazer e como saber se funcionou |
+
+**Critério de prioridade.** Testei quatro regras em 3.179 combinações de bairro e ciclo, medindo quantas continuavam acima do padrão no ciclo seguinte. Sem filtro, isso acontece em 29,4%.
+
+| Regra | Bairros marcados | Continuam altos |
+|---|---:|---:|
+| Alta de 15% no ciclo | 35,1% | 37,1% |
+| Duas altas seguidas de 15% | 6,6% | 43,1% |
+| 25% acima da média dos 6 ciclos anteriores | 21,5% | 51,0% |
+| **Dois ciclos seguidos 25% acima dessa média** | **6,7%** | **51,9%** |
+
+- **Elevação sustentada** é a última regra e define a prioridade. **Alta neste ciclo** é só o ciclo atual e pede acompanhamento.
+- Exige pelo menos 10 palhetas examinadas e 6 ciclos de histórico. Fora disso, o bairro não é classificado.
+- **É critério de priorização, não meta nem previsão:** cerca de metade dos bairros marcados segue alta no ciclo seguinte. O limite deve ser validado com a GEVACZ.
+- Os títulos são gerados por regras testadas em `web/scripts/testar-narrativa.mjs` e não afirmam causa.
+- A chuva e a temperatura da janela aparecem como contexto, sem explicar a variação.
+- Se o mapa de fundo não carregar, os dados continuam visíveis sobre um fundo neutro.
 
 ### Seletor de visual (O21)
 
@@ -278,3 +299,5 @@ Um painel só é concluído quando:
 | V18 | Alta isolada não declara piora em bairro ou hexágono | Oscilação mediana de 29% a 32% entre ciclos |
 | V19 | Título com a conclusão, anotação e resto em cinza, sem afirmar causa | Protocolo do gráfico anotado, apostila 5.3.2 |
 | V20 | Título distingue previsão de fato e não elege vencedor em empate | Integridade da leitura |
+| V21 | Prioridade por dois ciclos 25% acima da própria média recente | Marca 6,7% dos bairros, e 51,9% seguem altos, contra 29,4% sem filtro |
+| V22 | Visão Geral em quatro atos: conclusão, evidência, objeção e ação | Apostila 5.3.1 |

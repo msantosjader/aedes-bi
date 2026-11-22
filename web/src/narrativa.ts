@@ -1,0 +1,64 @@
+// Monta a mensagem da Visão Geral: conclusão, ressalvas e ação. Descreve os dados e não afirma causa.
+export type Prioridade = { id: number; nome: string; distrito: string; distrito_id: number; situacao: "sustentada" | "atencao"; ido: number; media_6: number; acima_media_pct: number; variacao_pct: number | null; examinadas: number };
+export type ResumoVigilancia = {
+  ciclo: { id: number; ano: number; numero: number; instalacao: string; coleta: string; versao: number };
+  ciclos: { id: number; ano: number; numero: number }[];
+  ultimo_ciclo: number;
+  municipio: { ido: number | null; ido_anterior: number | null; ido_ano_anterior: number | null; variacao_pct: number | null; variacao_ano_pct: number | null; ipo: number | null; idv: number | null; cobertura: number; palhetas: number; examinadas: number; recuperadas: number; recuperadas_com_contagem: number; sem_acesso: number; extraviadas: number; sem_informacao: number };
+  cobertura_anterior: number | null;
+  serie: { id: number; ano: number; ciclo: number; ido: number | null; examinadas: number }[];
+  contagem: { bairros: number; sustentada: number; atencao: number; amostra_baixa: number; sem_armadilha: number };
+  prioridades: Prioridade[];
+  distritos: { id: number; nome: string; situacao: string; ido: number | null; variacao_pct: number | null; acima_media_pct: number | null; cobertura: number; examinadas: number }[];
+  contexto: { chuva_mm: number | null; tmed_c: number | null; horas_agua_dia: number | null; janela_dias: number | null; com_abastecimento: number } | null;
+};
+
+const LIMITE = 15;
+const n1 = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const inteiro = (v: number) => v.toLocaleString("pt-BR");
+const dataBR = (s: string) => s.slice(0, 10).split("-").reverse().join("/");
+const lista = (x: string[]) => (x.length < 2 ? x.join("") : `${x.slice(0, -1).join(", ")} e ${x[x.length - 1]}`);
+const bairros = (n: number) => `${inteiro(n)} ${n === 1 ? "bairro" : "bairros"}`;
+
+/** Os primeiros ciclos não têm os 6 anteriores, e isso não significa que estejam sem alta. */
+const semHistorico = (r: ResumoVigilancia) => r.contagem.bairros > 0 && r.contagem.amostra_baixa === r.contagem.bairros;
+
+export function titulo(r: ResumoVigilancia) {
+  const { ano, numero } = r.ciclo, p = r.municipio.variacao_pct, s = r.contagem.sustentada;
+  const quando = `no ciclo ${numero} de ${ano}`;
+  if (r.municipio.ido === null) return `O ciclo ${numero} de ${ano} não tem palhetas examinadas.`;
+  const parte = p === null ? `O IDO foi de ${n1(r.municipio.ido)} ${quando}`
+    : p >= LIMITE ? `O IDO subiu ${n1(p)}% ${quando}`
+    : p <= -LIMITE ? `O IDO caiu ${n1(-p)}% ${quando}`
+    : `O IDO ficou próximo do ciclo anterior ${quando}`;
+  if (semHistorico(r)) return `${parte}, ainda sem histórico para classificar os bairros.`;
+  if (!s) return `${parte}, sem bairro em elevação sustentada.`;
+  const verbo = s === 1 ? "segue" : "seguem";
+  return `${parte}, ${p !== null && p <= -LIMITE ? "mas" : "e"} ${bairros(s)} ${verbo} em elevação sustentada.`;
+}
+
+export function subtitulo(r: ResumoVigilancia) {
+  const sust = r.prioridades.filter((x) => x.situacao === "sustentada"), at = r.contagem.atencao;
+  if (semHistorico(r)) return "A comparação por bairro começa quando há 6 ciclos anteriores.";
+  if (sust.length) {
+    const nomes = sust.length > 4 ? `${lista(sust.slice(0, 3).map((x) => x.nome))} e outros ${sust.length - 3}` : lista(sust.map((x) => x.nome));
+    return `${nomes} ${sust.length === 1 ? "é a prioridade" : "são a prioridade"} de inspeção neste ciclo.${at ? ` Outros ${bairros(at)} subiram neste ciclo e pedem acompanhamento.` : ""}`;
+  }
+  return at ? `${bairros(at)} ${at === 1 ? "ficou" : "ficaram"} acima do próprio padrão neste ciclo e ${at === 1 ? "pede" : "pedem"} acompanhamento.` : "Nenhum bairro ficou acima do próprio padrão neste ciclo.";
+}
+
+export function ressalvas(r: ResumoVigilancia, hoje: string) {
+  const m = r.municipio, saida: string[] = [];
+  const fora = m.palhetas - m.examinadas;
+  if (fora) {
+    const partes = [[m.recuperadas, "recuperadas"], [m.sem_acesso, "sem acesso"], [m.extraviadas, "extraviadas"], [m.sem_informacao, "sem informação"]]
+      .filter(([v]) => Number(v) > 0).map(([v, t]) => `${inteiro(Number(v))} ${t}`);
+    saida.push(`${inteiro(fora)} de ${inteiro(m.palhetas)} palhetas ficaram fora do cálculo: ${lista(partes)}.`);
+  }
+  if (r.cobertura_anterior !== null && Number(r.cobertura_anterior) - Number(m.cobertura) >= 3) saida.push(`A cobertura caiu de ${n1(Number(r.cobertura_anterior))}% para ${n1(Number(m.cobertura))}%. Parte da queda do IDO pode refletir quais armadilhas foram lidas.`);
+  if (r.contagem.amostra_baixa) saida.push(`${bairros(r.contagem.amostra_baixa)} ${r.contagem.amostra_baixa === 1 ? "não foi classificado" : "não foram classificados"}, por ter menos de 10 palhetas ou histórico curto.`);
+  if (r.contagem.sem_armadilha) saida.push(`${bairros(r.contagem.sem_armadilha)} não ${r.contagem.sem_armadilha === 1 ? "tem" : "têm"} ovitrampa. Ausência de dado não significa ausência de mosquito.`);
+  const dias = Math.round((Date.parse(`${hoje}T00:00:00Z`) - Date.parse(`${r.ciclo.coleta.slice(0, 10)}T00:00:00Z`)) / 86400000);
+  if (r.ciclo.id === r.ultimo_ciclo && dias > 45) saida.push(`Este é o último ciclo com leituras. A coleta prevista foi em ${dataBR(r.ciclo.coleta)}, há ${inteiro(dias)} dias.`);
+  return saida;
+}
