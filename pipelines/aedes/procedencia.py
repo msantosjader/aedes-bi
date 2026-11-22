@@ -12,10 +12,18 @@ from psycopg.types.json import Jsonb
 from .comum import conectar
 
 VERSAO_REGRAS = "4"
+ARQUIVO_VERSAO = Path("/etc/aedes-versao")
 
 
 def versao_codigo() -> str:
-    return os.environ.get("AEDES_VERSAO", "").strip() or "desconhecida"
+    """Usa a versão informada na execução e, sem ela, a gravada na imagem."""
+    informada = os.environ.get("AEDES_VERSAO", "").strip()
+    if informada:
+        return informada
+    try:
+        return ARQUIVO_VERSAO.read_text(encoding="utf-8").strip() or "desconhecida"
+    except OSError:
+        return "desconhecida"
 
 
 def sha256_arquivo(caminho: str | Path) -> str:
@@ -45,7 +53,7 @@ def processamento(fluxo: str, modo: str, ciclo_id: int | None = None, versao_cic
                   insumos: dict | None = None, versao_regras: str = VERSAO_REGRAS):
     """Abre a execução em conexão própria, para a falha ficar salva mesmo com rollback dos dados."""
     if modo != "simulacao" and versao_codigo() == "desconhecida":
-        raise ValueError("Defina AEDES_VERSAO antes de gravar dados reais")
+        raise ValueError("Versão do código desconhecida. Reconstrua a imagem dos workers antes de gravar dados reais")
     with conectar() as c:
         pid = c.execute("""
             INSERT INTO vig.processamento

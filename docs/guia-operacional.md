@@ -168,8 +168,9 @@ O plano, as regras e as tarefas estão em [planejamento de ovitrampas](planejame
 | Publicar indicadores | `python -m aedes.ovt_gold --modo reprocessamento` | `gold.ovt_palheta_ciclo` e `gold.ovt_territorio_ciclo`, depois de validar |
 
 - Os deployments `gevacz-etl/manual` e `gevacz-edl/manual-edl` não têm agendamento e executam o ensaio por padrão.
-- `ovitrampas-gold/horaria-ovitrampas` roda no minuto 20 e republica indicadores e contexto só quando os dados mudam. Ao recriar os workers, defina `AEDES_VERSAO`, ou a publicação falhará mantendo os dados anteriores.
-- A carga real exige autorização explícita, `AEDES_VERSAO` e todas as verificações aprovadas.
+- `ovitrampas-gold/horaria-ovitrampas` roda no minuto 20 e republica indicadores e contexto só quando os dados mudam.
+- A carga real exige autorização explícita e todas as verificações aprovadas.
+- A versão do código fica gravada na imagem dos workers. Um `docker compose up -d` comum não a perde. Ao construir com `AEDES_VERSAO=$(git rev-parse --short HEAD) docker compose build`, ela registra o commit. Sem a variável, registra um identificador do conteúdo do código, no formato `codigo-…`.
 - Faça backup completo do banco antes da primeira carga, porque leituras e histórico não podem ser apagados.
 - Relatórios com dados operacionais ficam em `base/ovitrampas/`, fora do Git.
 - Os schemas `stg`, `org` e `vig` podem conter dados pessoais e não devem ser expostos em painéis abertos.

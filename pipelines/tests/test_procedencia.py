@@ -23,8 +23,18 @@ class TestProcedencia(unittest.TestCase):
     def test_versao_do_codigo(self):
         with patch.dict(os.environ, {"AEDES_VERSAO": " abc123 "}):
             self.assertEqual(procedencia.versao_codigo(), "abc123")
-        with patch.dict(os.environ, {"AEDES_VERSAO": ""}):
+        with patch.dict(os.environ, {"AEDES_VERSAO": ""}), patch.object(procedencia, "ARQUIVO_VERSAO", Path("/nao/existe")):
             self.assertEqual(procedencia.versao_codigo(), "desconhecida")
+
+    def test_versao_gravada_na_imagem(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            arquivo = Path(pasta) / "versao"
+            arquivo.write_text("codigo-abc\n", encoding="utf-8")
+            with patch.object(procedencia, "ARQUIVO_VERSAO", arquivo):
+                with patch.dict(os.environ, {"AEDES_VERSAO": ""}):
+                    self.assertEqual(procedencia.versao_codigo(), "codigo-abc")
+                with patch.dict(os.environ, {"AEDES_VERSAO": "abc123"}):
+                    self.assertEqual(procedencia.versao_codigo(), "abc123")
 
     def _conexao(self):
         conexao = MagicMock()
@@ -53,7 +63,8 @@ class TestProcedencia(unittest.TestCase):
 
     def test_carga_real_exige_versao_do_codigo(self):
         conexao = self._conexao()
-        with patch.dict(os.environ, {"AEDES_VERSAO": ""}), patch.object(procedencia, "conectar", return_value=conexao):
+        with patch.dict(os.environ, {"AEDES_VERSAO": ""}), patch.object(procedencia, "ARQUIVO_VERSAO", Path("/nao/existe")), \
+                patch.object(procedencia, "conectar", return_value=conexao):
             with self.assertRaises(ValueError):
                 with procedencia.processamento("teste", "carga"):
                     self.fail("não deveria iniciar")
