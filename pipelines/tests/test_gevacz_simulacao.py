@@ -1,7 +1,7 @@
 """Consolidação e verificações da simulação, com dados fictícios."""
 import unittest
 import unittest.mock
-from datetime import date
+from datetime import date, datetime
 
 from shapely.geometry import box
 
@@ -115,6 +115,27 @@ class TestPlanejamento(unittest.TestCase):
     def test_contradicao_vira_pendencia_sem_leitura(self):
         _, pendencias = self.planejar(longas=[longa(ovos=91.0, obs="F")])
         self.assertEqual(pendencias[0]["tipo"], "status_sem_palheta_com_ovos")
+
+    def test_pendencia_informa_celulas_da_planilha(self):
+        linha = lei.LinhaLonga("b.xlsx", "CICLO 1", 8, 2026, 2, "II", "CENTRO", "CENTRO 1", "ANA", "7", "ABC2001", date(2026, 2, 12), None, None,
+                               None, "TEC", None, None, 91.0, "F", (8, 15, 16))
+        _, pendencias = self.planejar(longas=[linha])
+        p = pendencias[0]
+        self.assertEqual((p["celula_data"], p["celula_ovos"], p["celula_obs"], p["valor_ovos"], p["valor_obs"]), ("I8", "P8", "Q8", "91", "F"))
+
+    def test_celulas_de_aba_com_tres_colunas_por_ciclo(self):
+        linhas = [["BAIRRO", "AGENTE", "", "QT", "ID. OVT", "", "DATA", "NÚMERO OVOS", "OBS", "DATA", "NÚMERO OVOS", "OBS"],
+                  ["CENTRO", "ANA", "", 7.0, "ABC2001", "", "", "", "", date(2026, 2, 12), 20.0, ""]]
+        r = s.registros_largos(lei.linhas_largas(linhas, "a.xls", "CENTRO", 2026, "II"), REFERENCIAS)[0]
+        c = s.celulas_excel(r)
+        self.assertEqual((c["celula_data"], c["celula_ovos"], c["celula_obs"]), ("J2", "K2", "L2"))
+
+    def test_celulas_quando_colunas_estao_deslocadas(self):
+        linhas = [["BAIRRO", "AGENTE", "", "QT", "ID. OVT", "", "DATA", "NÚMERO OVOS", "OBS"],
+                  ["CENTRO", "ANA", "", 7.0, "ABC2001", "", "", datetime(2026, 1, 29), 201.0]]
+        r = s.registros_largos(lei.linhas_largas(linhas, "a.xls", "CENTRO", 2026, "II"), REFERENCIAS)[0]
+        c = s.celulas_excel(r)
+        self.assertEqual((c["celula_data"], c["celula_ovos"], c["celula_obs"], c["valor_ovos"]), ("H2", "I2", "", 201))
 
     def test_relatorio_nao_tem_nome_de_pessoa(self):
         relatorio, pendencias = self.planejar()

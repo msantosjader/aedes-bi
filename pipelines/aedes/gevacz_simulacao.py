@@ -8,6 +8,8 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
+from openpyxl.utils import get_column_letter
+
 from .ciclos import ler_calendario
 from .comum import conectar
 from .gevacz_cadastro import _bairros_oficiais, resolver_posicoes
@@ -35,6 +37,8 @@ class Registro:
     agente: str
     tecnico: str
     alertas: tuple[str, ...] = ()
+    colunas: tuple[int, int, int] | None = None
+    observacao: str = ""
 
     @property
     def assinatura(self) -> tuple:
@@ -51,7 +55,8 @@ def registros_largos(linhas: list[LinhaLarga], referencias: dict) -> list[Regist
             data = tratar_data(c.data, c.data_texto, referencias.get((linha.ano, c.ciclo)), c.observacao)
             status = tratar_status(c.observacao, c.ovos, c.ovos_texto, bool(c.data or c.data_texto), c.data_texto)
             saida.append(Registro(codigo.codigo, linha.ano, c.ciclo, linha.arquivo, linha.aba, linha.linha, data, status,
-                                  linha.agente, "", (c.alerta,) if c.alerta else ()))
+                                  linha.agente, "", (c.alerta,) if c.alerta else (),
+                                  (c.coluna_data, c.coluna_data + 1, c.coluna_data + 2) if c.coluna_data is not None else None, c.observacao))
     return saida
 
 
@@ -67,7 +72,7 @@ def registros_longos(linhas: list[LinhaLonga], referencias: dict) -> list[Regist
                                "entrega_laboratorio": linha.entrega_laboratorio, "leitura": linha.leitura,
                                "digitacao": linha.digitacao, "envio_ds": linha.envio_ds})
         saida.append(Registro(codigo.codigo, linha.ano, linha.ciclo, linha.arquivo, linha.aba, linha.linha, data, status,
-                              linha.agente, linha.tecnico, tuple(fluxo)))
+                              linha.agente, linha.tecnico, tuple(fluxo), linha.colunas, linha.observacao))
     return saida
 
 
@@ -114,6 +119,18 @@ def periodos_responsavel(registros: list[Registro]) -> int:
     return total
 
 
+def celulas_excel(r: Registro) -> dict:
+    """Endereço e valor das células de data, ovos e observação na planilha original."""
+    data, ovos, observacao = (f"{get_column_letter(c + 1)}{r.linha}" for c in r.colunas) if r.colunas else ("", "", "")
+    if "colunas_deslocadas" in r.alertas:
+        # A data está na coluna de ovos, e os ovos estão na coluna de observação.
+        data, ovos, observacao = ovos, observacao, ""
+    valor_ovos = r.status.n_ovos if r.status.n_ovos is not None else r.status.ovos_original
+    return {"celula_data": data, "valor_data": r.data.original or r.data.texto_original or "",
+            "celula_ovos": ovos, "valor_ovos": "" if valor_ovos is None else valor_ovos,
+            "celula_obs": observacao, "valor_obs": r.observacao}
+
+
 def verificar(valor, esperado) -> dict:
     return {"obtido": valor, "esperado": esperado, "ok": valor == esperado}
 
@@ -144,7 +161,7 @@ def planejar(largas: list[LinhaLarga], longas: list[LinhaLonga], geo: list[Linha
 
     def pendencia(r: Registro, tipo: str, detalhe: str = "") -> None:
         pendencias.append({"tipo": tipo, "codigo": r.codigo, "ano": r.ano, "ciclo": r.ciclo, "arquivo": r.arquivo,
-                           "aba": r.aba, "linha": r.linha, "detalhe": detalhe})
+                           "aba": r.aba, "linha": r.linha, **celulas_excel(r), "detalhe": detalhe})
 
     destinos, situacoes, visitas, classes, regras, alertas = Counter(), Counter(), Counter(), Counter(), Counter(), Counter()
     leituras_ano, palhetas_ano = Counter(), Counter()
@@ -244,7 +261,8 @@ def simular(saida: str | Path | None = None) -> dict:
         pasta = Path(saida)
         (pasta / "simulacao_importacao.json").write_text(json.dumps(relatorio, ensure_ascii=False, indent=2), encoding="utf-8")
         with (pasta / "simulacao_pendencias.csv").open("w", newline="", encoding="utf-8-sig") as f:
-            escritor = csv.DictWriter(f, fieldnames=["tipo", "codigo", "ano", "ciclo", "arquivo", "aba", "linha", "detalhe"])
+            escritor = csv.DictWriter(f, fieldnames=["tipo", "codigo", "ano", "ciclo", "arquivo", "aba", "linha", "celula_data", "valor_data",
+                                                       "celula_ovos", "valor_ovos", "celula_obs", "valor_obs", "detalhe"])
             escritor.writeheader()
             escritor.writerows(sorted(pendencias, key=lambda x: (x["tipo"], x["ano"], x["ciclo"], x["codigo"])))
     return relatorio
