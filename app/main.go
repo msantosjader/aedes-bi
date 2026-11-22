@@ -52,6 +52,7 @@ func main() {
 	}
 	a := &App{db: db, s3: s3, bucket: os.Getenv("S3_BUCKET"), prefect: strings.TrimRight(os.Getenv("PREFECT_API_URL"), "/")}
 	m := http.NewServeMux()
+	a.rotasDemo(m)
 	m.HandleFunc("GET /api/v1/meta", a.meta)
 	m.HandleFunc("GET /api/v1/mapa/{camada}/{data}", a.mapa)
 	m.HandleFunc("GET /api/v1/unidades/{camada}/{data}", a.unidades)
