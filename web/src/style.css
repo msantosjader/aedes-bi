@@ -339,7 +339,7 @@ summary { cursor: pointer; font-weight: 500; }
 .kpi-valor { color: var(--texto); font-size: 26px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .kpi-valor small { color: var(--texto2); font-size: 13px; font-weight: 500; }
 .kpi.principal { border-color: var(--destaque); }
-.kpi.principal .kpi-valor { font-size: 44px; letter-spacing: -.02em; }
+.kpi.principal .kpi-valor { font-size: 44px; letter-spacing: -.02em; } .kpi.principal .kpi-valor small { letter-spacing: 0; }
 .kpi-variacao { color: var(--texto2); font-size: 13px; overflow-wrap: anywhere; }
 .kpi-variacao b { color: var(--texto); font-variant-numeric: tabular-nums; }
 .kpi-variacao i { display: inline-block; width: 1.1em; font-style: normal; text-align: center; }
@@ -441,3 +441,24 @@ table.calor { width: max-content; min-width: 100%; border-collapse: separate; bo
 .calor td { min-width: 22px; height: 19px; padding: 0; } .calor td.baixa { background-image: repeating-linear-gradient(135deg, #40505f88 0 1px, transparent 1px 4px); }
 .calor tr.selecionado th button { color: var(--destaque); font-weight: 700; }
 @media (max-width: 640px) { .ovt-controles { justify-content: flex-start; width: 100%; } .ovt-controles .janelas { width: 100%; } .ovt-controles .janelas button { flex: 1; padding-inline: 3px; } .calor tbody th button { width: 104px; } }
+
+/* Painel de operação */
+.op-alerta { display: flex; gap: 9px; align-items: flex-start; margin: 0; padding: 9px 12px; border-left: 4px solid var(--provisorio); border-radius: 6px; background: var(--aviso-f); color: var(--aviso-t); }
+.op-alerta i { font-style: normal; font-weight: 700; }
+.op-corpo { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 1.8fr); gap: 14px; align-items: stretch; }
+.op-etapas { min-width: 0; } .op-etapas ol { display: grid; gap: 9px; margin: 8px 0 0; padding: 0; list-style: none; }
+.op-etapas li { display: grid; grid-template-columns: minmax(0, 1fr) 62px; gap: 2px 8px; font-size: 13px; }
+.op-etapas .trilho { grid-column: 1 / -1; height: 11px; background: color-mix(in srgb, var(--borda) 45%, transparent); border-radius: 2px; overflow: hidden; }
+.op-etapas .trilho u { display: block; height: 100%; background: color-mix(in srgb, var(--texto2) 62%, var(--superficie)); border-radius: 0 3px 3px 0; }
+.op-etapas li.lenta .trilho u { background: var(--destaque); } .op-etapas li.lenta span { font-weight: 700; } .op-etapas strong { text-align: right; font-variant-numeric: tabular-nums; }
+.op-tabela { min-width: 0; } .op-tabela table { font-variant-numeric: tabular-nums; } .op-tabela th[scope=row] { font-weight: 500; text-align: left; white-space: nowrap; }
+.op-tabela td.n { position: relative; } .op-tabela td.max { font-weight: 700; }
+.op-duas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.op-perdas { display: grid; gap: 7px; margin: 7px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.op-perdas li { display: grid; grid-template-columns: 62px minmax(50px, 1fr) 50px; gap: 1px 8px; align-items: center; } .op-perdas small { grid-column: 2 / -1; font-size: 11px; }
+.op-perdas .trilho { height: 11px; background: color-mix(in srgb, var(--borda) 45%, transparent); border-radius: 2px; overflow: hidden; } .op-perdas u { display: block; height: 100%; background: color-mix(in srgb, var(--texto2) 62%, var(--superficie)); }
+.op-perdas li.lider u { background: var(--destaque); } .op-perdas li.lider b { font-weight: 700; } .op-perdas strong { text-align: right; font-variant-numeric: tabular-nums; }
+.op-serie svg { width: 100%; height: auto; display: block; margin-top: 4px; } .op-serie text { fill: var(--texto2); font-size: 11px; } .op-serie .grade { stroke: var(--borda); }
+.op-serie .l1 { fill: none; stroke: var(--destaque); stroke-width: 2.5; stroke-linejoin: round; } .op-serie .l2 { fill: none; stroke: color-mix(in srgb, var(--texto2) 70%, var(--superficie)); stroke-width: 2; stroke-linejoin: round; }
+.op-serie .rotulo { fill: var(--texto); font-size: 12px; font-weight: 600; } .op-serie .alvo { fill: transparent; } .op-serie .alvo:hover { fill: color-mix(in srgb, var(--destaque) 25%, transparent); }
+@media (max-width: 1000px) { .op-corpo, .op-duas { grid-template-columns: minmax(0, 1fr); } }
