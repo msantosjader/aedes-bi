@@ -208,6 +208,9 @@ def carregar(pasta: str | Path, municipio: str = RECIFE) -> dict:
                         (objeto, sha, len(pacote), ingestao_id))
             _gravar(cur, municipio, ingestao_id, distritos, bairros, camada_distritos.srid, camada_bairros.srid)
             cur.execute("SELECT ref.atualizar_hexagono_distrito(%s)", (municipio,))
+            relacoes = cur.execute("SELECT ref.atualizar_relacoes_bairro(%s)", (municipio,)).fetchone()[0]
+            if relacoes["hexagonos_sem_bairro"] or relacoes["maior_erro"] > 1e-9:
+                raise ValueError(f"Relações com bairros incompletas: {relacoes}")
             resultado = _validar(cur, municipio)
             cur.execute("""UPDATE ops.ingestao SET status='sucesso', linhas_lidas=%s, linhas_gravadas=%s,
                            finalizado_em=now() WHERE id=%s""",

@@ -62,12 +62,12 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 
 ### Relação com o plano de Pernambuco
 
-- As tarefas T30 a T32 estão concluídas, e as migrações deste plano ocupam a faixa `035` a `053`.
+- As tarefas T30 a T32 estão concluídas, e as migrações deste plano ocupam a faixa `035` a `054`.
 - As frentes são independentes. Este plano não depende da T13 nem da carga histórica de Pernambuco (T18 e T19).
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Novas cargas históricas de Pernambuco ou de leituras de ovos exigem pedido explícito.
 
-**Próximo passo:** O44 a O46 e O21, a base visual e o seletor territorial. As cargas O15 e O16 e toda a fase de processamento (O17 a O20 e O42) foram concluídas. A carga histórica de chuva, clima e Compesa está na fila. Migrações novas começam na `054`.
+**Próximo passo:** O45, O46 e O21, a base visual e o seletor territorial. As cargas O15 e O16 e toda a fase de processamento (O17 a O20 e O42) foram concluídas. A carga histórica de chuva, clima e Compesa está na fila. Migrações novas começam na `055`.
 
 ## 4. Regras de dados
 
@@ -617,6 +617,22 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 | Abastecimento | Economias × fração da área no DS |
 | InfoDengue | Não existe por distrito. Mostrar o valor municipal identificado |
 
+### Relação com bairros
+
+A O44 criou `ref.hexagono_bairro` e `ref.area_bairro`. O distrito é obtido do bairro, então bairro e distrito sempre se encaixam.
+
+| Relação | Unidades | Ligações | Em mais de um bairro |
+|---|---:|---:|---:|
+| Hexágono → bairro | 401 hexágonos, 94 bairros | 847 | 221 |
+| Área da Compesa → bairro | 286 áreas, 93 bairros | 686 | 147 |
+
+- As frações somam 1 por hexágono e por área. Elas usam a parte coberta pelos bairros.
+- A soma dos bairros reproduz a fração de cada hexágono em `ref.hexagono_distrito`.
+- As **634.007 economias** de Recife fecham em área, bairro, distrito e município. Cada área entra por economias × fração no município × fração no bairro.
+- A área `TBLD09` não toca nenhum bairro, por 19 m, e usa o mais próximo. A regra aceita até 250 m e registra a origem como `proximo`.
+- O bairro **PAU FERRO** (DS VII, 0.79 km²) não tem área da Compesa e deve aparecer como “sem dado”, nunca como zero.
+- As relações são refeitas ao recarregar o território e ao atualizar as áreas da Compesa.
+
 ## 8. Tarefas
 
 ### Fase 0. Regras
@@ -670,7 +686,7 @@ Decisões, motivos e critério de pronto estão no [racional dos dashboards](rac
 
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
-| O44 | Relacionar hexágonos e áreas da Compesa a bairros e distritos | `feat/relacao-bairros` | Frações somam 1 e totais fecham entre os níveis |
+| O44 | Relacionar hexágonos e áreas da Compesa a bairros e distritos | `feat/relacao-bairros` | Concluída: 401 hexágonos e 286 áreas ligados, frações somam 1 e 634.007 economias fecham entre os níveis |
 | O45 | Servir chuva, temperatura e abastecimento por distrito e bairro | `feat/api-unidade-territorial` | API aceita a unidade e confere com os hexágonos e áreas |
 | O46 | Definir tokens, paletas, escalas e componentes de KPI | `feat/sistema-visual` | Paletas medidas em contraste, daltonismo e cinza |
 | O21 | Criar o seletor de visual: Hexágonos ou Distritos e bairros | `feat/filtro-territorial` | Vale em todos os mapas, com detalhe do distrito para bairro, e mantém a escolha ao recarregar |
