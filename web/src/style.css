@@ -559,3 +559,10 @@ table.calor { table-layout: fixed; width: 100%; min-width: calc(310px + var(--ci
 
 /* Texto só para leitor de tela fica preso à área que rola e não estende a página. */
 .conteudo { position: relative; }
+
+/* Evolução aberta na própria linha do mapa de calor */
+.calor tr.calor-detalhe td { height: auto; padding: 6px; background: var(--fundo); }
+.calor-detalhe td > div { position: sticky; left: 6px; width: min(100%, calc(100vw - 60px)); }
+.calor-detalhe .cartao { border: 1px solid var(--borda); box-shadow: none; }
+.calor-detalhe .fechar { position: absolute; z-index: 2; top: 8px; right: 8px; width: 32px; min-height: 32px; padding: 0; font-size: 18px; }
+.calor-detalhe h2 { padding-right: 40px; } .calor tbody th button span { display: inline-block; width: 12px; color: var(--texto2); }
