@@ -39,6 +39,7 @@ Atualizado em 22/11/2026, ao fim da execução autônoma.
 | Na malha, a tela usa a visão ampla de Recife | Distrito aberto é limpo ao entrar na malha |
 | Contexto considera o período antes do ciclo | Três janelas fixas: exposição, 14 dias antes e 15 a 28 dias antes |
 | A janela não é filtro global | Ela muda o contexto, e não o IDO |
+| Fechar ciclo alimentará os dados oficiais | Depois do login, o fechamento publica as contagens em `vig` e `gold` e atualiza os painéis. Nos primeiros 2 ou 3 ciclos, a planilha segue em paralelo para conferência. Até lá, os registros ficam em `demo` |
 | Login e perfis ficam para depois | Operação é demonstrada sem login, só em ambiente local e com dados isolados |
 | App de campo leve | Pensado para 3G com sinal oscilante e funcionamento offline |
 | Implantação nos 8 DS juntos | Com planilha em paralelo por 2 ou 3 ciclos |
