@@ -89,7 +89,7 @@ Hoje a API não tem autenticação. Em um endereço público, qualquer pessoa po
 |---|---|---|
 | **Administrador** | Responsável pelo sistema | Tudo, inclusive dados, importação, processamento e outros administradores |
 | **Gestor** | Coordenação da GEVACZ | Abre, fecha e reabre ciclos, confere leituras, define o prazo das EDLs, exporta e gerencia usuários, exceto administradores |
-| **Analista** | Análise e apoio à gestão | Vê todos os painéis, pontos, ocorrências e andamento, e exporta. Não altera a operação |
+| **Analista** | Análise e apoio à gestão | Vê todos os painéis, pontos, ocorrências e andamento da cidade, e digita fichas em papel. Não abre ou fecha ciclos nem resolve pendências |
 | **Supervisor** | Supervisão de distrito | Acompanha e resolve pendências do seu distrito |
 | **Laboratório** | Laboratoristas | Recebimento, contagem e devoluções |
 | **Agente** | Equipe de campo | App de campo, com a rota dos seus bairros |
@@ -109,6 +109,7 @@ Hoje a API não tem autenticação. Em um endereço público, qualquer pessoa po
 | Pendências | Sim | Sim | Leitura | Seu DS | Não | Não | Não |
 | Manutenção EDL | Sim | Sim | Leitura | Seu DS | Não | Registra visita | Não |
 | App de campo | Sim | Sim | Não | Sim | Não | Sim | Não |
+| Digitar fichas em papel | Sim | Sim | Sim | Sim | Não | Sem contagem | Não |
 | Usuários | Todos | Exceto Admin | Não | Não | Não | Não | Não |
 | Dados, importação e processamento | Sim | Não | Não | Não | Não | Não | Não |
 

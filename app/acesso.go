@@ -43,12 +43,12 @@ var perfisDemo = [][2]string{{"administrador", "Administrador"}, {"gestor", "Ges
 
 // capacidadesPerfil é a matriz de docs/proposta-login-perfis.md. Quem não está aqui não acessa.
 var capacidadesPerfil = map[string][]string{
-	"administrador": {"paineis", "pontos", "ocorrencias", "operacao_ver", "ciclos", "laboratorio", "conferencia", "conferencia_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "config", "sistema_ver"},
-	"gestor":        {"paineis", "pontos", "ocorrencias", "operacao_ver", "ciclos", "laboratorio", "conferencia", "conferencia_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "config"},
-	"analista":      {"paineis", "pontos", "ocorrencias", "operacao_ver", "conferencia_ver", "pendencias_ver", "edl_ver"},
-	"supervisor":    {"paineis", "pontos", "ocorrencias", "operacao_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo"},
+	"administrador": {"paineis", "pontos", "ocorrencias", "operacao_ver", "ciclos", "laboratorio", "conferencia", "conferencia_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "config", "sistema_ver", "digitar", "digitar_ovos"},
+	"gestor":        {"paineis", "pontos", "ocorrencias", "operacao_ver", "ciclos", "laboratorio", "conferencia", "conferencia_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "config", "digitar", "digitar_ovos"},
+	"analista":      {"paineis", "pontos", "ocorrencias", "operacao_ver", "conferencia_ver", "pendencias_ver", "edl_ver", "digitar", "digitar_ovos"},
+	"supervisor":    {"paineis", "pontos", "ocorrencias", "operacao_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "digitar", "digitar_ovos"},
 	"laboratorio":   {"paineis", "operacao_ver", "laboratorio"},
-	"agente":        {"campo"},
+	"agente":        {"campo", "digitar"},
 	"consulta":      {"paineis"},
 }
 
@@ -177,7 +177,7 @@ func regraDemo(metodo, resto string) []string {
 	case partes[0] == "palhetas" && len(partes) == 3 && partes[2] == "eventos" && leitura:
 		return []string{"operacao_ver"}
 	case partes[0] == "ciclos" && len(partes) >= 3 && partes[2] == "palhetas" && leitura:
-		return []string{"operacao_ver"}
+		return []string{"operacao_ver", "digitar"}
 	case partes[0] == "ciclos" && len(partes) >= 3 && (partes[2] == "bairros" || partes[2] == "rota") && leitura:
 		return []string{"campo"}
 	case partes[0] == "ciclos" && !leitura:
@@ -216,10 +216,12 @@ func permitido(s *sessaoAtual, regras []string) bool {
 // permiteEvento confere o tipo de registro, porque a rota de eventos recebe todos os tipos.
 func permiteEvento(s *sessaoAtual, tipo string) bool {
 	switch tipo {
-	case "visita", "edl_visita":
+	case "visita":
+		return permitido(s, []string{"campo", "pendencias", "digitar"})
+	case "edl_visita":
 		return permitido(s, []string{"campo", "pendencias"})
 	case "etapa", "leitura":
-		return permitido(s, []string{"laboratorio"})
+		return permitido(s, []string{"laboratorio", "digitar_ovos"})
 	case "devolucao":
 		return permitido(s, []string{"conferencia"})
 	}

@@ -1,4 +1,4 @@
-const novoId = () => crypto.randomUUID?.() ?? "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))).toString(16));
+export const novoId = () => crypto.randomUUID?.() ?? "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))).toString(16));
 
 export async function chamar<T>(url: string, corpo?: unknown): Promise<T> {
   const r = await fetch(`/api/v1/demo${url}`, corpo === undefined ? undefined : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
@@ -8,12 +8,12 @@ export async function chamar<T>(url: string, corpo?: unknown): Promise<T> {
   return j;
 }
 
-export type NovoEvento = { palheta_id: number; tipo: string; dados: Record<string, unknown>; ocorrido_em?: string };
+export type NovoEvento = { id?: string; palheta_id: number; tipo: string; dados: Record<string, unknown>; ocorrido_em?: string };
 
 /** Envia em lotes. Cada evento tem identificador próprio, então repetir não duplica. */
 export async function enviar(eventos: NovoEvento[]) {
   for (let i = 0; i < eventos.length; i += 150) {
-    const lote = eventos.slice(i, i + 150).map((e) => ({ ...e, id: novoId(), ocorrido_em: e.ocorrido_em ?? new Date().toISOString() }));
+    const lote = eventos.slice(i, i + 150).map((e) => ({ ...e, id: e.id ?? novoId(), ocorrido_em: e.ocorrido_em ?? new Date().toISOString() }));
     const r = await chamar<{ resultados: { status: string; motivo?: string }[] }>("/eventos", { eventos: lote });
     const falha = r.resultados.find((x) => x.status === "rejeitado" || x.status === "erro");
     if (falha) throw new Error(falha.motivo ?? "Registro não aceito.");

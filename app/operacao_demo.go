@@ -82,6 +82,16 @@ func validarEvento(e eventoDemo, agora time.Time) error {
 				return errors.New("destino da recuperada inválido")
 			}
 		}
+		if v, ok := e.Dados["origem"]; ok && v != "ficha_papel" {
+			return errors.New("origem inválida")
+		}
+		for _, k := range []string{"agente", "matricula", "endereco_novo"} {
+			if v, ok := e.Dados[k]; ok {
+				if t, texto := v.(string); !texto || len(t) > 240 {
+					return errors.New("campo da ficha inválido")
+				}
+			}
+		}
 	case "leitura":
 		v, ok := e.Dados["ovos"].(float64)
 		if !ok || v < 0 || v > 100000 || v != float64(int(v)) {
