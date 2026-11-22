@@ -65,7 +65,7 @@ Os scripts avulsos, as listas de pendências e um backup do schema provisório e
 - O cruzamento da O19 usa os dados de Recife já publicados. Períodos sem chuva, clima ou abastecimento ficam identificados, sem estimativa.
 - Nenhuma carga de Pernambuco ou de leituras de ovos deve começar sem pedido explícito.
 
-**Próximo passo:** O40, subir os arquivos históricos da GEVACZ para o object storage. A estrutura (O04 a O09, O38 e O39) está concluída.
+**Próximo passo:** O10, implementar os leitores e a normalização de IDs e coordenadas a partir do RustFS. A estrutura e os originais (O04 a O09 e O38 a O40) estão concluídos.
 
 ## 4. Regras de dados
 
@@ -270,6 +270,26 @@ Todo dado responde de onde veio e o que foi feito com ele:
 - **Tratamento:** regra, versão da regra, confiança e, se houver, decisão manual.
 - **Processamento:** `vig.processamento` guarda execução do Prefect, versão do código, regras, insumos, totais, status e ciclo. Cada linha `gold` aponta para esse registro.
 
+### Arquivos originais
+
+Os originais da GEVACZ ficam em `bronze/gevacz/originais/`, identificados pelo hash do conteúdo. O manifesto fica em `bronze/gevacz/manifestos/`, e cada caminho original está em `stg.gevacz_arquivo`.
+
+| Item | Resultado |
+|---|---:|
+| Arquivos registrados | 961 |
+| Conteúdos únicos no object storage | 709 (53 MB) |
+| Temporários ignorados (`.lock`, `~$`, `log`) | 31 |
+
+- O envio é bloqueado se o bucket tiver política ou ACL pública.
+- Um objeto existente nunca é sobrescrito por conteúdo diferente.
+- Cada objeto é relido e conferido pelo SHA-256.
+- O comando simula por padrão e só grava com `--enviar`:
+
+```bash
+AEDES_VERSAO=$(git rev-parse --short HEAD) docker compose run --rm --no-deps \
+  -v "$PWD/base/gevacz:/dados:ro" worker-ingest python -m aedes.gevacz_bronze /dados --enviar
+```
+
 ### ETL automático
 
 O pipeline decide sozinho o destino de cada registro, sem script manual:
@@ -361,7 +381,7 @@ A carga é idempotente e reaproveita o original quando o conteúdo não mudou. `
 
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|
-| O40 | **Subir os arquivos históricos da GEVACZ para o object storage** | `feat/gevacz-bronze` | Planilhas, shapefiles e PDFs no RustFS, em área privada, com manifesto e hash, sem arquivos temporários |
+| O40 | **Subir os arquivos históricos da GEVACZ para o object storage** | `feat/gevacz-bronze` | Concluída: 961 arquivos e 709 conteúdos únicos, em área privada, com manifesto, hash e releitura |
 | O10 | Implementar leitores e normalização de IDs e coordenadas | `feat/gevacz-leitores` | Leem do RustFS, com testes de formatos, graus e de-para |
 | O11 | Implementar a correção de datas | `feat/gevacz-datas` | Resultado confere com a seção 4, com original preservado |
 | O12 | Implementar o mapeamento de status | `feat/gevacz-status` | Todo status tem destino ou pendência |
