@@ -34,7 +34,7 @@ export function conclusao(r: RespUnidades, lista: Unidade[]) {
   const comparar = (dif: number, un: string) => Math.abs(dif) < 0.05 ? "igual a Recife" : `${fx(Math.abs(dif))} ${un} ${dif > 0 ? "acima" : "abaixo"} de Recife`;
   if (r.camada === "chuva") return `${inicio}${nome} ${verbo} a maior chuva: ${fx(v)} mm em ${r.dias} dias, ${comparar(v - m, "mm")}.`;
   if (r.camada === "temperatura") return `${inicio}${nome} ${verbo} a maior temperatura média: ${fx(v)} °C, ${comparar(v - m, "°C")}.`;
-  const falta = plural || pior.pct_com_falta === null || pior.pct_com_falta === undefined ? "" : ` ${num(pior.pct_com_falta, 0)}% das economias tiveram ao menos um dia sem água.`;
+  const falta = plural || pior.pct_com_falta === null || pior.pct_com_falta === undefined ? "" : ` ${num(pior.pct_com_falta, 0)}% das unidades atendidas tiveram ao menos um dia sem água.`;
   return `${nome} ${plural ? "tiveram" : "teve"} menos água programada: ${fx(v)} h/dia, contra ${fx(m)} h/dia em Recife.${falta}`;
 }
 

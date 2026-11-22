@@ -487,7 +487,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
   const criticas = niveis.find((n) => n.nivel === 4)?.areas ?? 0;
   const periodoAbast = `nos últimos ${periodo} dias`;
   const manchete = camada === "abastecimento"
-    ? { valor: resp?.areas ? `${num(emRisco.reduce((t, n) => t + n.areas, 0), 0)} de ${num(resp.areas, 0)}` : "—", rotulo: "áreas com tendência a estocar água", apoio: resp?.areas ? `${num(emRisco.reduce((t, n) => t + Number(n.pct), 0))}% das economias · ${num(criticas, 0)} com 3+ dias seguidos sem água · ${periodoAbast}` : "sem calendário publicado neste período" }
+    ? { valor: resp?.areas ? `${num(emRisco.reduce((t, n) => t + n.areas, 0), 0)} de ${num(resp.areas, 0)}` : "—", rotulo: "áreas com tendência a estocar água", apoio: resp?.areas ? `${num(emRisco.reduce((t, n) => t + Number(n.pct), 0))}% das unidades atendidas · ${num(criticas, 0)} com 3+ dias seguidos sem água · ${periodoAbast}` : "sem calendário publicado neste período" }
     : camada === "chuva"
       ? { valor: chuvaPeriodo == null ? "—" : `${num(chuvaPeriodo)} mm`, rotulo: `de chuva acumulada em ${periodo} dias`, apoio: dia ? intervalo(dia, periodo) : "" }
       : { valor: tempPeriodo == null ? "—" : `${num(tempPeriodo)} °C`, rotulo: `de média em ${periodo} dias`, apoio: dia ? intervalo(dia, periodo) : "" };
@@ -557,7 +557,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
             const n = niveis.find((x) => x.nivel === i);
             return <li key={i}><i style={{ background: NIVEIS[i].cor }} /><span title={NIVEIS[i].regra}><b>{NIVEIS[i].nome}</b><small>{NIVEIS[i].regra}</small></span><em><u style={{ width: `${Number(n?.pct ?? 0)}%`, background: NIVEIS[i].cor }} /></em><strong>{num(n?.pct ?? 0)}%</strong><small>{num(n?.areas ?? 0, 0)} áreas</small></li>;
           })}</ul>
-          <p class="sub">% das economias. A relação com criadouros é uma hipótese e ainda precisa ser validada com as ovitrampas.</p>
+          <p class="sub">% das unidades atendidas (economias cadastradas pela Compesa, como casas, apartamentos e estabelecimentos). A relação com criadouros é uma hipótese e ainda precisa ser validada com as ovitrampas.</p>
         </section>}
         {modoUnidades && <PainelUnidades r={respUni} distrito={distrito} destaque={destaque} carregando={carregandoUni}
           onAbrir={(u) => setDistrito({ id: u.id, nome: u.nome })} onVoltar={() => setDistrito(null)} onDestacar={destacarUnidade} />}
