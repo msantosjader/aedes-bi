@@ -7,6 +7,10 @@ const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const diaSemana = (s: string) => SEMANA[new Date(`${s.slice(0, 10)}T12:00:00Z`).getUTCDay()];
 const faixaChuva = (mm: number | null) => mm === null || mm <= 0 ? "sem" : mm < 5 ? "baixa" : mm < 20 ? "media" : "alta";
 
+function Gota({ tamanho = 22 }: { tamanho?: number }) {
+  return <svg width={tamanho} height={tamanho} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3C9.4 6.8 5.5 10.6 5.5 14.2a6.5 6.5 0 0 0 13 0C18.5 10.6 14.6 6.8 12 3Z"/><path d="M8.5 15.2c.2 1.5 1.3 2.5 2.8 2.8"/></svg>;
+}
+
 /** Panorama para preparar a equipe. Informa as condições, sem afirmar efeito sobre os ovos. */
 export default function Preparo() {
   const [d, setD] = useState<Dados | null>(null), [erro, setErro] = useState(false);
@@ -20,9 +24,10 @@ export default function Preparo() {
     <details class="preparo-detalhes" open>
       <summary><span><b>Clima e abastecimento para preparar a equipe</b><small>Últimos 7 dias: {num(chuvaObservada, 1)} mm de chuva observada ({d.chuva_observada.length} de 7 dias com dados). Próximos 7 dias: {num(chuva, 1)} mm previstos{d.agua.pct_hoje === null ? "." : `; hoje, ${num(d.agua.pct_hoje, 0)}% das economias têm interrupção programada.`}</small></span></summary>
       <div class="preparo-corpo">
+      <div class="preparo-clima-titulos"><h3 id="preparo-prev-title">Previsão para os próximos 7 dias</h3><h3 id="preparo-observado-title">Chuva observada</h3></div>
       <div class="preparo-clima">
-        <section aria-labelledby="preparo-prev-title"><h3 id="preparo-prev-title">Previsão para os próximos 7 dias</h3><ol class="preparo-dias">{d.clima.map((x) => <li key={x.data} class={`chuva-${faixaChuva(x.chuva)}`}><b>{diaSemana(x.data)}</b><small>{dataBR(x.data).slice(0, 5)}</small><strong>{num(x.chuva, 1)} mm</strong><span>{num(x.tmin, 0)}° a {num(x.tmax, 0)}°</span><small>{num(x.umidade, 0)}% umid.</small></li>)}</ol><p class="preparo-legenda">Chuva por dia: <i class="chuva-legenda chuva-baixa" /> até 5 mm · <i class="chuva-legenda chuva-media" /> 5 a 20 mm · <i class="chuva-legenda chuva-alta" /> acima de 20 mm</p></section>
-        <section class="preparo-observado" aria-labelledby="preparo-observado-title"><div><h3 id="preparo-observado-title">Chuva observada</h3><small>Acumulado dos últimos 7 dias</small></div><strong>{d.chuva_observada.length ? num(chuvaObservada, 1) : "—"} <small>mm</small></strong><small>{d.chuva_observada.length} de 7 dias com dados{d.chuva_observada.length < 7 ? " · acumulado incompleto" : ""}</small></section>
+        <section class="preparo-previsao" aria-labelledby="preparo-prev-title"><ol class="preparo-dias">{d.clima.map((x) => <li key={x.data} class={`chuva-${faixaChuva(x.chuva)}`}><b>{diaSemana(x.data)}</b><small>{dataBR(x.data).slice(0, 5)}</small><span class="preparo-icone-chuva"><Gota tamanho={27} /></span><strong>{x.chuva === null ? "—" : num(x.chuva, 1)} <small>mm</small></strong><span class="preparo-temp" aria-label={`Mínima ${num(x.tmin, 0)} e máxima ${num(x.tmax, 0)} graus`}>{num(x.tmin, 0)}° <span> / </span> {num(x.tmax, 0)}°</span><small class="preparo-umidade"><Gota tamanho={13} /> {num(x.umidade, 0)}% umidade</small></li>)}</ol><p class="preparo-legenda">Volume de chuva previsto por dia. As cores indicam o volume: <i class="chuva-legenda chuva-baixa" /> menos de 5 mm · <i class="chuva-legenda chuva-media" /> 5 a menos de 20 mm · <i class="chuva-legenda chuva-alta" /> 20 mm ou mais.</p></section>
+        <section class="preparo-observado" aria-labelledby="preparo-observado-title"><span class="preparo-icone-observado"><Gota tamanho={28} /></span><small>Acumulado dos últimos 7 dias</small><strong>{d.chuva_observada.length ? num(chuvaObservada, 1) : "—"} <small>mm</small></strong><small>{d.chuva_observada.length} de 7 dias com dados{d.chuva_observada.length < 7 ? " · acumulado incompleto" : ""}</small></section>
       </div>
       <section class="preparo-agua-resumo" aria-label="Abastecimento programado hoje"><div><h3>Abastecimento programado hoje</h3><p>{d.agua.pct_hoje === null ? "Calendário indisponível para hoje." : Number(d.agua.pct_hoje) > 0 ? `Há locais sem água programada hoje: ${num(d.agua.pct_hoje, 0)}% das economias com calendário disponível.` : "Não há economias sem água no calendário disponível para hoje."}</p><small>Calendário da Compesa; a situação real pode ser diferente.</small></div><a href="#abastecimento">Ver mapa de abastecimento <span aria-hidden="true">→</span></a></section>
       </div>
