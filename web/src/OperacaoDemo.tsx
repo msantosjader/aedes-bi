@@ -345,7 +345,7 @@ const TITULOS: Record<TelaOperacao, string> = { painel: "Painel", rotas: "Rotas"
 
 /** Telas de trabalho da demonstração. Usam dados fictícios e não alimentam os painéis. */
 const INTERVALO_PAINEL = 30000;
-const ABAS_PAINEL: [TelaOperacao, string, string[]][] = [["painel", "Andamento", ["operacao_ver"]], ["pendencias", "Pendências", ["pendencias", "pendencias_ver"]], ["ciclos", "Ciclos", ["ciclos"]], ["rotas", "Rotas", ["rotas", "rotas_ver"]]];
+const ABAS_PAINEL: [TelaOperacao, string, string[]][] = [["painel", "Andamento", ["operacao_ver"]], ["pendencias", "Pendências", ["pendencias", "pendencias_ver"]], ["ciclos", "Ciclos", ["ciclos"]], ["rotas", "Rotas", ["rotas", "rotas_ver"]], ["manutencao", "Manutenção EDL", ["edl", "edl_ver"]]];
 const ABAS_APOIO: [TelaOperacao, string, string[]][] = [["digitar", "Digitar fichas", ["digitar"]], ["apoio", "Recebimento", ["apoio"]]];
 const ABAS_LAB: [TelaOperacao, string, string[]][] = [["recebimento", "Recebimento", ["laboratorio"]], ["laboratorio", "Contagem", ["laboratorio"]], ["conferencia", "Conferência", ["conferencia", "conferencia_ver"]]];
 

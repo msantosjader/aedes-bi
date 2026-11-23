@@ -344,7 +344,9 @@ A palheta aponta para a instalação da ovitrampa. Cada visita de EDL pertence a
 - Local sem bairro usa o polígono que contém o ponto. Assim, uma correção não tira palhetas dos indicadores.
 - O código da armadilha continua o mesmo nos dois casos.
 - Se a data exata da mudança for desconhecida, registra-se o ciclo e a precisão da data.
-- O banco impede alterar ou apagar versões e instalações. Os registros passam por `vig.corrigir_local` e `vig.mudar_local_armadilha`.
+- O banco preserva versões de local e instalações anteriores. A tela **Gerenciar cadastro** permite corrigir a data de início de uma instalação aberta, com motivo e registro do valor anterior. Correções de endereço e mudanças físicas continuam usando as funções de local.
+- Em **Operação → Gerenciar cadastro**, Pessoas, Ovitrampas e EDLs ficam em abas. Para ovitrampas e EDLs, a data principal é a de ativação, quando o ponto começou a operar. A data da instalação física é opcional no formulário. Ao trocar endereço ou coordenadas já registrados, o formulário pede a data da mudança. Marque a opção de correção se o ponto sempre esteve no mesmo lugar.
+- Inativar retira o ponto da lista ativa e mantém leituras e visitas no histórico. Em EDLs, a tela também permite corrigir a quantidade atual de equipamentos sem registrar uma visita.
 - `vig.local_da_armadilha` devolve o local de uma armadilha em uma data, sempre com a versão corrigida mais recente.
 - As EDLs usam as mesmas tabelas versionadas de local; a visita registra o ponto e, quando conhecido, a instalação vigente.
 

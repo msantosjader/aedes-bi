@@ -418,7 +418,10 @@ func (a *App) demoAbrir(w http.ResponseWriter, r *http.Request) {
 		erro(w, 409, "só ciclo planejado pode ser aberto")
 		return
 	}
-	if _, err = tx.Exec(ctx, `INSERT INTO demo.palheta (ciclo_id, armadilha_id) SELECT $1, id FROM demo.armadilha WHERE vig_armadilha_id IS NOT NULL ON CONFLICT DO NOTHING`, id); err != nil {
+	if _, err = tx.Exec(ctx, `INSERT INTO demo.palheta (ciclo_id, armadilha_id)
+	  SELECT c.id, a.id FROM demo.armadilha a JOIN vig.armadilha v ON v.id = a.vig_armadilha_id
+	  JOIN demo.ciclo c ON c.id = $1
+	  WHERE v.ativa AND (v.ativado_em IS NULL OR v.ativado_em <= c.instalacao) ON CONFLICT DO NOTHING`, id); err != nil {
 		erroDB(w, err)
 		return
 	}

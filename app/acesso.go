@@ -146,6 +146,8 @@ func regraRota(metodo, caminho string) []string {
 		return regraDemo(metodo, strings.TrimPrefix(caminho, "/api/v1/demo/"))
 	case caminho == "/api/v1/pessoas" || strings.HasPrefix(caminho, "/api/v1/pessoas/"):
 		return []string{"pessoas"}
+	case strings.HasPrefix(caminho, "/api/v1/cadastro-pontos/"):
+		return []string{"sistema_real"}
 	case strings.HasPrefix(caminho, "/api/v1/dados/") || strings.HasPrefix(caminho, "/api/v1/objetos"):
 		return []string{"sistema_real"}
 	case caminho == "/api/v1/configuracoes" && leitura:
