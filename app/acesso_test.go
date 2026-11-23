@@ -33,6 +33,35 @@ func TestRotaAcessosExigeAdministradorReal(t *testing.T) {
 	}
 }
 
+func TestFerramentasExigemAdministradorReal(t *testing.T) {
+	real := &sessaoAtual{Perfil: "administrador", AdminReal: true}
+	demo := &sessaoAtual{Perfil: "administrador"}
+	for _, c := range [][2]string{{"GET", "/sistema/prefect/"}, {"POST", "/sistema/prefect/api/flow_runs/filter"}, {"GET", "/sistema/spark/"}} {
+		regra := regraRota(c[0], c[1])
+		if !permitido(real, regra) || permitido(demo, regra) {
+			t.Errorf("%s %s com regra errada: %v", c[0], c[1], regra)
+		}
+	}
+}
+
+func TestCaminhosDasFerramentas(t *testing.T) {
+	for e, s := range map[string]string{"/sistema/prefect/": "/sistema/prefect/", "/sistema/prefect/api/health": "/api/health", "/sistema/prefect/apiario": "/sistema/prefect/apiario"} {
+		if g := caminhoPrefect(e); g != s {
+			t.Errorf("prefect %s: %s", e, g)
+		}
+	}
+	for e, s := range map[string]string{"/sistema/spark": "/", "/sistema/spark/": "/", "/sistema/spark/history/a/jobs/": "/history/a/jobs/"} {
+		if g := caminhoSpark(e); g != s {
+			t.Errorf("spark %s: %s", e, g)
+		}
+	}
+	for e, s := range map[string]string{"/history/a/": "/sistema/spark/history/a/", "/sistema/spark/x": "/sistema/spark/x", "http://spark-history:18080/y?z=1": "/sistema/spark/y?z=1", "https://exemplo.com/a": "https://exemplo.com/a"} {
+		if g := localDentroDoPrefixo(e, prefixoSpark, "spark-history:18080"); g != s {
+			t.Errorf("local %s: %s", e, g)
+		}
+	}
+}
+
 func TestRequisicaoLocal(t *testing.T) {
 	r := httptest.NewRequest("GET", "http://localhost:8080/", nil)
 	if !requisicaoLocal(r) {

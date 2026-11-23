@@ -55,6 +55,7 @@ func main() {
 	m := http.NewServeMux()
 	a.garantirAdmin(ctx)
 	a.rotasAcesso(m)
+	a.rotasSistema(m)
 	a.rotasPessoas(m)
 	a.rotasCadastroPontos(m)
 	a.rotasAgentes(m)

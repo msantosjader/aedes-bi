@@ -20,7 +20,7 @@ DIST_MIN_M = 50
 
 def sessao(nome: str = "aedes-chuva"):
     from pyspark.sql import SparkSession
-    return (SparkSession.builder.appName(nome)
+    construtor = (SparkSession.builder.appName(nome)
             .master(os.environ.get("SPARK_MASTER", "local[4]"))
             .config("spark.driver.memory", os.environ.get("SPARK_DRIVER_MEMORY", "3g"))
             .config("spark.sql.shuffle.partitions", os.environ.get("SPARK_SHUFFLE_PARTITIONS", "8"))
@@ -33,8 +33,13 @@ def sessao(nome: str = "aedes-chuva"):
             .config("spark.hadoop.fs.s3a.path.style.access", "true")
             .config("spark.hadoop.fs.s3a.connection.ssl.enabled", "false")
             .config("spark.hadoop.fs.s3a.endpoint.region", "us-east-1")
-            .config("spark.hadoop.fs.s3a.committer.name", "magic")
-            .getOrCreate())
+            .config("spark.hadoop.fs.s3a.committer.name", "magic"))
+    eventos = os.environ.get("SPARK_EVENTOS_DIR")
+    if eventos and os.access(eventos, os.W_OK):  # Alimenta o histórico mostrado na Administração.
+        construtor = (construtor.config("spark.eventLog.enabled", "true")
+                      .config("spark.eventLog.dir", f"file:{eventos}")
+                      .config("spark.eventLog.compress", "true"))
+    return construtor.getOrCreate()
 
 
 def _jdbc() -> tuple[str, dict]:

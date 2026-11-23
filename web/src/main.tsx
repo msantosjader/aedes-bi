@@ -26,6 +26,8 @@ const Arquivos = lazy(() => import("./Arquivos"));
 const Processamento = lazy(() => import("./Processamento"));
 const Qualidade = lazy(() => import("./Qualidade"));
 const Acessos = lazy(() => import("./Acessos"));
+const Prefect = lazy(() => import("./FerramentaSistema").then((m) => ({ default: m.Prefect })));
+const PySpark = lazy(() => import("./FerramentaSistema").then((m) => ({ default: m.PySpark })));
 const Pessoas = lazy(() => import("./Pessoas"));
 const Relacoes = lazy(() => import("./Relacoes"));
 const CadastroPontos = lazy(() => import("./CadastroPontos"));
@@ -35,7 +37,7 @@ const Ajuda = lazy(() => import("./Ajuda"));
 const ANALISE = [["visao", "Visão geral"], ["ovitrampas", "Ovitrampas"], ["edls", "EDLs"], ["operacao", "Fluxo"], ["clima", "Clima"], ["abastecimento", "Abastecimento"], ["infodengue", "InfoDengue"], ["relacoes", "Relações"]] as const;
 const PAINEIS = ANALISE.slice(1);
 const GRUPOS_MENU = [["Vigilância", PAINEIS.slice(0, 3)], ["Contexto", PAINEIS.slice(3)]] as const;
-const ADMIN = [["importar", "Importar", Importar], ["dados", "Dados", Dados], ["arquivos", "Arquivos", Arquivos], ["processamento", "Processamento", Processamento], ["qualidade", "Qualidade", Qualidade], ["acessos", "Acessos", Acessos]] as const;
+const ADMIN = [["importar", "Importar", Importar], ["dados", "Dados", Dados], ["arquivos", "Arquivos", Arquivos], ["processamento", "Processamento", Processamento], ["prefect", "Prefect", Prefect], ["pyspark", "PySpark", PySpark], ["qualidade", "Qualidade", Qualidade], ["acessos", "Acessos", Acessos]] as const;
 const CADASTROS = [["pessoas", "Pessoas"], ["cadastro-ovt", "Ovitrampas"], ["cadastro-edl", "EDLs"]] as const;
 const TRABALHO = [["painel", "Painel"], ["ciclos", "Ciclos"], ["rotas", "Rotas"], ["digitar", "Apoio"], ["apoio", "Recebimento"], ["recebimento", "Recebimento"], ["laboratorio", "Laboratório"], ["conferencia", "Conferência"], ["pendencias", "Pendências"], ["manutencao", "Manutenção EDL"]] as const;
 const SECOES_PAINEL = ["painel", "pendencias", "ciclos", "rotas", "manutencao"];
@@ -48,7 +50,7 @@ const lerAba = () => {
   return VALIDAS.includes(h) ? h : "visao";
 };
 
-const CAP_TELA: Record<string, string[]> = { painel: ["operacao_ver"], ciclos: ["ciclos"], rotas: ["rotas", "rotas_ver"], digitar: ["digitar"], apoio: ["apoio"], recebimento: ["laboratorio"], laboratorio: ["laboratorio", "conferencia", "conferencia_ver"], conferencia: ["conferencia", "conferencia_ver"], pendencias: ["pendencias", "pendencias_ver"], manutencao: ["edl", "edl_ver"], administracao: ["sistema_ver"], cadastro: ["pessoas", "sistema_real"], pessoas: ["pessoas"], acessos: ["sistema_real"], "cadastro-ovt": ["sistema_real"], "cadastro-edl": ["sistema_real"], importar: ["sistema_ver"], dados: ["sistema_real"], arquivos: ["sistema_real"], processamento: ["sistema_ver"], qualidade: ["sistema_ver"] };
+const CAP_TELA: Record<string, string[]> = { painel: ["operacao_ver"], ciclos: ["ciclos"], rotas: ["rotas", "rotas_ver"], digitar: ["digitar"], apoio: ["apoio"], recebimento: ["laboratorio"], laboratorio: ["laboratorio", "conferencia", "conferencia_ver"], conferencia: ["conferencia", "conferencia_ver"], pendencias: ["pendencias", "pendencias_ver"], manutencao: ["edl", "edl_ver"], administracao: ["sistema_ver"], cadastro: ["pessoas", "sistema_real"], pessoas: ["pessoas"], acessos: ["sistema_real"], prefect: ["sistema_real"], pyspark: ["sistema_real"], "cadastro-ovt": ["sistema_real"], "cadastro-edl": ["sistema_real"], importar: ["sistema_ver"], dados: ["sistema_real"], arquivos: ["sistema_real"], processamento: ["sistema_ver"], qualidade: ["sistema_ver"] };
 const podeTela = (k: string) => k === "ajuda" || pode(...(CAP_TELA[k] ?? ["paineis"]));
 const primeiraTela = () => VALIDAS.find(podeTela) ?? "visao";
 

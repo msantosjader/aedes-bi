@@ -27,6 +27,7 @@ x-pipeline: &pipeline
     PREFECT_API_URL: http://prefect-server:4200/api
     SPARK_MASTER: ${SPARK_MASTER:-local[4]}
     SPARK_DRIVER_MEMORY: ${SPARK_DRIVER_MEMORY:-3g}
+    SPARK_EVENTOS_DIR: /spark-eventos
 
 services:
   db:
@@ -76,7 +77,8 @@ services:
     environment:
       PREFECT_API_DATABASE_CONNECTION_URL: postgresql+asyncpg://prefect:${PREFECT_DB_PASSWORD}@db:5432/prefect
       PREFECT_SERVER_API_HOST: 0.0.0.0
-      PREFECT_UI_API_URL: http://localhost:4200/api
+      PREFECT_SERVER_UI_API_URL: /sistema/prefect/api
+      PREFECT_SERVER_UI_SERVE_BASE: /sistema/prefect
     command: ["prefect", "server", "start", "--host", "0.0.0.0"]
     ports: ["${PREFECT_PUBLICACAO:-127.0.0.1:4200}:4200"]
     healthcheck:
@@ -141,8 +143,31 @@ services:
     image: aedes-bi/pipelines-spark:dev
     mem_limit: ${SPARK_MEM_LIMIT:-5g}
     cpus: ${SPARK_CPUS:-4}
+    volumes: [spark_eventos:/spark-eventos]
     command: ["prefect", "worker", "start", "--pool", "aedes", "--work-queue", "spark", "--limit", "1", "--name", "worker-spark"]
+
+  # Histórico dos trabalhos do Spark, aberto dentro da Administração.
+  spark-history:
+    image: aedes-bi/pipelines-spark:dev
+    profiles: [spark]
+    restart: unless-stopped
+    depends_on: [worker-spark]
+    environment:
+      SPARK_NO_DAEMONIZE: "1"
+      SPARK_DAEMON_MEMORY: 256m
+      SPARK_HISTORY_OPTS: >-
+        -Dspark.history.fs.logDirectory=file:/spark-eventos
+        -Dspark.history.fs.cleaner.enabled=true
+        -Dspark.history.fs.cleaner.maxAge=30d
+        -Dspark.history.fs.update.interval=15s
+        -Dspark.ui.proxyBase=/sistema/spark
+    entrypoint: ["bash", "-c"]
+    command: ['exec "$$(python -c "import os, pyspark; print(os.path.dirname(pyspark.__file__))")/bin/spark-class" org.apache.spark.deploy.history.HistoryServer']
+    volumes: [spark_eventos:/spark-eventos:ro]
+    mem_limit: 512m
+    cpus: 0.5
 
 volumes:
   db_data:
   rustfs_data:
+  spark_eventos:
