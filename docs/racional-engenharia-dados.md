@@ -131,7 +131,7 @@ A operação foi modelada como **registro de eventos**, e não como edição de 
 
 ## 10. Segurança e privacidade
 
-- Login por link e código, restrito ao domínio autorizado.
+- Login por link e código, restrito ao domínio autorizado. Na demonstração publicada, cada email precisa ser aprovado pelo administrador (D32).
 - **As permissões são aplicadas no servidor.** Esconder um botão não é considerado proteção.
 - Supervisor fica limitado ao próprio distrito também na API (D30).
 - Na demonstração, o número do imóvel é removido e a posição é deslocada entre 120 e 250 m para quem não é o administrador real.

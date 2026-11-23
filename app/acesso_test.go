@@ -22,6 +22,17 @@ func TestEmailPermitido(t *testing.T) {
 	}
 }
 
+func TestRotaAcessosExigeAdministradorReal(t *testing.T) {
+	real := &sessaoAtual{Perfil: "administrador", AdminReal: true}
+	demo := &sessaoAtual{Perfil: "administrador"}
+	for _, c := range [][2]string{{"GET", "/api/v1/acessos"}, {"PUT", "/api/v1/acessos/1"}, {"POST", "/api/v1/acessos/1/aviso"}} {
+		regra := regraRota(c[0], c[1])
+		if !permitido(real, regra) || permitido(demo, regra) {
+			t.Errorf("%s %s com regra errada: %v", c[0], c[1], regra)
+		}
+	}
+}
+
 func TestRequisicaoLocal(t *testing.T) {
 	r := httptest.NewRequest("GET", "http://localhost:8080/", nil)
 	if !requisicaoLocal(r) {

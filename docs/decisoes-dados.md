@@ -356,6 +356,10 @@ Visita, etapa, leitura, devolução e conferência entram em `demo.evento`, e as
 
 A rota guardada tem endereços, por isso expira **45 dias após o último download**. Antes, o prazo contava da coleta do ciclo e podia apagar a rota de um ciclo aberto ao abrir o app, inclusive sem internet. Registro pendente de envio impede a remoção.
 
+## D32. Aprovação temporária de acesso (23/11/2026)
+
+Quem pede para entrar fica **pendente** em Administração → Acessos e só recebe link e código depois de aprovado. A aprovação é avisada por email e fica registrada com data, autor e auditoria. Recusar ou revogar encerra as sessões da pessoa. O administrador definido no ambiente sempre entra. É uma medida para a demonstração online e deve ser revista quando houver cadastro real de usuários.
+
 ## Análise: abastecimento crítico e ovitrampas (22/11/2026)
 
 Hipótese: períodos críticos, com dias seguidos sem água ou pouquíssimo abastecimento, acompanham IPO e IDV maiores no mesmo local.

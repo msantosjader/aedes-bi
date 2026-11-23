@@ -25,6 +25,7 @@ async function enviarAcesso(url: string, method: string, corpo?: unknown) {
     const j = await r.json().catch(() => null);
     throw new Error(j?.erro ?? "Não foi possível concluir.");
   }
+  return r.json().catch(() => ({}));
 }
 
 export const pedirAcesso = (email: string) => enviarAcesso("pedir", "POST", { email });
