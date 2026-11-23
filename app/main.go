@@ -56,6 +56,7 @@ func main() {
 	a.garantirAdmin(ctx)
 	a.rotasAcesso(m)
 	a.rotasSistema(m)
+	a.rotasAuditoria(m)
 	a.rotasPessoas(m)
 	a.rotasCadastroPontos(m)
 	a.rotasAgentes(m)

@@ -364,6 +364,10 @@ Quem pede para entrar fica **pendente** em Administração → Acessos e só rec
 
 As interfaces do Prefect e do histórico do Spark abrem pelo próprio app, em `/sistema/`, e só para o **administrador real**. Assim, não precisam de subdomínio, porta pública ou login próprio. O cookie da sessão não é repassado a essas ferramentas. Ações feitas no Prefect valem de verdade. O histórico do Spark guarda 30 dias e mostra trabalhos concluídos.
 
+## D34. Auditoria de segurança (23/11/2026)
+
+A auditoria registra **logins e saídas, logins recusados, acessos negados, uso de dados sensíveis, exportações e alterações**, e fica em Administração → Auditoria, só para o administrador real. A navegação comum, filtros e consultas de painel **não** são registrados, porque são métrica de uso e ampliariam o monitoramento das pessoas sem necessidade de segurança. Não são guardados IP, valores alterados nem texto digitado. Eventos repetidos iguais contam uma vez a cada 10 minutos. Os registros ficam por 180 dias.
+
 ## Análise: abastecimento crítico e ovitrampas (22/11/2026)
 
 Hipótese: períodos críticos, com dias seguidos sem água ou pouquíssimo abastecimento, acompanham IPO e IDV maiores no mesmo local.

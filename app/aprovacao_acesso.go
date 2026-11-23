@@ -33,6 +33,9 @@ func (a *App) registrarPedidoAcesso(ctx context.Context, email string) (bool, er
 	err := a.db.QueryRow(ctx, `UPDATE acesso.solicitacao_acesso SET pedidos = pedidos + 1, ultimo_pedido_em = now()
 	  WHERE email = $1 RETURNING situacao`, email).Scan(&situacao)
 	if err == nil {
+		if situacao == "recusada" {
+			a.auditarFalhaLogin("acesso_recusado", email)
+		}
 		return situacao == "aprovada", nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {

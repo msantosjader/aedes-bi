@@ -12,6 +12,7 @@ const SECOES = [
   { href: "#pyspark", nome: "PySpark", texto: "Veja os trabalhos do Spark, com etapas, tarefas e tempos." },
   { href: "#qualidade", nome: "Qualidade", texto: "Confira as verificações automáticas e os pontos que precisam de atenção." },
   { href: "#acessos", nome: "Acessos", texto: "Aprove quem pediu para entrar. A pessoa é avisada por email." },
+  { href: "#auditoria", nome: "Auditoria", texto: "Veja logins, bloqueios, uso de dados sensíveis e alterações." },
 ];
 
 /** Central das tarefas de operação, separadas dos painéis de análise. */
@@ -22,7 +23,7 @@ export default function Administracao() {
     <div class="pagina visao">
       <header class="visao-topo"><div><h1>Administração<AjudaLink /></h1><p class="sub">Gerencie os dados e o funcionamento do Aedes BI.</p></div></header>
       <div class="central tres">
-        {SECOES.filter((s) => pode(["#dados", "#arquivos", "#prefect", "#pyspark", "#acessos"].includes(s.href) ? "sistema_real" : "sistema_ver")).map((s) => <a key={s.href} class="cartao" href={s.href}>
+        {SECOES.filter((s) => pode(["#dados", "#arquivos", "#prefect", "#pyspark", "#acessos", "#auditoria"].includes(s.href) ? "sistema_real" : "sistema_ver")).map((s) => <a key={s.href} class="cartao" href={s.href}>
           <h2>{s.nome}{s.href === "#acessos" && pendentes > 0 ? ` (${pendentes} ${pendentes === 1 ? "pendente" : "pendentes"})` : ""}</h2>
           <p>{s.texto}</p>
           <span>Abrir <i aria-hidden="true">→</i></span>

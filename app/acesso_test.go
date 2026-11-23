@@ -62,6 +62,44 @@ func TestCaminhosDasFerramentas(t *testing.T) {
 	}
 }
 
+func TestEventoSensivel(t *testing.T) {
+	casos := []struct {
+		metodo, url, acao string
+		admin, unico      bool
+	}{
+		{"GET", "/api/v1/dados/vig/palheta?limite=50", "dados_consulta", true, true},
+		{"PATCH", "/api/v1/dados/vig/palheta", "dados_alterado", true, false},
+		{"DELETE", "/api/v1/dados/vig/palheta", "dados_excluido", true, false},
+		{"GET", "/api/v1/dados/tabelas", "", true, false},
+		{"GET", "/api/v1/objetos/baixar?chave=a.csv", "arquivo_baixado", true, false},
+		{"POST", "/sistema/prefect/api/flow_runs/filter", "ferramenta_aberta", true, true},
+		{"POST", "/sistema/prefect/api/deployments/1/create_flow_run", "prefect_acao", true, false},
+		{"GET", "/geo/ovitrampas.json", "enderecos_reais", true, true},
+		{"GET", "/geo/ovitrampas.json", "", false, false},
+		{"GET", "/api/v1/meta", "", true, false},
+	}
+	for _, c := range casos {
+		acao, _, unico := eventoSensivel(httptest.NewRequest(c.metodo, c.url, nil), c.admin)
+		if acao != c.acao || unico != c.unico {
+			t.Errorf("%s %s: %s %v", c.metodo, c.url, acao, unico)
+		}
+	}
+	if g := rotaNormalizada("/api/v1/demo/ciclos/12/palhetas/345/eventos"); g != "/api/v1/demo/ciclos/:id/palhetas/:id/eventos" {
+		t.Error(g)
+	}
+}
+
+func TestAuditoriaExigeAdministradorReal(t *testing.T) {
+	real := &sessaoAtual{Perfil: "administrador", AdminReal: true}
+	demo := &sessaoAtual{Perfil: "administrador"}
+	if r := regraRota("GET", "/api/v1/auditoria"); !permitido(real, r) || permitido(demo, r) {
+		t.Errorf("regra errada: %v", r)
+	}
+	if r := regraRota("POST", "/api/v1/auditoria/exportacao"); !permitido(real, r) || permitido(demo, r) {
+		t.Errorf("regra errada: %v", r)
+	}
+}
+
 func TestRequisicaoLocal(t *testing.T) {
 	r := httptest.NewRequest("GET", "http://localhost:8080/", nil)
 	if !requisicaoLocal(r) {
