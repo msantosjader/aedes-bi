@@ -1,6 +1,6 @@
-# Racional dos dashboards
+# Racional de análise e visualização de dados
 
-Documento de 21/11/2026. Ele registra **o que cada painel mostra, por que mostra e de onde vem cada decisão**. As tarefas estão no [plano de ovitrampas](planejamento-ovitrampas-ciclos.md), e as regras de dados em [decisões de dados](decisoes-dados.md).
+Criado em 21/11/2026 e atualizado em 22/11/2026. Ele registra **o que cada painel mostra, por que mostra e de onde vem cada decisão**. As tarefas estão no [plano de ovitrampas](planejamento-ovitrampas-ciclos.md), as regras de dados em [decisões de dados](decisoes-dados.md) e a arquitetura no [racional de engenharia de dados](racional-engenharia-dados.md).
 
 **Fontes do racional:**
 
@@ -31,14 +31,28 @@ Esses públicos são uma hipótese de trabalho. Devem ser confirmados quando os 
 A AVD alerta contra misturar tipos de painel na mesma página (ED2, aula 1). Por isso, cada público tem um lugar:
 
 ```text
-Visão Geral (estratégico)      situação do ciclo e prioridades
-├── Ovitrampas (tático)        mapa, ranking e histórico territorial
-├── EDLs (tático)              locais, cobertura e manutenção
-├── Chuva, Temperatura,
-│   Abastecimento e InfoDengue contexto ambiental e epidemiológico
-├── Relações (analítico)       ovitrampas × contexto, com defasagem
-└── Operação (operacional)     andamento, pendências e tempos
+Visão geral (estratégico)      situação do ciclo e prioridades
+
+Vigilância
+├── Ovitrampas (tático)        mapa, ranking, histórico e ocorrências
+├── EDLs (tático)              locais, cobertura e proximidade
+└── Fluxo (analítico)          tempos e perdas dos ciclos passados
+
+Contexto
+├── Clima, Abastecimento e InfoDengue
+└── Relações (analítico)       estudo em andamento
+
+Operação (trabalho do ciclo atual)
+├── Painel                     Andamento, Pendências, Ciclos e Rotas
+├── Apoio                      Digitar fichas e Recebimento
+├── Laboratório                Recebimento, Contagem e Conferência
+├── Manutenção EDL             visitas e prazo opcional
+└── App de campo               Minha rota, inclusive sem internet
+
+Administração                  Pessoas, Importar, Dados, Arquivos, Processamento e Qualidade
 ```
+
+**Fluxo** olha para trás e mede o processo. **Painel** olha para o ciclo aberto e diz o que fazer agora. Cada perfil vê só as telas que usa.
 
 A Visão Geral deixa de ser uma central de links e passa a responder à pergunta principal. Os links para os painéis continuam disponíveis no menu.
 
@@ -269,7 +283,7 @@ Continua municipal. A base aberta de casos com bairro existe no archive, mas tem
 
 Dispersão, defasagem e pequenos múltiplos por distrito, com aviso de que mostram associação.
 
-### Operação
+### Fluxo
 
 **Quem olha:** supervisão e coordenação. **Decisão:** o que cobrar, em qual distrito e em qual etapa. **Se piorar:** verificar o fluxo no distrito e a causa das perdas.
 
@@ -287,6 +301,28 @@ Dispersão, defasagem e pequenos múltiplos por distrito, com aviso de que mostr
 - **Medianas não se somam.** Cada etapa usa as palhetas com as duas datas válidas, então não há barra empilhada.
 - Intervalo negativo ou com coleta de baixa confiança fica fora da mediana.
 - Não há meta oficial de prazo. A referência é o próprio histórico.
+
+### Painel do ciclo
+
+**Quem olha:** gestão e supervisão. **Decisão:** o que falta no ciclo aberto, com quem e onde. **Se piorar:** redistribuir a rota ou resolver a pendência.
+
+| Pergunta | Visual |
+|---|---|
+| Em que fase está cada palheta? | Mapa de fases, com as EDLs como camada opcional |
+| Onde está atrasado? | Andamento por território, com barra de fases |
+| Quem está atrasado? | Mesmo andamento agrupado por agente |
+| O que exige decisão? | Aba Pendências |
+| Quem cuida de cada OVT? | Aba Rotas, com a carga de cada agente |
+
+### App de campo
+
+**Quem usa:** agente na rua, com uma mão, sol e sinal instável. **Decisão:** qual a próxima armadilha.
+
+- Abre na **rota inteira**, e Distrito e Bairro são filtros opcionais.
+- **Um controle por linha** e área de toque de pelo menos 44 px.
+- Distância em m até 999 e em km a partir daí, com vírgula decimal.
+- O topo informa quando os dados foram atualizados, o que importa mais sem sinal do que "tudo enviado".
+- OVT fora da rota recebe aviso, mas o registro continua permitido, porque a realidade de campo pode exigir.
 
 ## 11. Acessibilidade
 
@@ -361,6 +397,15 @@ Um painel só é concluído quando:
 | V41 | Manutenção EDL não classifica atraso enquanto não houver prazo definido | Sem visitas oficiais, “0 atrasados” sugeria que tudo estava em dia |
 | V42 | Ocorrências repetidas ficam em uma visão da aba Ovitrampas, com padrão de 3 ou mais em 12 ciclos | 13% das OVTs somam 70% das ocorrências. Traz endereço, por isso só existe no modo local até haver login |
 | V43 | Ovitrampas explica IPO, IDO, IDV e Cobertura com fórmula e exemplo do ciclo, e a Visão geral leva até essa explicação por um link. Ovitrampas compara oficial e com recuperadas em um resumo de 6 ciclos | Siglas e efeito das recuperadas precisam ser legíveis sem consultar documentação |
+| V44 | Um único seletor de ciclo em barra fixa no topo | Dois seletores na mesma página geravam dúvida sobre qual valia |
+| V45 | Ocorrências por malha, distrito e bairro, com filtros de situação em ordem alfabética. Substitui a restrição ao modo local da V42, pois agora há login e mascaramento | Mostrar onde melhorar o trabalho |
+| V46 | Painel do ciclo com colunas classificáveis, EDLs no mapa e atualização automática | Quem acompanha o ciclo precisa ver o que mudou sem recarregar |
+| V47 | Menu reduzido: Ciclos, Rotas e Pendências viram abas do Painel, e Recebimento e Conferência ficam nas áreas que os executam | Menos itens e cada tarefa junto de quem a faz |
+| V48 | Telas e ações variam por perfil, e o bloqueio real fica no servidor | Interface mais simples sem depender de esconder botões |
+| V49 | Rotas em árvore Distrito, Bairro e OVT, com herança, carga por agente e filtro por agente | A atribuição acontece em blocos, e a exceção é por OVT |
+| V50 | Rota fixa por padrão, com substituição só no ciclo | Agentes costumam manter a rota, e não se deve recadastrar a cada ciclo |
+| V51 | App de campo abre na rota inteira, com filtros opcionais e um controle por linha | Boa prática móvel e pedido do responsável |
+| V52 | Supervisor vê aviso do distrito em que está limitado. Painéis analíticos seguem com a cidade toda | Recorte declarado, e comparar territórios continua útil |
 | V29 | Título afirma o achado sem causa não comprovada. A ação fica em recomendação separada, pois a Big Idea completa exige uma causa que os dados não sustentam | Knaflic (2015), apostila 5.3 e ED2 aula 2 |
 | V21 | Prioridade por dois ciclos 25% acima da própria média recente | Marca 6,7% dos bairros, e 51,9% seguem altos, contra 29,4% sem filtro |
 | V22 | Visão Geral em quatro atos: conclusão, evidência, objeção e ação | Apostila 5.3.1 |

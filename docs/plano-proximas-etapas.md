@@ -187,6 +187,8 @@ A seção só aparece após o login. **O agente de campo não usa este menu:** e
 
 **Consequência para o backend:** as APIs da operação já nascem idempotentes e baseadas em eventos, desde a O28, para o offline não exigir refazer o fluxo depois.
 
+**Atualização:** o login por link e os perfis de demonstração já foram implementados (ver [proposta](proposta-login-perfis.md)). O parágrafo abaixo fica como registro da decisão inicial.
+
 **Login e perfis adiados (decisão de 22/11/2026):** a operação será construída e demonstrada **sem login**. Perfis, entrada sem internet e a rota por agente serão definidos depois pelo responsável pelo projeto. Enquanto isso:
 
 - A operação só fica disponível com `OPERACAO_DEMO=1`, em ambiente local. Sem essa variável, as rotas e telas ficam desligadas, porque mostram endereços e nomes.

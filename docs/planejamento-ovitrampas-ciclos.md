@@ -711,7 +711,7 @@ A O45 criou `GET /api/v1/unidades/{chuva|temperatura|abastecimento}/{data}`, com
 
 ### Fase 4. Painéis
 
-Decisões, motivos e critério de pronto estão no [racional dos dashboards](racional-dashboards.md).
+Decisões, motivos e critério de pronto estão no [racional de análise e visualização](racional-dashboards.md).
 
 | ID | Tarefa | Branch | Pronto quando |
 |---|---|---|---|

@@ -1,6 +1,6 @@
 # Decisões de dados
 
-> Registro histórico. Para o funcionamento e as decisões vigentes em 21/11/2026, consulte o [guia operacional](guia-operacional.md).
+> Registro histórico. Para o funcionamento e as decisões vigentes em 21/11/2026, consulte o [guia operacional](guia-operacional.md). O porquê da arquitetura está no [racional de engenharia de dados](racional-engenharia-dados.md).
 
 
 Registro das escolhas que mudam os números exibidos no Aedes BI. Medições feitas em 21/11/2026.
@@ -227,7 +227,7 @@ As regras completas estão no [plano de ovitrampas](planejamento-ovitrampas-cicl
 
 ## D19. Racional dos dashboards
 
-As decisões de visualização, seus motivos e fontes ficam em [racional dos dashboards](racional-dashboards.md), com registro próprio de V01 a V15.
+As decisões de visualização, seus motivos e fontes ficam em [racional de análise e visualização](racional-dashboards.md), com registro próprio de V01 a V15.
 
 - O usuário escolhe entre dois visuais: hexágonos, ou distritos e bairros.
 - Pontos de ovitrampas e EDLs são camadas opcionais, sem dados pessoais.
@@ -241,7 +241,7 @@ As decisões de visualização, seus motivos e fontes ficam em [racional dos das
 - As 4.700 leituras ficam guardadas com a marca `recuperada`, e os indicadores podem ser recalculados se a decisão mudar.
 - O resultado pode diferir dos resumos da GEVACZ, que em geral incluem essas palhetas. Por bairro e ciclo, 1.159 das 3.035 células diferem só por isso.
 - A regra está em `stg.regra` como `indicador_examinada`, versão 4, e na visão `vig.palheta_indicador`.
-- **Exibição (22/11/2026):** a aba Ovitrampas abre com “Incluir recuperadas” ligado, por pedido do responsável, e guarda a escolha em `ops.configuracao`. Isso muda só a exibição dessa aba. O indicador oficial, a classificação de prioridade e a Visão geral continuam sem recuperadas.
+- **Exibição (22/11/2026):** sem escolha salva, a aba Ovitrampas abre com “Incluir recuperadas” ligado, por pedido do responsável. A escolha fica em `ops.configuracao` e, nesta data, está **desligada** no ambiente local. Isso muda só a exibição dessa aba. O indicador oficial, a classificação de prioridade e a Visão geral continuam sem recuperadas.
 
 ## D21. Nomes diferentes na mesma matrícula
 
@@ -331,6 +331,30 @@ A linha do tempo e o botão **Tudo** começam onde os dados da cidade selecionad
 - **InfoDengue:** começa na semana que contém essa data.
 
 O cálculo é dinâmico: novos dados ou novas cidades ajustam o início sem mudar código. Dados anteriores, como as leituras de chuva de 2020 a 2023, continuam guardados e só deixam de aparecer na linha do tempo.
+
+## D28. Registros da operação são eventos (22/11/2026)
+
+Visita, etapa, leitura, devolução e conferência entram em `demo.evento`, e as visitas de EDL em `demo.edl_visita`. As duas tabelas só aceitam inserção, com bloqueio no banco. A situação atual é calculada por visão, e uma correção é um novo evento. Cada registro guarda o usuário, o perfil e a pessoa em nome de quem atuou.
+
+## D29. Rota fixa e substituição por ciclo (22/11/2026)
+
+- A **rota fixa** (`demo.rota`) continua valendo entre ciclos até ser alterada.
+- A **substituição** (`demo.rota_substituicao`) vale só para um ciclo e não altera a rota fixa.
+- Toda mudança entra em `demo.rota_historico`.
+- Só as 2.871 armadilhas do cadastro entram nas rotas. As 30 de teste da demonstração ficam de fora.
+- A rota inicial da demonstração usa agentes fictícios nos DS I, II e III. Os demais distritos ficam para atribuir.
+- Registrar OVT fora da rota é permitido, com aviso.
+
+## D30. Escopo territorial por perfil (22/11/2026)
+
+- O **Supervisor** guarda distritos no cadastro. A API limita leitura e registro a eles em Painel, Pendências, Ocorrências, Apoio, Manutenção EDL, Rotas e app de campo.
+- O distrito do **Agente** vem da rota, para as duas informações não divergirem.
+- Os painéis analíticos seguem com a cidade toda.
+- **Limite:** o recorte usa a pessoa de exemplo ativa na demonstração. No staging, deve usar o cadastro da própria conta.
+
+## D31. Validade da rota no aparelho (22/11/2026)
+
+A rota guardada tem endereços, por isso expira **45 dias após o último download**. Antes, o prazo contava da coleta do ciclo e podia apagar a rota de um ciclo aberto ao abrir o app, inclusive sem internet. Registro pendente de envio impede a remoção.
 
 ## Análise: abastecimento crítico e ovitrampas (22/11/2026)
 
