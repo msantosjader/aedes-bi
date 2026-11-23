@@ -25,6 +25,8 @@ x-pipeline: &pipeline
     S3_SECRET_KEY: ${S3_SECRET_KEY}
     S3_BUCKET: ${S3_BUCKET}
     PREFECT_API_URL: http://prefect-server:4200/api
+    SPARK_MASTER: ${SPARK_MASTER:-local[4]}
+    SPARK_DRIVER_MEMORY: ${SPARK_DRIVER_MEMORY:-3g}
 
 services:
   db:
@@ -76,7 +78,7 @@ services:
       PREFECT_SERVER_API_HOST: 0.0.0.0
       PREFECT_UI_API_URL: http://localhost:4200/api
     command: ["prefect", "server", "start", "--host", "0.0.0.0"]
-    ports: ["127.0.0.1:4200:4200"]
+    ports: ["${PREFECT_PUBLICACAO:-127.0.0.1:4200}:4200"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:4200/api/health', timeout=3)"]
       interval: 10s
@@ -110,7 +112,7 @@ services:
       EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
       EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
-    ports: ["127.0.0.1:8080:8080"]
+    ports: ["${APP_PUBLICACAO:-127.0.0.1:8080}:8080"]
 
   deploy:
     <<: *pipeline
@@ -137,8 +139,8 @@ services:
       context: ./pipelines
       dockerfile: Dockerfile.spark
     image: aedes-bi/pipelines-spark:dev
-    mem_limit: 5g
-    cpus: 4
+    mem_limit: ${SPARK_MEM_LIMIT:-5g}
+    cpus: ${SPARK_CPUS:-4}
     command: ["prefect", "worker", "start", "--pool", "aedes", "--work-queue", "spark", "--limit", "1", "--name", "worker-spark"]
 
 volumes:
