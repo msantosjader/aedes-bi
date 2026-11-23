@@ -1,6 +1,6 @@
 # Decisões e operação do Aedes BI
 
-Referência do código em 21/11/2026. O estado efetivo dos serviços, dos dados e do motor selecionado pode mudar. Consulte também o [planejamento completo](planejamento-pernambuco-fila-redis.md) e o [histórico das decisões de dados](decisoes-dados.md).
+Referência do código em 22/11/2026. O estado efetivo dos serviços, dos dados e do motor selecionado pode mudar. Consulte também o [planejamento completo](planejamento-pernambuco-fila-redis.md) e o [histórico das decisões de dados](decisoes-dados.md). O porquê das escolhas está nos racionais de [engenharia de dados](racional-engenharia-dados.md) e de [análise e visualização](racional-dashboards.md).
 
 Na Visão geral, a condição diária da previsão vem de `weather_code` da Open-Meteo. Para Recife, usa-se o código mais frequente entre os pontos disponíveis na coleta mais recente de cada ponto; em empate, prevalece o maior código. O código representa a condição mais intensa prevista no dia, não necessariamente o dia inteiro. Condições com mais de 48 horas não são exibidas. A coleta registra os códigos em `silver.clima_previsao_condicao`.
 
@@ -14,7 +14,7 @@ O Compose define Postgres/PostGIS, RustFS, servidor Prefect, aplicação e worke
 
 ## Processamento e PySpark
 
-O interruptor em Administração → Processamento grava o motor em ops.configuracao, na chave motor_transformacao. O padrão é postgres. A escolha do motor e a disponibilidade da fila Spark são estados distintos. A opção Spark exige o worker do perfil spark.
+O interruptor em Administração → Processamento grava o motor em ops.configuracao, na chave motor_transformacao. O padrão do código é postgres. Em 22/11/2026, o ambiente local está em spark, com o worker ativo. Os indicadores de ovitrampas rodam só em Postgres. A escolha do motor e a disponibilidade da fila Spark são estados distintos. A opção Spark exige o worker do perfil spark.
 
 | Etapa | Motor padrão | Alternativa |
 |---|---|---|
@@ -152,7 +152,7 @@ A expansão para Pernambuco ainda exige validar a rede de referência do QC e a 
 
 ## Ovitrampas e EDLs (GEVACZ)
 
-O plano, as regras e as tarefas estão em [planejamento de ovitrampas](planejamento-ovitrampas-ciclos.md). As decisões de visualização estão no [racional dos dashboards](racional-dashboards.md).
+O plano, as regras e as tarefas estão em [planejamento de ovitrampas](planejamento-ovitrampas-ciclos.md). As decisões de visualização estão no [racional de análise e visualização](racional-dashboards.md).
 
 | Etapa | Comando dentro do worker | Grava |
 |---|---|---|
@@ -177,9 +177,9 @@ O plano, as regras e as tarefas estão em [planejamento de ovitrampas](planejame
 - Relatórios com dados operacionais ficam em `base/ovitrampas/`, fora do Git.
 - Os schemas `stg`, `org` e `vig` podem conter dados pessoais e não devem ser expostos em painéis abertos.
 
-## Operação do ciclo sem login
+## Operação do ciclo em demonstração
 
-A operação usa o **cadastro real** das 2.871 armadilhas, só para leitura, e abre o próximo ciclo do calendário oficial. O app de campo mostra mapa do bairro, posição exata, distância pelo GPS e as 6 últimas contagens. **Os registros ficam no schema `demo` e não entram em `vig`, `gold` nem nos painéis.** A publicação oficial só será ligada com login. O ciclo fictício de teste ficou guardado como “descartado”.
+A operação usa o **cadastro real** das 2.871 armadilhas, só para leitura, e abre o próximo ciclo do calendário oficial. O app de campo mostra mapa do bairro, posição exata, distância pelo GPS e as 6 últimas contagens. **Os registros ficam no schema `demo` e não entram em `vig`, `gold` nem nos painéis.** A publicação oficial continua desligada até o staging. O ciclo fictício de teste ficou guardado como “descartado”.
 
 Datas são sempre dd/mm/aaaa. O app de campo usa campo próprio, porque o seletor nativo do navegador segue o idioma do aparelho.
 
@@ -187,7 +187,7 @@ Datas são sempre dd/mm/aaaa. O app de campo usa campo próprio, porque o seleto
 OPERACAO_DEMO=1 docker compose up -d --no-deps app
 ```
 
-Sem essa variável, a API responde 404 e a seção Operação some do menu. **Não exponha este modo fora da máquina local.**
+Sem essa variável, a API responde 404 e a seção Operação some do menu. **Fora da máquina local, use sempre `AUTH_ATIVO=1`.** Com ele, o acesso exige login por link e código no domínio autorizado. Na demonstração, cada pessoa escolhe o perfil e a pessoa de exemplo em **Atuando como**. O número do imóvel é removido e a posição é aproximada para quem não é o administrador real.
 
 **Calendário de ciclos:** a tela Ciclos mostra o calendário completo, conferido com o papel da GEVACZ de 2026. **Início e fim são o planejado.** Abrir e Fechar registram as datas reais. Um novo ciclo aceita qualquer número livre, desde que as datas não se sobreponham; o fim pode coincidir com o início do seguinte. Ciclo planejado pode ser editado, aberto ou excluído. Ciclo aberto pode ser editado, fechado ou cancelado. Fechar com pendências exige motivo, e as palhetas pendentes ficam fora dos índices. Cancelar sem registros volta ao planejado, e com registros exige motivo e preserva tudo. Vários ciclos podem ser cadastrados colando as datas em dd/mm/aaaa. Essas edições não alteram `vig.ciclo`.
 
@@ -203,15 +203,19 @@ Ciclos importados mostram examinadas, IPO, IDO e IDV publicados no gold. As plan
 
 **Contagens:** cada palheta aceita até 3 contagens, com técnico, data e hora. A última é a que vale, e as anteriores ficam no histórico. O material da GEVACZ cita conferências das palhetas, mas não descreve recontagem nem qual valor prevalece. Essa regra precisa ser confirmada.
 
+**Rotas:** em **Painel, Rotas**, atribua agentes por distrito, bairro ou OVT. A **rota fixa** continua valendo nos próximos ciclos. **Substituição neste ciclo** cobre férias e faltas sem alterar a rota fixa. O Gestor altera tudo, o Supervisor só o próprio distrito e o Analista apenas consulta.
+
 **Roteiro:**
 
-1. Em **Ciclos**, abra um ciclo. As palhetas são geradas e as fichas podem ser impressas.
-2. Em `/campo`, registre as visitas. O app funciona sem internet e envia quando houver conexão.
-3. Em **Laboratório**, digite as contagens. Enter vai para a próxima palheta.
-4. Em **Conferência**, revise os valores atípicos e devolva com motivo, se preciso.
-5. Em **Pendências**, resolva registros divergentes. A decisão entra como novo registro.
-6. Em **Ciclos**, feche o ciclo. IPO, IDO e IDV são calculados com as funções oficiais, e recuperadas ficam fora (D20).
-7. Para corrigir, reabra com motivo. A versão anterior do resultado é preservada.
+1. Em **Painel, Ciclos**, abra um ciclo. As palhetas são geradas e as fichas podem ser impressas.
+2. Em **Painel, Rotas**, confira os agentes.
+3. Em `/campo`, o agente abre em **Minha rota**, com filtros opcionais de Distrito e Bairro, e registra as visitas. O app funciona sem internet e envia quando houver conexão. Fichas em papel são digitadas em **Apoio**.
+4. Em **Apoio** e **Laboratório**, registre o recebimento das palhetas.
+5. Em **Laboratório, Contagem**, digite os ovos. Enter vai para a próxima palheta.
+6. Em **Laboratório, Conferência**, marque como conferido ou devolva com motivo.
+7. Em **Painel, Pendências**, resolva registros divergentes. A decisão entra como novo registro.
+8. Em **Painel, Ciclos**, feche o ciclo. IPO, IDO e IDV são calculados com as funções oficiais, e recuperadas ficam fora (D20).
+9. Para corrigir, reabra com motivo. A versão anterior do resultado é preservada.
 
 **App de campo, medido em 22/11/2026:** cerca de 12 KB sem compressão, abertura em 2,3 s na primeira vez e 0,2 s nas seguintes em 3G lento simulado (400 ms de latência e 50 KB/s). Com o servidor desligado, o app abriu, guardou 3 registros, manteve-os após recarregar e os enviou ao reconectar, sem duplicar. **Ainda não foi testado em celular físico.**
 
