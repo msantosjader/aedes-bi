@@ -1,6 +1,7 @@
 // App de campo sem framework: carrega rápido em 3G e funciona sem internet.
 import { NOME_EDL, svgEdl, TIPOS_EDL } from "../categoriasEdl";
 import type { DadosMapa, PontoMapa } from "./mapa";
+import { AJUDA_CAMPO } from "../ajudaCampo";
 
 type Hist = { ano: number; ciclo: number; ovos: number | null; situacao: string; recuperada: boolean; examinada: boolean; lida_em?: string | null };
 type Palheta = { na_rota?: boolean | null; id: number; codigo: string; ds: string; bairro: string; bairro_id: number; ordem: number; quarteirao: string | null; logradouro: string | null; numero: string | null; tipo_imovel: string | null; lat: number; lon: number; confianca: string | null; situacao: string | null; historico: Hist[]; ciclo_origem?: number; ano_origem?: number };
@@ -62,7 +63,7 @@ const lerFila = () => banco<Evento[]>("fila", "readonly", (s) => s.getAll());
 const gravarEvento = (e: Evento) => banco("fila", "readwrite", (s) => s.put(e));
 const tirarEvento = (id: string) => banco("fila", "readwrite", (s) => s.delete(id));
 
-let rota: Rota | undefined, fila: Evento[] = [], tela: "rota" | "mapa" | "edls" | "envio" = "rota", enviando = false, avisoEnvio = "", bairros: Bairro[] = [], cicloAberto: Rota["ciclo"] | null = null, minhaPos: [number, number] | null = null, avisoGps = "", vista: { x: number; y: number; z: number } = { x: 0, y: 0, z: 1 }, baixando = false;
+let rota: Rota | undefined, fila: Evento[] = [], tela: "rota" | "mapa" | "edls" | "envio" | "ajuda" = "rota", enviando = false, avisoEnvio = "", bairros: Bairro[] = [], cicloAberto: Rota["ciclo"] | null = null, minhaPos: [number, number] | null = null, avisoGps = "", vista: { x: number; y: number; z: number } = { x: 0, y: 0, z: 1 }, baixando = false;
 let incluirEdls = false;
 let estadoRota: "carregando" | "pronto" | "sem_ciclo" | "sem_sinal" | "falha" | "sem_login" | "sem_perfil" = "carregando";
 let rotuloPosicao = "Posição", pessoaAtual = 0, ehAgente = false;
@@ -96,7 +97,7 @@ function pintarRede() {
   $("#rede").textContent = enviando ? "Enviando…" : !navigator.onLine ? `Sem internet${n ? ` · ${n} no aparelho` : ""}` : n ? `${n} a enviar` : rota ? `Atualizado em ${dataHora(rota.baixada)}` : "Sem rota no aparelho";
 }
 function pintarNav() {
-  $("nav").innerHTML = ([["rota", "Rota"], ["mapa", "Mapa"], ["edls", "EDLs"], ["envio", `Envio${fila.length ? ` (${fila.length})` : ""}`]] as const).map(([k, n]) => `<button data-t="${k}" ${tela === k ? 'aria-current="page"' : ""}>${esc(n)}</button>`).join("");
+  $("nav").innerHTML = ([["rota", "Rota"], ["mapa", "Mapa"], ["edls", "EDLs"], ["envio", `Envio${fila.length ? ` (${fila.length})` : ""}`], ["ajuda", "Ajuda"]] as const).map(([k, n]) => `<button data-t="${k}" ${tela === k ? 'aria-current="page"' : ""}>${esc(n)}</button>`).join("");
 }
 const rotaInteira = () => rota?.bairro === 0;
 /** Até 999 m em metros; a partir daí em km, com uma casa decimal. */
@@ -210,6 +211,11 @@ function pintar() {
     return;
   }
   fecharGl();
+  if (tela === "ajuda") {
+    // A lista não é refeita em segundo plano, para não fechar o que a pessoa abriu.
+    if (!m.querySelector("#ajuda-lista")) m.innerHTML = `<h1>Ajuda</h1><p class="sub">Funciona também sem internet.</p><div id="ajuda-lista">${AJUDA_CAMPO.map((a) => `<details class="ajuda-campo"><summary>${esc(a.titulo)}</summary><ol>${a.passos.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></details>`).join("")}</div>`;
+    return;
+  }
   if (tela === "envio") {
     m.innerHTML = `<h1>Envio</h1><p class="sub">${fila.length ? `${fila.length} registros guardados neste aparelho. Eles são enviados sozinhos quando houver sinal.` : "Nenhum registro aguardando envio."}</p>${avisoEnvio ? `<p class="err" role="alert">${esc(avisoEnvio)}</p>` : ""}${fila.map((e) => `<div class="item salvo"><b>${esc(e.codigo ?? e.palheta_id)}</b><span class="est">${e.estado === "erro" ? "Erro" : "Salvo"}</span><small>${esc(e.tipo === "edl_visita" ? `Visita ${RES_EDL.find((r) => r[0] === e.dados.resultado)?.[1] ?? ""}` : NOME[String(e.dados.situacao)])} · ${br(iso(new Date(e.ocorrido_em)))}${e.motivo ? ` · ${esc(e.motivo)}` : ""}</small></div>`).join("")}<button class="pri" id="enviar" ${!fila.length || enviando ? "disabled" : ""}>Enviar agora</button><button class="sec" id="atualizar">Atualizar rota</button>`;
     return;

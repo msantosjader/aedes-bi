@@ -4,6 +4,7 @@ import CampoData from "./CampoData";
 import ProgressoMotor from "./ProgressoMotor";
 import SeletorTerritorio from "./SeletorTerritorio";
 import { atualizarMunicipios, idsTerritorio, RECIFE, useMunicipios, type Territorio } from "./territorio";
+import { AjudaLink } from "./Dica";
 
 const FONTES = [
   ["chuvas", "Chuvas", "Estações da APAC. Histórico em fila"],
@@ -110,7 +111,7 @@ export default function Importar() {
   return (
     <div class="pagina duas">
       <form class="cartao" onSubmit={iniciar}>
-        <h1>Importar dados históricos</h1>
+        <h1>Importar dados históricos<AjudaLink /></h1>
         <div class="campo-rotulo"><span>Território</span><SeletorTerritorio valor={territorio} onChange={setTerritorio} municipios={municipios} rotulo="Território da importação" /></div>
         <fieldset><legend>Fontes</legend>
           {FONTES.map(([k, n, d]) => (

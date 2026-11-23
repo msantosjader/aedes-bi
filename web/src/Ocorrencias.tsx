@@ -4,6 +4,7 @@ import { api, num } from "./api";
 import { useVisual, type Visual } from "./estado";
 import SeletorVisual from "./SeletorVisual";
 import { AMOSTRA_MINIMA } from "./visual";
+import Dica from "./Dica";
 
 type Tipo = "fechado" | "recusado" | "desocupado" | "ovt_extraviada" | "palheta_extraviada" | "ovt_seca" | "recuperada";
 type Historico = { ciclo_id: number; ano: number; ciclo: number; tipo: Tipo };
@@ -178,7 +179,7 @@ export default function Ocorrencias({ cicloId }: { cicloId: number }) {
       </div>
     </section>
     <div class="vig-corpo">
-      <section class="cartao vig-mapa" aria-label="Mapa de ocorrências"><div class="cab"><div><h2>Onde a coleta falha com mais frequência</h2><small>{visual === "hexagonos" || bairro ? `Pontos maiores e mais escuros repetem mais${semPosicao ? `. ${semPosicao} sem posição ficam só na lista` : ""}` : "Parcela das OVTs do território com ocorrências repetidas. Clique para abrir"}</small></div><SeletorVisual /></div>
+      <section class="cartao vig-mapa" aria-label="Mapa de ocorrências"><div class="cab"><div><h2>Onde a coleta falha com mais frequência<Dica termo="reincidente" /></h2><small>{visual === "hexagonos" || bairro ? `Pontos maiores e mais escuros repetem mais${semPosicao ? `. ${semPosicao} sem posição ficam só na lista` : ""}` : "Parcela das OVTs do território com ocorrências repetidas. Clique para abrir"}</small></div><SeletorVisual /></div>
         <MapaOcorrencias pontos={pontos} distritos={d.distritos} bairros={d.bairros} janela={janela} sel={sel} visual={visual} dsId={dsId} bairroId={bairroId} rotuloVoltar={rotuloVoltar} onVoltar={voltar} onPonto={focarPonto} onDistrito={abrirDistrito} onBairro={abrirBairro} onFora={geral} /></section>
       {nivelLista === "ovt" ? <section class="cartao oc-lista" aria-label="Lista de ovitrampas com ocorrências">
         <div class="oc-lista-cab"><h2>{ordemAtiva === "total" ? "Mais reincidentes primeiro" : `Mais casos de ${minusculo(NOME[ordemAtiva])} primeiro`}</h2><label class="op-filtro">Ordenar por<select value={ordemAtiva} onChange={(e) => setOrdem((e.target as HTMLSelectElement).value as "total" | Tipo)}><option value="total">Total de ocorrências</option>{TIPOS.filter((t) => tipos.includes(t[0]) && d.por_tipo[t[0]]).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label></div>

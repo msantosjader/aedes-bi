@@ -241,6 +241,10 @@ Ciclos importados mostram examinadas, IPO, IDO e IDV publicados no gold. As plan
 
 As tabelas de remessa e aprovação (O30, O31) também só existem na demonstração, de forma simplificada.
 
+## Ajuda dentro do sistema
+
+A página **Ajuda** fica no menu, e o **?** ao lado do título abre o guia da tela. Ao mudar uma regra ou tela, atualize o texto em `web/src/ajudaTermos.ts` (termos e tooltips), `web/src/ajudaConteudo.ts` (guias) ou `web/src/ajudaCampo.ts` (app de campo, disponível sem internet).
+
 ## Como acompanhar as filas de histórico
 
 Em Administração, Importar, cada fonte tem **Ver o que já foi processado**, com etapa, período, situação, linhas e horário de cada bloco. Na tabela da importação, **Coletadas** soma as linhas dos blocos concluídos. **Novas** aparece vazia em etapas de fila, porque a coleta não informa quantas linhas eram inéditas.

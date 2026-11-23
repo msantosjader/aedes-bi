@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, dataHora, num } from "./api";
+import { AjudaLink } from "./Dica";
 
 const DIMENSOES: [string, string, string][] = [
   ["atualidade", "Atualidade", "As fontes foram coletadas dentro do prazo?"],
@@ -25,7 +26,7 @@ export default function Qualidade() {
   const valor = (r: any) => (r.valor == null ? "—" : r.dimensao === "atualidade" ? `${num(r.valor)} h` : num(r.valor, 0));
   return (
     <div class="pagina qualidade">
-      <header><h1>Qualidade dos dados</h1>
+      <header><h1>Qualidade dos dados<AjudaLink /></h1>
         <p class="sub">{regras ? `${ok} de ${regras.length} verificações ok${regras[0] ? ` · última execução em ${dataHora(regras[0].executado_em)}` : ""}` : "Carregando…"}</p>
       </header>
       {erro && <p class="alerta" role="alert">{erro}</p>}

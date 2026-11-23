@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, bytes, dataHora } from "./api";
+import { AjudaLink } from "./Dica";
 
 export default function Arquivos() {
   const [prefixo, setPrefixo] = useState("");
@@ -28,7 +29,7 @@ export default function Arquivos() {
   return (
     <div class="pagina duas">
       <section class="cartao">
-        <div class="cab"><div><h1>Arquivos no RustFS</h1><small>Respostas originais das fontes · somente leitura</small></div></div>
+        <div class="cab"><div><h1>Arquivos no RustFS<AjudaLink /></h1><small>Respostas originais das fontes · somente leitura</small></div></div>
         <nav class="trilha" aria-label="Caminho">
           <button onClick={() => setPrefixo("")}>aedes-lake</button>
           {partes.map((p, i) => <span key={i}> / <button onClick={() => setPrefixo(partes.slice(0, i + 1).join("/") + "/")}>{p}</button></span>)}

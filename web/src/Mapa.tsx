@@ -21,6 +21,7 @@ import SeletorVisual from "./SeletorVisual";
 import SeletorPontos, { type EstadoPontos } from "./SeletorPontos";
 import { abrirGrupo, adicionarPontos, CAMADAS_PONTOS, CATEGORIA, desenharAcao, mostrarPontos, pontoEm, SITUACAO, type TipoPonto } from "./camadasPontos";
 import PainelUnidades, { type RespUnidades, type Unidade } from "./PainelUnidades";
+import { AjudaLink } from "./Dica";
 
 type Camada = "chuva" | "temperatura" | "abastecimento";
 type RespMapa = { estacoes?: Record<string, number>; origens?: Record<string, "apac" | "modelo" | "mista">; entidade: "estacao" | "celula" | "area" | "grade" | "municipio"; com_dados?: string[]; fonte: string; status: string; valores: Record<string, number>; pendentes?: Record<string, number | null>; detalhe?: Record<string, any>; resumo?: any[]; areas?: number; dias?: number };
@@ -544,7 +545,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
       </div>
       <aside class="painel" ref={painel} tabIndex={0} aria-label="Detalhes do mapa">
         <div class="painel-topo">
-          <h1>{dataBR(dia)}</h1>
+          <h1>{dataBR(dia)}<AjudaLink /></h1>
         </div>
         <p class={`selo ${resp?.status ?? ""}`}>{STATUS[resp?.status ?? "desconhecido"]}</p>
         {erro && <p class="alerta" role="alert">{erro}</p>}
