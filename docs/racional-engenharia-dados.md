@@ -168,7 +168,7 @@ A revisão de **LGPD ainda precisa ser feita** antes do uso com dados reais de o
 ## 13. Limites conhecidos
 
 - Não há alerta externo de falha. Os problemas aparecem no painel.
-- A linhagem por execução é parcial, e a Silver ainda não é exportada em Parquet.
+- A linhagem por execução é parcial. Na Silver, só o QC da chuva é exportado em Parquet, quando roda no PySpark.
 - A temperatura não tem correção de viés com o INMET.
 - O abastecimento é o **calendário programado**, e não a falta real de água.
 - A operação em `demo` ainda não publica em `vig` e `gold`.
