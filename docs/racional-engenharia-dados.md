@@ -98,7 +98,7 @@ Toda etapa segue o mesmo contrato: **recebe um território, calcula em tabela de
 | Momento | Controle | Efeito |
 |---|---|---|
 | Durante a coleta | Tentativas e registro de falhas | Não perde a rodada inteira |
-| Chuva | QC por comparação com a rede de estações | Marca pico, falso zero e viés |
+| Chuva | [QC por comparação com a rede de estações](metodologia-qc-chuva.md) | Marca pico, falso zero e viés |
 | Antes de publicar | Contrato de saída: duplicidade, faixa e queda de linhas | **Bloqueia** a troca |
 | Ovitrampas | Bairro, distrito e hexágono devem fechar com o município | **Recusa** a publicação |
 | Diariamente às 11h | Atualidade, validade, completude e consistência | Alerta no painel |

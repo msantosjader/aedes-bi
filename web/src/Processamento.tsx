@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, dataHora, enviar, num } from "./api";
 import ProgressoMotor, { nomeEtapa, nomeMotor } from "./ProgressoMotor";
-import { AjudaLink } from "./Dica";
+import Dica, { AjudaLink } from "./Dica";
 
 const TOTAL_BLOCOS = 16, NUCLEOS = 4;
 const MEDICOES = [["402 mil (hoje)", "9,0 s", "3,9 s", "Postgres"], ["2 milhões", "35,0 s", "21,2 s", "Postgres"], ["4 milhões", "40,6 s", "41,9 s", "Empate"], ["8 milhões", "77,4 s", "85,5 s", "PySpark"]];
@@ -109,7 +109,7 @@ export default function Processamento() {
           <thead><tr><th scope="col">Etapa</th><th scope="col">Quem executa</th><th scope="col">Muda com o interruptor?</th></tr></thead>
           <tbody>
             <tr><td>Coleta de APAC, Compesa, Open-Meteo e InfoDengue</td><td>Python + Prefect</td><td>Não</td></tr>
-            <tr><td><b>Controle de qualidade (QC) da chuva</b></td><td><b>{nomeMotor(motorVisual, "chuva_qc")}</b></td><td><b>Sim</b></td></tr>
+            <tr><td><b>Controle de qualidade (QC) da chuva</b> <Dica termo="qc" /></td><td><b>{nomeMotor(motorVisual, "chuva_qc")}</b></td><td><b>Sim</b></td></tr>
             <tr><td><b>Superfície de chuva (401 hexágonos de 500 m por dia)</b></td><td><b>{nomeMotor(motorVisual)}</b></td><td><b>Sim</b></td></tr>
             <tr><td>Horas diárias de abastecimento</td><td><b>{nomeMotor(motorVisual, "abastecimento_gold")}</b></td><td><b>Sim</b></td></tr>
             <tr><td>Clima diário</td><td>{nomeMotor(motorVisual, "clima_gold")}</td><td>Sim</td></tr>
