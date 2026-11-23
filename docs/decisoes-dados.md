@@ -360,6 +360,10 @@ A rota guardada tem endereços, por isso expira **45 dias após o último downlo
 
 Quem pede para entrar fica **pendente** em Administração → Acessos e só recebe link e código depois de aprovado. A aprovação é avisada por email e fica registrada com data, autor e auditoria. Recusar ou revogar encerra as sessões da pessoa. O administrador definido no ambiente sempre entra. É uma medida para a demonstração online e deve ser revista quando houver cadastro real de usuários.
 
+## D33. Prefect e Spark dentro da Administração (23/11/2026)
+
+As interfaces do Prefect e do histórico do Spark abrem pelo próprio app, em `/sistema/`, e só para o **administrador real**. Assim, não precisam de subdomínio, porta pública ou login próprio. O cookie da sessão não é repassado a essas ferramentas. Ações feitas no Prefect valem de verdade. O histórico do Spark guarda 30 dias e mostra trabalhos concluídos.
+
 ## Análise: abastecimento crítico e ovitrampas (22/11/2026)
 
 Hipótese: períodos críticos, com dias seguidos sem água ou pouquíssimo abastecimento, acompanham IPO e IDV maiores no mesmo local.

@@ -135,6 +135,8 @@ func requisicaoLocal(r *http.Request) bool {
 func regraRota(metodo, caminho string) []string {
 	leitura := metodo == http.MethodGet || metodo == http.MethodHead
 	switch {
+	case strings.HasPrefix(caminho, "/sistema/"):
+		return []string{"sistema_real"}
 	case caminho == "/geo/ovitrampas.json" || caminho == "/geo/edls.json":
 		return []string{"pontos"}
 	case strings.HasPrefix(caminho, "/geo/") || strings.HasPrefix(caminho, "/tiles/"):
@@ -400,9 +402,13 @@ func (a *App) responderMascarado(w http.ResponseWriter, r *http.Request, prox ht
 func (a *App) protegido(prox http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("X-Frame-Options", "DENY")
-		w.Header().Set("Referrer-Policy", "no-referrer")
 		c := r.URL.Path
+		if strings.HasPrefix(c, "/sistema/") {
+			w.Header().Set("X-Frame-Options", "SAMEORIGIN") // Prefect e Spark abrem dentro da Administração.
+		} else {
+			w.Header().Set("X-Frame-Options", "DENY")
+		}
+		w.Header().Set("Referrer-Policy", "no-referrer")
 		if !a.auth.ativo {
 			if !requisicaoLocal(r) {
 				http.Error(w, "Acesso indisponível: login desativado fora do ambiente local.", http.StatusServiceUnavailable)
@@ -412,11 +418,12 @@ func (a *App) protegido(prox http.Handler) http.Handler {
 			prox.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), chaveContexto{}, s)))
 			return
 		}
-		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Header.Get("Origin") != a.auth.urlBase {
+		websocket := strings.EqualFold(r.Header.Get("Upgrade"), "websocket")
+		if (websocket || (r.Method != http.MethodGet && r.Method != http.MethodHead)) && r.Header.Get("Origin") != a.auth.urlBase {
 			erro(w, http.StatusForbidden, "origem não permitida")
 			return
 		}
-		if strings.HasPrefix(c, "/api/v1/auth/") || !(strings.HasPrefix(c, "/api/") || strings.HasPrefix(c, "/geo/") || strings.HasPrefix(c, "/tiles/")) {
+		if strings.HasPrefix(c, "/api/v1/auth/") || !(strings.HasPrefix(c, "/api/") || strings.HasPrefix(c, "/geo/") || strings.HasPrefix(c, "/tiles/") || strings.HasPrefix(c, "/sistema/")) {
 			prox.ServeHTTP(w, r)
 			return
 		}
