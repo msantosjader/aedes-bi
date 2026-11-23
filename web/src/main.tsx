@@ -32,7 +32,7 @@ const ANALISE = [["visao", "Visão geral"], ["ovitrampas", "Ovitrampas"], ["edls
 const PAINEIS = ANALISE.slice(1);
 const GRUPOS_MENU = [["Vigilância", PAINEIS.slice(0, 3)], ["Contexto", PAINEIS.slice(3)]] as const;
 const ADMIN = [["importar", "Importar", Importar], ["dados", "Dados", Dados], ["arquivos", "Arquivos", Arquivos], ["processamento", "Processamento", Processamento], ["qualidade", "Qualidade", Qualidade], ["pessoas", "Pessoas", Pessoas]] as const;
-const TRABALHO = [["painel", "Painel"], ["ciclos", "Ciclos"], ["digitar", "Apoio"], ["apoio", "Recebimento"], ["recebimento", "Recebimento"], ["laboratorio", "Laboratório"], ["conferencia", "Conferência"], ["pendencias", "Pendências"], ["manutencao", "Manutenção EDL"]] as const;
+const TRABALHO = [["painel", "Painel"], ["ciclos", "Ciclos"], ["rotas", "Rotas"], ["digitar", "Apoio"], ["apoio", "Recebimento"], ["recebimento", "Recebimento"], ["laboratorio", "Laboratório"], ["conferencia", "Conferência"], ["pendencias", "Pendências"], ["manutencao", "Manutenção EDL"]] as const;
 const CAMADAS = ["chuva", "temperatura", "abastecimento"];
 const VALIDAS: string[] = [...ANALISE.map((a) => a[0]), "chuva", "temperatura", ...TRABALHO.map((a) => a[0]), "administracao", ...ADMIN.map((a) => a[0])];
 const lerAba = () => {
@@ -40,7 +40,7 @@ const lerAba = () => {
   return VALIDAS.includes(h) ? h : "visao";
 };
 
-const CAP_TELA: Record<string, string[]> = { painel: ["operacao_ver"], ciclos: ["ciclos"], digitar: ["digitar"], apoio: ["apoio"], recebimento: ["laboratorio"], laboratorio: ["laboratorio", "conferencia", "conferencia_ver"], conferencia: ["conferencia", "conferencia_ver"], pendencias: ["pendencias", "pendencias_ver"], manutencao: ["edl", "edl_ver"], administracao: ["sistema_ver", "pessoas"], pessoas: ["pessoas"], importar: ["sistema_ver"], dados: ["sistema_real"], arquivos: ["sistema_real"], processamento: ["sistema_ver"], qualidade: ["sistema_ver"] };
+const CAP_TELA: Record<string, string[]> = { painel: ["operacao_ver"], ciclos: ["ciclos"], rotas: ["rotas", "rotas_ver"], digitar: ["digitar"], apoio: ["apoio"], recebimento: ["laboratorio"], laboratorio: ["laboratorio", "conferencia", "conferencia_ver"], conferencia: ["conferencia", "conferencia_ver"], pendencias: ["pendencias", "pendencias_ver"], manutencao: ["edl", "edl_ver"], administracao: ["sistema_ver", "pessoas"], pessoas: ["pessoas"], importar: ["sistema_ver"], dados: ["sistema_real"], arquivos: ["sistema_real"], processamento: ["sistema_ver"], qualidade: ["sistema_ver"] };
 const podeTela = (k: string) => pode(...(CAP_TELA[k] ?? ["paineis"]));
 const primeiraTela = () => VALIDAS.find(podeTela) ?? "visao";
 
@@ -61,6 +61,7 @@ const ICONES: Record<string, string> = {
   painel: "M4 20V10M10 20V4M16 20v-7M21 20H3",
   recebimento: "M4 8l8-5 8 5v10l-8 4-8-4zM4 8l8 4 8-4M12 12v10",
   manutencao: "M12 3l9 9-9 9-9-9zM12 8v4l3 2",
+  rotas: "M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 17h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7",
   digitar: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4M13 20h7",
   ciclos: "M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5",
   laboratorio: "M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8",
@@ -157,7 +158,7 @@ function App({ s }: { s: Sessao }) {
           {temDemo && (TRABALHO.some(([k]) => podeTela(k)) || pode("campo")) && <div class="menu-secao" role="group" aria-label="Operação"><p class="lateral-secao rotulo">Operação</p>{TRABALHO.filter(([k]) => podeTela(k) && !["apoio", "recebimento", "conferencia", "pendencias"].includes(k)).map(([k, n]) => item(k, n, "", k === "laboratorio" ? ["recebimento", "laboratorio", "conferencia"].includes(aba) : k === "digitar" ? ["digitar", "apoio"].includes(aba) : k === "painel" ? ["painel", "pendencias"].includes(aba) : k === aba))}{pode("campo") && <a href="/campo" title={recolhido ? "App de campo" : undefined}><Icone d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2" /><span class="rotulo">App de campo</span></a>}</div>}
         </nav>
         {podeTela("administracao") && <nav class="lateral-admin" aria-label="Administração">{item("administracao", "Administração", "", aba === "administracao" || !!secaoAdmin)}</nav>}
-        {!s.sem_login && <div class="lateral-perfil"><label>Perfil · demonstração<select value={s.perfil} onChange={async (e) => { try { await escolherPerfil((e.target as HTMLSelectElement).value); location.reload(); } catch { location.reload(); } }}>{s.perfis.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label><div><small title={s.email}>{s.email}</small><button type="button" onClick={async () => { try { await sair(); } finally { location.assign("/"); } }}>Sair</button></div></div>}
+        {!s.sem_login && <div class="lateral-perfil"><label>Perfil · demonstração<select value={s.perfil} onChange={async (e) => { try { await escolherPerfil((e.target as HTMLSelectElement).value); location.reload(); } catch { location.reload(); } }}>{s.perfis.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>{s.personas.some((p) => p.perfil === s.perfil) && <label>Atuando como<select value={s.pessoa?.id ?? ""} onChange={async (e) => { try { await escolherPerfil(s.perfil, Number((e.target as HTMLSelectElement).value)); } finally { location.reload(); } }}>{s.personas.filter((p) => p.perfil === s.perfil).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>}<div><small title={s.email}>{s.email}</small><button type="button" onClick={async () => { try { await sair(); } finally { location.assign("/"); } }}>Sair</button></div></div>}
         <div class="lateral-base">
           <BotaoTema />
           <span class="lateral-espaco" />

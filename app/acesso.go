@@ -43,10 +43,10 @@ var perfisDemo = [][2]string{{"administrador", "Administrador"}, {"gestor", "Ges
 
 // capacidadesPerfil é a matriz de docs/proposta-login-perfis.md. Quem não está aqui não acessa.
 var capacidadesPerfil = map[string][]string{
-	"administrador": {"paineis", "pontos", "ocorrencias", "operacao_ver", "ciclos", "laboratorio", "conferencia", "conferencia_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "config", "sistema_ver", "digitar", "apoio"},
-	"gestor":        {"paineis", "pontos", "ocorrencias", "operacao_ver", "ciclos", "laboratorio", "conferencia", "conferencia_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "config", "digitar", "apoio"},
-	"analista":      {"paineis", "pontos", "ocorrencias", "operacao_ver", "conferencia_ver", "pendencias_ver", "edl_ver", "digitar"},
-	"supervisor":    {"paineis", "pontos", "ocorrencias", "operacao_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "digitar", "apoio"},
+	"administrador": {"paineis", "pontos", "ocorrencias", "operacao_ver", "ciclos", "laboratorio", "conferencia", "conferencia_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "config", "sistema_ver", "digitar", "apoio", "rotas", "rotas_ver"},
+	"gestor":        {"paineis", "pontos", "ocorrencias", "operacao_ver", "ciclos", "laboratorio", "conferencia", "conferencia_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "config", "digitar", "apoio", "rotas", "rotas_ver"},
+	"analista":      {"paineis", "pontos", "ocorrencias", "operacao_ver", "conferencia_ver", "pendencias_ver", "edl_ver", "digitar", "rotas_ver"},
+	"supervisor":    {"paineis", "pontos", "ocorrencias", "operacao_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "digitar", "apoio", "rotas", "rotas_ver"},
 	"apoio":         {"paineis", "operacao_ver", "digitar", "apoio", "edl_ver"},
 	"laboratorio":   {"paineis", "operacao_ver", "laboratorio"},
 	"agente":        {"campo", "digitar", "edl_ver"},
@@ -66,6 +66,9 @@ type sessaoAtual struct {
 	ID, UsuarioID    int64
 	Email, Perfil    string
 	Nome             string
+	PessoaID         int64
+	PessoaNome       string
+	PessoaDistritos  []int
 	AdminReal        bool
 	PerfilCadastrado string
 	Local            bool
@@ -171,6 +174,10 @@ func regraDemo(metodo, resto string) []string {
 	switch {
 	case resto == "estado" && leitura:
 		return []string{"autenticado"}
+	case resto == "rotas" && leitura:
+		return []string{"rotas", "rotas_ver"}
+	case resto == "rotas" && metodo == http.MethodPut:
+		return []string{"rotas"}
 	case resto == "pessoas" && leitura:
 		return []string{"digitar", "laboratorio"}
 	case resto == "ocorrencias" && leitura:
@@ -246,6 +253,14 @@ func autorDoEvento(s *sessaoAtual) (any, any) {
 		return nil, nil
 	}
 	return s.UsuarioID, s.Perfil
+}
+
+// pessoaAtuando devolve a pessoa fictícia escolhida na demonstração.
+func pessoaAtuando(s *sessaoAtual) any {
+	if s == nil || s.PessoaID == 0 {
+		return nil
+	}
+	return s.PessoaID
 }
 
 func rotaComEnderecos(caminho string) bool {
@@ -444,8 +459,9 @@ func (a *App) lerSessao(r *http.Request) (*sessaoAtual, error) {
 	ctx, c := ctxCurto(r)
 	defer c()
 	s := &sessaoAtual{}
-	err = a.db.QueryRow(ctx, `SELECT s.id, u.id, u.email, COALESCE(s.perfil_ativo, ''), u.perfil, COALESCE(u.nome, split_part(u.email, '@', 1)) FROM acesso.sessao s JOIN acesso.usuario u ON u.id = s.usuario_id
-	  WHERE s.token_hash = $1 AND s.revogada_em IS NULL AND s.expira_em > now() AND u.ativo`, hashToken(k.Value)).Scan(&s.ID, &s.UsuarioID, &s.Email, &s.Perfil, &s.PerfilCadastrado, &s.Nome)
+	err = a.db.QueryRow(ctx, `SELECT s.id, u.id, u.email, COALESCE(s.perfil_ativo, ''), u.perfil, COALESCE(u.nome, split_part(u.email, '@', 1)), COALESCE(p.id, 0), COALESCE(p.nome, ''), p.distritos FROM acesso.sessao s JOIN acesso.usuario u ON u.id = s.usuario_id
+	  LEFT JOIN acesso.usuario p ON p.id = s.pessoa_ativa_id AND p.ficticio AND p.ativo AND p.perfil = s.perfil_ativo
+	  WHERE s.token_hash = $1 AND s.revogada_em IS NULL AND s.expira_em > now() AND u.ativo`, hashToken(k.Value)).Scan(&s.ID, &s.UsuarioID, &s.Email, &s.Perfil, &s.PerfilCadastrado, &s.Nome, &s.PessoaID, &s.PessoaNome, &s.PessoaDistritos)
 	if err != nil {
 		return nil, err
 	}
@@ -525,7 +541,24 @@ func (a *App) authSessao(w http.ResponseWriter, r *http.Request) {
 	if caps == nil {
 		caps = []string{}
 	}
-	responderJSON(w, map[string]any{"usuario_id": s.UsuarioID, "nome": s.Nome, "email": s.Email, "perfil": s.Perfil, "perfis": perfis, "capacidades": caps, "admin_real": s.AdminReal, "mascarado": !s.AdminReal, "sem_login": s.Local})
+	personas := []map[string]any{}
+	if !s.Local {
+		if linhas, e := a.db.Query(r.Context(), `SELECT id, nome, perfil FROM acesso.usuario WHERE ficticio AND ativo AND nome IS NOT NULL ORDER BY nome`); e == nil {
+			defer linhas.Close()
+			for linhas.Next() {
+				var id int64
+				var nome, perfil string
+				if linhas.Scan(&id, &nome, &perfil) == nil {
+					personas = append(personas, map[string]any{"id": id, "nome": nome, "perfil": perfil})
+				}
+			}
+		}
+	}
+	var pessoa any
+	if s.PessoaID != 0 {
+		pessoa = map[string]any{"id": s.PessoaID, "nome": s.PessoaNome}
+	}
+	responderJSON(w, map[string]any{"pessoa": pessoa, "personas": personas, "usuario_id": s.UsuarioID, "nome": s.Nome, "email": s.Email, "perfil": s.Perfil, "perfis": perfis, "capacidades": caps, "admin_real": s.AdminReal, "mascarado": !s.AdminReal, "sem_login": s.Local})
 }
 
 func (a *App) authPedir(w http.ResponseWriter, r *http.Request) {
@@ -740,7 +773,8 @@ func (a *App) authPerfil(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var b struct {
-		Perfil string `json:"perfil"`
+		Perfil   string `json:"perfil"`
+		PessoaID *int64 `json:"pessoa_id"`
 	}
 	if err = json.NewDecoder(http.MaxBytesReader(w, r.Body, 256)).Decode(&b); err != nil || capacidadesPerfil[b.Perfil] == nil {
 		erro(w, 400, "perfil inválido")
@@ -748,11 +782,23 @@ func (a *App) authPerfil(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, c := ctxCurto(r)
 	defer c()
-	if _, err = a.db.Exec(ctx, `UPDATE acesso.sessao SET perfil_ativo = $2 WHERE id = $1`, s.ID, b.Perfil); err != nil {
+	// Só pessoas fictícias do mesmo perfil podem ser usadas na demonstração.
+	var pessoa *int64
+	if b.PessoaID != nil {
+		err = a.db.QueryRow(ctx, `SELECT id FROM acesso.usuario WHERE id = $1 AND ficticio AND ativo AND perfil = $2`, *b.PessoaID, b.Perfil).Scan(&pessoa)
+		if err != nil {
+			erro(w, 400, "pessoa inválida para este perfil")
+			return
+		}
+	} else if err = a.db.QueryRow(ctx, `SELECT id FROM acesso.usuario WHERE ficticio AND ativo AND perfil = $1 ORDER BY nome LIMIT 1`, b.Perfil).Scan(&pessoa); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		erroDB(w, err)
 		return
 	}
-	a.auditar(ctx, s.UsuarioID, b.Perfil, "troca_perfil", map[string]any{"anterior": s.Perfil})
+	if _, err = a.db.Exec(ctx, `UPDATE acesso.sessao SET perfil_ativo = $2, pessoa_ativa_id = $3 WHERE id = $1`, s.ID, b.Perfil, pessoa); err != nil {
+		erroDB(w, err)
+		return
+	}
+	a.auditar(ctx, s.UsuarioID, b.Perfil, "troca_perfil", map[string]any{"anterior": s.Perfil, "pessoa": pessoa})
 	w.WriteHeader(204)
 }
 

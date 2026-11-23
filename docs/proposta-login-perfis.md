@@ -110,6 +110,7 @@ Hoje a API não tem autenticação. Em um endereço público, qualquer pessoa po
 | Pendências | Sim | Sim | Leitura | Seu DS | Não | Não | Não |
 | Manutenção EDL | Sim | Sim | Leitura | Seu DS | Não | Registra visita | Não |
 | App de campo | Sim | Sim | Não | Sim | Não | Sim | Não |
+| Rotas | Sim | Sim | Leitura | Seu DS | Não | Não | Não |
 | Digitar fichas em papel, sem contagem | Sim | Sim | Sim | Sim | Não | Sim | Não |
 | Usuários | Todos | Exceto Admin | Não | Não | Não | Não | Não |
 | Dados, importação e processamento | Sim | Não | Não | Não | Não | Não | Não |

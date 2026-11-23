@@ -490,7 +490,8 @@ func (a *App) demoPalhetas(w http.ResponseWriter, r *http.Request) {
 		erro(w, 400, "ciclo inválido")
 		return
 	}
-	a.lista(w, r, `SELECT p.*, c.conferida_em, c.conferida_por FROM demo.v_palheta p LEFT JOIN demo.v_conferencia c ON c.palheta_id = p.id WHERE p.ciclo_id = $1 ORDER BY p.ds, p.bairro, p.ordem`, id)
+	a.lista(w, r, `SELECT p.*, c.conferida_em, c.conferida_por, vr.agente_id agente_rota_id, vr.agente agente_rota FROM demo.v_palheta p LEFT JOIN demo.v_conferencia c ON c.palheta_id = p.id
+	  LEFT JOIN demo.armadilha ar ON ar.codigo = p.codigo LEFT JOIN demo.v_rota vr ON vr.armadilha_id = ar.id WHERE p.ciclo_id = $1 ORDER BY p.ds, p.bairro, p.ordem`, id)
 }
 
 func (a *App) demoEventos(w http.ResponseWriter, r *http.Request) {
@@ -534,11 +535,11 @@ func (a *App) demoEventos(w http.ResponseWriter, r *http.Request) {
 		           $3::text IN ('etapa', 'leitura') AND v.fase = 'substituida' substituida
 		    FROM demo.palheta p JOIN demo.ciclo c ON c.id = p.ciclo_id JOIN demo.v_palheta v ON v.id = p.id WHERE p.id = $2
 		  ), novo AS (
-		    INSERT INTO demo.evento (id, palheta_id, tipo, ocorrido_em, dados, usuario_id, perfil)
+		    INSERT INTO demo.evento (id, palheta_id, tipo, ocorrido_em, dados, usuario_id, perfil, atuando_como)
 		    SELECT $1::uuid, id, $3::text, $4::timestamptz,
 		      CASE WHEN status = 'fechado' AND $3::text = 'visita'
 		           THEN $5::jsonb || jsonb_build_object('ciclo_recuperacao', (SELECT a.numero || '/' || a.ano FROM demo.ciclo a WHERE a.status = 'aberto'))
-		           ELSE $5::jsonb END, $6::bigint, $7::text
+		           ELSE $5::jsonb END, $6::bigint, $7::text, $8::bigint
 		    FROM alvo WHERE pode
 		      AND NOT ($3::text = 'leitura' AND (SELECT count(*) FROM demo.evento x WHERE x.palheta_id = $2 AND x.tipo = 'leitura') >= 3)
 		      AND NOT ($3::text = 'conferencia' AND NOT EXISTS (SELECT 1 FROM demo.v_palheta y WHERE y.id = $2 AND y.ovos IS NOT NULL AND y.devolucao IS NULL))
@@ -550,7 +551,7 @@ func (a *App) demoEventos(w http.ResponseWriter, r *http.Request) {
 		              WHEN EXISTS (SELECT 1 FROM alvo WHERE substituida) THEN 'substituida'
 		              WHEN $3::text = 'leitura' AND EXISTS (SELECT 1 FROM alvo WHERE pode) THEN 'limite'
 		              WHEN $3::text = 'conferencia' AND EXISTS (SELECT 1 FROM alvo WHERE pode) THEN 'sem_leitura'
-		              ELSE 'ciclo_fechado' END`, e.ID, e.PalhetaID, e.Tipo, e.OcorridoEm, string(dados), usuario, perfil).Scan(&status)
+		              ELSE 'ciclo_fechado' END`, e.ID, e.PalhetaID, e.Tipo, e.OcorridoEm, string(dados), usuario, perfil, pessoaAtuando(sessao)).Scan(&status)
 		switch {
 		case err != nil:
 			saida = append(saida, resultadoEvento{e.ID, "erro", "falha ao gravar"})
@@ -679,8 +680,8 @@ func (a *App) demoHistorico(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	a.lista(w, r, `SELECT e.id, e.tipo, e.ocorrido_em, e.recebido_em, e.dados, e.perfil, COALESCE(u.nome, split_part(u.email, '@', 1)) registrado_por
-	  FROM demo.evento e LEFT JOIN acesso.usuario u ON u.id = e.usuario_id WHERE e.palheta_id = $1 ORDER BY e.ocorrido_em, e.recebido_em, e.id`, id)
+	a.lista(w, r, `SELECT e.id, e.tipo, e.ocorrido_em, e.recebido_em, e.dados, e.perfil, COALESCE(u.nome, split_part(u.email, '@', 1)) registrado_por, pa.nome atuando_como
+	  FROM demo.evento e LEFT JOIN acesso.usuario u ON u.id = e.usuario_id LEFT JOIN acesso.usuario pa ON pa.id = e.atuando_como WHERE e.palheta_id = $1 ORDER BY e.ocorrido_em, e.recebido_em, e.id`, id)
 }
 
 // demoRecuperacoes separa o que falta resgatar do ciclo anterior e o que já foi resgatado e segue para o laboratório.
@@ -700,9 +701,9 @@ func (a *App) demoBairros(w http.ResponseWriter, r *http.Request) {
 		erro(w, 400, "ciclo inválido")
 		return
 	}
-	a.lista(w, r, `SELECT x.bairro_id id, x.bairro nome, x.ds, count(*) armadilhas FROM demo.palheta p
-	  JOIN demo.armadilha x ON x.id = p.armadilha_id WHERE p.ciclo_id = $1 AND x.bairro_id IS NOT NULL
-	  GROUP BY 1, 2, 3 ORDER BY 3, 2`, id)
+	a.lista(w, r, `SELECT x.bairro_id id, x.bairro nome, x.ds, count(*) armadilhas, count(*) FILTER (WHERE vr.agente_id = $2::bigint) na_rota FROM demo.palheta p
+	  JOIN demo.armadilha x ON x.id = p.armadilha_id LEFT JOIN demo.v_rota vr ON vr.armadilha_id = x.id WHERE p.ciclo_id = $1 AND x.bairro_id IS NOT NULL
+	  GROUP BY 1, 2, 3 ORDER BY (count(*) FILTER (WHERE vr.agente_id = $2::bigint) > 0) DESC, 3, 2`, id, pessoaOuZero(sessaoDe(r)))
 }
 
 // demoRota entrega um bairro com posição, contorno leve e as últimas contagens de cada armadilha.
@@ -719,7 +720,8 @@ func (a *App) demoRota(w http.ResponseWriter, r *http.Request) {
 	  'edls', COALESCE((SELECT json_agg(x ORDER BY x.ultima_visita NULLS FIRST, x.id) FROM demo.v_edl x WHERE x.bairro_id = $2), '[]'),
 	  'recuperar', COALESCE((SELECT json_agg(t ORDER BY t.ordem) FROM (
 	    SELECT p.id, p.codigo, p.ds, p.bairro, p.bairro_id, p.ordem, p.quarteirao, p.logradouro, p.numero, p.tipo_imovel,
-	           round(p.lat::numeric, 6) lat, round(p.lon::numeric, 6) lon, p.confianca, p.situacao, c.numero ciclo_origem, c.ano ano_origem,
+	           round(p.lat::numeric, 6) lat, round(p.lon::numeric, 6) lon, p.confianca, p.situacao,
+	           (SELECT vr.agente_id = $3::bigint FROM demo.v_rota vr JOIN demo.armadilha ar ON ar.id = vr.armadilha_id WHERE ar.codigo = p.codigo) na_rota, c.numero ciclo_origem, c.ano ano_origem,
 	           COALESCE((SELECT json_agg(h ORDER BY h.ano DESC, h.ciclo DESC) FROM (
 	             SELECT g.ano, g.ciclo, g.n_ovos ovos, g.situacao, g.recuperada, g.examinada, l.lida_em FROM gold.ovt_palheta_ciclo g
 	             LEFT JOIN vig.leitura l ON l.palheta_id = g.palheta_id AND l.vigente
@@ -730,11 +732,12 @@ func (a *App) demoRota(w http.ResponseWriter, r *http.Request) {
 	  'palhetas', COALESCE((SELECT json_agg(t ORDER BY t.ordem) FROM (
 	    SELECT p.id, p.codigo, p.ds, p.bairro, p.bairro_id, p.ordem, p.quarteirao, p.logradouro, p.numero, p.tipo_imovel,
 	           round(p.lat::numeric, 6) lat, round(p.lon::numeric, 6) lon, p.confianca, p.situacao,
+	           (SELECT vr.agente_id = $3::bigint FROM demo.v_rota vr JOIN demo.armadilha ar ON ar.id = vr.armadilha_id WHERE ar.codigo = p.codigo) na_rota,
 	           COALESCE((SELECT json_agg(h ORDER BY h.ano DESC, h.ciclo DESC) FROM (
 	             SELECT g.ano, g.ciclo, g.n_ovos ovos, g.situacao, g.recuperada, g.examinada, l.lida_em FROM gold.ovt_palheta_ciclo g
 	             LEFT JOIN vig.leitura l ON l.palheta_id = g.palheta_id AND l.vigente
 	             WHERE g.armadilha_id = p.vig_armadilha_id ORDER BY g.ano DESC, g.ciclo DESC LIMIT 6) h), '[]') historico
-	    FROM demo.v_palheta p WHERE p.ciclo_id = $1 AND p.bairro_id = $2) t), '[]'))::text`, id, bairro)
+	    FROM demo.v_palheta p WHERE p.ciclo_id = $1 AND p.bairro_id = $2) t), '[]'))::text`, id, bairro, pessoaOuZero(sessaoDe(r)))
 }
 
 // validarFichaPapel confere os campos extras de um registro digitado da ficha.
@@ -784,12 +787,12 @@ func (a *App) gravarVisitaEdl(r *http.Request, e eventoDemo) resultadoEvento {
 	}
 	var status string
 	err := a.db.QueryRow(ctx, `WITH alvo AS (SELECT id FROM vig.edl_ponto WHERE id = $2 AND ativa), novo AS (
-	    INSERT INTO demo.edl_visita (id, edl_ponto_id, ocorrido_em, resultado, agua, tela_trocada, observacao, quantidade_encontrada, usuario_id, perfil, origem, agente_id, agente)
-	    SELECT $1::uuid, id, $3::timestamptz, $4, $5, $6::boolean, $7, $8::int, $9::bigint, $10::text, $11::text, (SELECT p.id FROM acesso.usuario p WHERE p.id = $12::bigint), $13::text FROM alvo
+	    INSERT INTO demo.edl_visita (id, edl_ponto_id, ocorrido_em, resultado, agua, tela_trocada, observacao, quantidade_encontrada, usuario_id, perfil, origem, agente_id, agente, atuando_como)
+	    SELECT $1::uuid, id, $3::timestamptz, $4, $5, $6::boolean, $7, $8::int, $9::bigint, $10::text, $11::text, (SELECT p.id FROM acesso.usuario p WHERE p.id = $12::bigint), $13::text, $14::bigint FROM alvo
 	    ON CONFLICT (id) DO NOTHING RETURNING id)
 	  SELECT CASE WHEN EXISTS (SELECT 1 FROM novo) THEN 'gravado'
 	              WHEN EXISTS (SELECT 1 FROM demo.edl_visita WHERE id = $1::uuid) THEN 'duplicado'
-	              ELSE 'sem_edl' END`, e.ID, e.EdlPontoID, e.OcorridoEm, e.Dados["resultado"], texto("agua"), tela, texto("observacao"), quantidade, autor, perfilAutor, texto("origem"), agenteID, texto("agente")).Scan(&status)
+	              ELSE 'sem_edl' END`, e.ID, e.EdlPontoID, e.OcorridoEm, e.Dados["resultado"], texto("agua"), tela, texto("observacao"), quantidade, autor, perfilAutor, texto("origem"), agenteID, texto("agente"), pessoaAtuando(sessaoDe(r))).Scan(&status)
 	switch {
 	case err != nil:
 		return resultadoEvento{e.ID, "erro", "falha ao gravar"}
@@ -804,6 +807,13 @@ func (a *App) demoEdls(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	a.lista(w, r, `SELECT id, categoria, tipo_local, bairro, ds, quantidade, endereco, numero, lat, lon, ultima_visita, agua, tela_trocada, ultima_tentativa, ultimo_resultado
 	  FROM demo.v_edl ORDER BY ultima_visita NULLS FIRST, ds, bairro, id`)
+}
+
+func pessoaOuZero(s *sessaoAtual) int64 {
+	if s == nil {
+		return 0
+	}
+	return s.PessoaID
 }
 
 func responderJSON(w http.ResponseWriter, v any) {

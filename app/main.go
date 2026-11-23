@@ -56,6 +56,7 @@ func main() {
 	a.garantirAdmin(ctx)
 	a.rotasAcesso(m)
 	a.rotasPessoas(m)
+	a.rotasAgentes(m)
 	a.rotasDemo(m)
 	m.HandleFunc("GET /api/v1/meta", a.meta)
 	m.HandleFunc("GET /api/v1/mapa/{camada}/{data}", a.mapa)
