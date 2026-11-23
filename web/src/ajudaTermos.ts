@@ -22,6 +22,7 @@ export const TERMOS = {
   atuando: { nome: "Atuando como", texto: "Na demonstração, você vê o sistema como uma pessoa de exemplo. Seu login real continua registrado em cada ação.", artigo: "primeiros-passos" },
   distritos: { nome: "Distritos do Supervisor", texto: "O Supervisor vê e altera na operação só os distritos marcados aqui. Os distritos do Agente vêm da rota.", artigo: "pessoas" },
   consolidacao: { nome: "Em consolidação", texto: "Semanas recentes do InfoDengue, cujos casos e estimativas ainda podem mudar com novas notificações.", artigo: "infodengue" },
+  qc: { nome: "QC da chuva", texto: "Controle de qualidade. Compara cada estação com as outras e retira do cálculo picos falsos, zeros de sensor com defeito e estações com viés.", artigo: "qc-chuva" },
   programado: { nome: "Abastecimento programado", texto: "Calendário divulgado pela Compesa. Mostra o que foi programado, e não a falta real de água em cada imóvel.", artigo: "abastecimento" },
 } satisfies Record<string, Termo>;
 

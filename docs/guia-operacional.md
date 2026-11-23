@@ -55,6 +55,8 @@ Em Importar, cada fonte mostra blocos concluídos, pendentes, em execução, com
 
 ## Chuva e controle de qualidade
 
+A explicação completa, com regras, resultados e limites, está na [metodologia do QC da chuva](metodologia-qc-chuva.md).
+
 A superfície usa leituras OK de estações automáticas sem alerta de viés. Em cada dia são exigidas pelo menos cinco automáticas aprovadas na rede. Para cada hexágono usa até quatro estações em um raio de 20 km, com peso inversamente proporcional ao quadrado da distância e distância mínima de 50 m. Convencionais continuam acessíveis como pontos. Na ausência de superfície em um hexágono e dia, a camada usa o Open-Meteo quando disponível; os acumulados podem combinar as fontes em dias diferentes, identificados no mapa. O dia corrente da APAC é excluído do QC diário por estar incompleto.
 
 O QC compara cada estação com a mediana de pelo menos três outras estações. Exige 180 dias válidos para avaliar uma estação. Marca pico quando ultrapassa 80 mm e a mediana da rede fica abaixo de 5 mm. Detecta meses de possível zero falso quando o total da estação fica abaixo de 15% da referência, com pelo menos 40 mm na rede. Há duas iterações e uma regra de ponte de até quatro meses. A razão acumulada em relação à rede fora de 0,70 a 1,60 gera alerta de viés quando há base suficiente. As flags e limiares estão em [../pipelines/aedes/qc_chuva.py](../pipelines/aedes/qc_chuva.py).
