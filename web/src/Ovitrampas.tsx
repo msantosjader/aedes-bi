@@ -178,7 +178,8 @@ export default function Ovitrampas() {
     <BarraCiclo ciclo={r.ciclo} ciclos={r.ciclos} onMudar={setCicloId} />
     <div class="pagina vigilancia">
       <header class="vig-topo ovt-topo">
-        <div><p class="vig-sobre">Ovitrampas em Recife · ciclo {r.ciclo.numero} de {r.ciclo.ano} · {num(noCenario ? Number(noCenario.n) : r.municipio.examinadas, 0)} de {num(r.municipio.palhetas, 0)} palhetas examinadas{noCenario && Number(r.municipio.recuperadas_com_contagem) > 0 ? `, incluindo ${num(r.municipio.recuperadas_com_contagem, 0)} recuperadas` : ""}</p><h1>Ovitrampas por território<AjudaLink /></h1></div>
+        <div><p class="vig-sobre">Ovitrampas em Recife · ciclo {r.ciclo.numero} de {r.ciclo.ano} · {num(noCenario ? Number(noCenario.n) : r.municipio.examinadas, 0)} de {num(r.municipio.palhetas, 0)} palhetas examinadas{noCenario && Number(r.municipio.recuperadas_com_contagem) > 0 ? `, incluindo ${num(r.municipio.recuperadas_com_contagem, 0)} recuperadas` : ""}</p><h1>Ovitrampas por território<AjudaLink /></h1>
+        </div>
         {visao === "indicadores" && <div class="ovt-controles">
           <div class="janelas" role="group" aria-label="Indicador">{LISTA.map((k) => <button key={k} class={k === indicador ? "ativo" : ""} aria-pressed={k === indicador} title={INDICADORES[k].explica} onClick={() => setIndicador(k)}>{INDICADORES[k].nome}</button>)}</div><Dica termo={indicador} />
           <div class="ovt-rec-grupo" role="group" aria-label="Palhetas recuperadas"><label class="check-recuperadas"><input type="checkbox" checked={recuperadas} onChange={(e) => mudarRecuperadas((e.target as HTMLInputElement).checked)} />Incluir recuperadas</label><Dica termo="recuperada" />
