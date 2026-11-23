@@ -1,10 +1,14 @@
-export type Sessao = { usuario_id: number; nome: string; email: string; perfil: string; perfis: { id: string; nome: string }[]; capacidades: string[]; admin_real: boolean; mascarado: boolean; sem_login: boolean };
+export type PessoaDemo = { id: number; nome: string; perfil: string };
+export type Sessao = { pessoa: { id: number; nome: string } | null; personas: PessoaDemo[]; usuario_id: number; nome: string; email: string; perfil: string; perfis: { id: string; nome: string }[]; capacidades: string[]; admin_real: boolean; mascarado: boolean; sem_login: boolean };
 
 let atual: Sessao | null = null;
 
 export const sessao = () => atual;
 
 /** A tela só esconde o que o perfil não usa. A permissão de verdade é conferida no servidor. */
+export const pessoaAtualId = () => atual?.pessoa?.id ?? atual?.usuario_id;
+export const nomeAtual = () => atual?.pessoa?.nome ?? atual?.nome;
+
 export const pode = (...c: string[]) => !!atual && c.some((x) => atual!.capacidades.includes(x));
 
 export async function carregarSessao(): Promise<Sessao | null> {
@@ -26,5 +30,5 @@ async function enviarAcesso(url: string, method: string, corpo?: unknown) {
 export const pedirAcesso = (email: string) => enviarAcesso("pedir", "POST", { email });
 export const entrarComToken = (token: string) => enviarAcesso("entrar", "POST", { token });
 export const entrarComCodigo = (email: string, codigo: string) => enviarAcesso("entrar", "POST", { email, codigo });
-export const escolherPerfil = (perfil: string) => enviarAcesso("perfil", "PUT", { perfil });
+export const escolherPerfil = (perfil: string, pessoa_id?: number) => enviarAcesso("perfil", "PUT", { perfil, ...(pessoa_id ? { pessoa_id } : {}) });
 export const sair = () => enviarAcesso("sair", "POST");

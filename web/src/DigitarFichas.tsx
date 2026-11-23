@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { sessao } from "./acesso";
+import { pessoaAtualId } from "./acesso";
 import { agoraBR, enviar, mascaraData, momentoISO, novoId, type NovoEvento, type PessoaOperacao } from "./operacaoApi";
 import type { PalhetaFase } from "./PainelCiclo";
 
-export type PalhetaFicha = PalhetaFase & { ordem: number; quarteirao: string | null; ciclo_origem?: number; ano_origem?: number };
+export type PalhetaFicha = PalhetaFase & { agente_rota_id?: number | null; ordem: number; quarteirao: string | null; ciclo_origem?: number; ano_origem?: number };
 type Valor = { data?: string; opcao: string; end: string };
 
 const NORMAL: [string, string][] = [["visitado", "Visitado"], ["fechado", "Fechado"], ["recusado", "Recusado"], ["ovt_seca", "OVT seca"], ["ovt_extraviada", "OVT extraviada"], ["palheta_extraviada", "Palheta extraviada"]];
@@ -18,7 +18,7 @@ export default function DigitarFichas({ lista, pendentes, pessoas, ciclo, onMudo
   const [msg, setMsg] = useState(""), [salvando, setSalvando] = useState(false), [busca, setBusca] = useState(""), [avisoBusca, setAvisoBusca] = useState(""), [destaque, setDestaque] = useState<number | null>(null);
   const ids = useRef(new Map<string, string>());
   const agentes = pessoas.filter((p) => p.perfil === "agente"), agente = agentes.find((p) => String(p.id) === agenteId), supervisores = pessoas.filter((p) => p.perfil === "supervisor"), supervisor = supervisores.find((p) => String(p.id) === supervisorId);
-  useEffect(() => { const eu = pessoas.find((p) => p.perfil === "agente" && p.id === sessao()?.usuario_id); if (eu) setAgenteId((v) => v || String(eu.id)); }, [pessoas]);
+  useEffect(() => { const eu = pessoas.find((p) => p.perfil === "agente" && p.id === pessoaAtualId()); if (eu) setAgenteId((v) => v || String(eu.id)); }, [pessoas]);
   const anteriores = useMemo(() => new Map(pendentes.map((p) => [p.codigo, p])), [pendentes]);
   const bairros = useMemo(() => [...new Map(lista.map((p) => [p.bairro, p.ds])).entries()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR", { numeric: true }) || a[0].localeCompare(b[0], "pt-BR")), [lista]);
   const ficha = useMemo(() => lista.filter((p) => p.bairro === bairro).sort((a, b) => a.ordem - b.ordem), [lista, bairro]);
@@ -40,8 +40,10 @@ export default function DigitarFichas({ lista, pendentes, pessoas, ciclo, onMudo
     l.querySelector<HTMLSelectElement>("select")?.focus();
   }, [destaque, bairro]);
 
+  // Sugere o agente com mais OVTs do bairro na rota.
+  const agenteDaRota = (b: string) => { const n = new Map<number, number>(); for (const p of lista) if (p.bairro === b && p.agente_rota_id) n.set(p.agente_rota_id, (n.get(p.agente_rota_id) ?? 0) + 1); const m = [...n.entries()].sort((x, y) => y[1] - x[1])[0]?.[0]; return agentes.some((a) => a.id === m) ? m : undefined; };
   // Outra ficha pode ser de outro agente, então a autoria não é herdada.
-  const novaFicha = (b: string) => { setBairro(b); setAgenteId(String(agentes.find((p) => p.id === sessao()?.usuario_id)?.id ?? "")); setSupervisorId(""); };
+  const novaFicha = (b: string) => { setBairro(b); setAgenteId(String(agentes.find((p) => p.id === pessoaAtualId())?.id ?? agenteDaRota(b) ?? "")); setSupervisorId(""); };
 
   const irPara = (texto: string) => {
     const q = texto.trim().toUpperCase();
