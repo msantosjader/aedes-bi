@@ -144,6 +144,7 @@ func (a *App) rotasDemo(m *http.ServeMux) {
 	m.HandleFunc("GET /api/v1/demo/palhetas/{id}/eventos", comDemo(a.demoHistorico))
 	m.HandleFunc("GET /api/v1/demo/ciclos/{id}/bairros", comDemo(a.demoBairros))
 	m.HandleFunc("GET /api/v1/demo/ciclos/{id}/rota/{bairro}", comDemo(a.demoRota))
+	m.HandleFunc("GET /api/v1/demo/ciclos/{id}/rota", comDemo(a.demoMinhaRota))
 }
 
 func (a *App) demoEstado(w http.ResponseWriter, r *http.Request) {
@@ -747,11 +748,29 @@ func (a *App) demoRota(w http.ResponseWriter, r *http.Request) {
 		erro(w, http.StatusForbidden, "bairro fora do seu distrito")
 		return
 	}
+	a.responderRota(w, r, id, bairro, "p.bairro_id = $2::int", func(c string) string { return c + " = $2::int" })
+}
+
+// demoMinhaRota entrega todas as OVTs da rota da pessoa ativa, sem exigir a escolha de um bairro.
+func (a *App) demoMinhaRota(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil || id <= 0 {
+		erro(w, 400, "rota inválida")
+		return
+	}
+	const naRota = `SELECT 1 FROM demo.v_rota vr JOIN demo.armadilha ar ON ar.id = vr.armadilha_id WHERE ar.codigo = p.codigo AND vr.agente_id = $3::bigint`
+	a.responderRota(w, r, id, 0, "($2::int = 0 AND EXISTS ("+naRota+"))", func(c string) string {
+		return "($2::int = 0 AND " + c + " IN (SELECT ar.bairro_id FROM demo.v_rota vr JOIN demo.armadilha ar ON ar.id = vr.armadilha_id WHERE vr.agente_id = $3::bigint))"
+	})
+}
+
+// responderRota monta a rota do celular para um bairro ou para a rota inteira do agente.
+func (a *App) responderRota(w http.ResponseWriter, r *http.Request, id, bairro int, palhetas string, noBairro func(string) string) {
 	w.Header().Set("Cache-Control", "no-store")
 	a.jsonSQL(w, r, `SELECT json_build_object(
-	  'contorno', (SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(b.geom, 0.00012), 5)::json FROM ref.bairro b WHERE b.id = $2),
-	  'edls', COALESCE((SELECT json_agg(x ORDER BY x.ultima_visita NULLS FIRST, x.id) FROM demo.v_edl x WHERE x.bairro_id = $2), '[]'),
-	  'recuperar', COALESCE((SELECT json_agg(t ORDER BY t.ordem) FROM (
+	  'contorno', (SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(ST_Union(b.geom), 0.00012), 5)::json FROM ref.bairro b WHERE `+noBairro("b.id")+`),
+	  'edls', COALESCE((SELECT json_agg(x ORDER BY x.ultima_visita NULLS FIRST, x.id) FROM demo.v_edl x WHERE `+noBairro("x.bairro_id")+`), '[]'),
+	  'recuperar', COALESCE((SELECT json_agg(t ORDER BY t.ds, t.bairro, t.ordem) FROM (
 	    SELECT p.id, p.codigo, p.ds, p.bairro, p.bairro_id, p.ordem, p.quarteirao, p.logradouro, p.numero, p.tipo_imovel,
 	           round(p.lat::numeric, 6) lat, round(p.lon::numeric, 6) lon, p.confianca, p.situacao,
 	           (SELECT vr.agente_id = $3::bigint FROM demo.v_rota vr JOIN demo.armadilha ar ON ar.id = vr.armadilha_id WHERE ar.codigo = p.codigo) na_rota, c.numero ciclo_origem, c.ano ano_origem,
@@ -760,9 +779,9 @@ func (a *App) demoRota(w http.ResponseWriter, r *http.Request) {
 	             LEFT JOIN vig.leitura l ON l.palheta_id = g.palheta_id AND l.vigente
 	             WHERE g.armadilha_id = p.vig_armadilha_id ORDER BY g.ano DESC, g.ciclo DESC LIMIT 6) h), '[]') historico
 	    FROM demo.v_palheta p JOIN demo.ciclo c ON c.id = p.ciclo_id
-	    WHERE p.bairro_id = $2 AND (p.situacao IS NULL OR p.situacao IN ('fechado', 'recusado'))
+	    WHERE `+palhetas+` AND (p.situacao IS NULL OR p.situacao IN ('fechado', 'recusado'))
 	      AND c.id = (SELECT u.id FROM demo.ciclo u WHERE u.status = 'fechado' ORDER BY u.ano DESC, u.numero DESC LIMIT 1)) t), '[]'),
-	  'palhetas', COALESCE((SELECT json_agg(t ORDER BY t.ordem) FROM (
+	  'palhetas', COALESCE((SELECT json_agg(t ORDER BY t.ds, t.bairro, t.ordem) FROM (
 	    SELECT p.id, p.codigo, p.ds, p.bairro, p.bairro_id, p.ordem, p.quarteirao, p.logradouro, p.numero, p.tipo_imovel,
 	           round(p.lat::numeric, 6) lat, round(p.lon::numeric, 6) lon, p.confianca, p.situacao,
 	           (SELECT vr.agente_id = $3::bigint FROM demo.v_rota vr JOIN demo.armadilha ar ON ar.id = vr.armadilha_id WHERE ar.codigo = p.codigo) na_rota,
@@ -770,7 +789,7 @@ func (a *App) demoRota(w http.ResponseWriter, r *http.Request) {
 	             SELECT g.ano, g.ciclo, g.n_ovos ovos, g.situacao, g.recuperada, g.examinada, l.lida_em FROM gold.ovt_palheta_ciclo g
 	             LEFT JOIN vig.leitura l ON l.palheta_id = g.palheta_id AND l.vigente
 	             WHERE g.armadilha_id = p.vig_armadilha_id ORDER BY g.ano DESC, g.ciclo DESC LIMIT 6) h), '[]') historico
-	    FROM demo.v_palheta p WHERE p.ciclo_id = $1 AND p.bairro_id = $2) t), '[]'))::text`, id, bairro, pessoaOuZero(sessaoDe(r)))
+	    FROM demo.v_palheta p WHERE p.ciclo_id = $1 AND `+palhetas+`) t), '[]'))::text`, id, bairro, pessoaOuZero(sessaoDe(r)))
 }
 
 // validarFichaPapel confere os campos extras de um registro digitado da ficha.
