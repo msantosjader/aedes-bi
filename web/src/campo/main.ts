@@ -4,8 +4,8 @@ import type { DadosMapa, PontoMapa } from "./mapa";
 
 type Hist = { ano: number; ciclo: number; ovos: number | null; situacao: string; recuperada: boolean; examinada: boolean; lida_em?: string | null };
 type Palheta = { na_rota?: boolean | null; id: number; codigo: string; ds: string; bairro: string; bairro_id: number; ordem: number; quarteirao: string | null; logradouro: string | null; numero: string | null; tipo_imovel: string | null; lat: number; lon: number; confianca: string | null; situacao: string | null; historico: Hist[]; ciclo_origem?: number; ano_origem?: number };
-type Edl = { id: number; categoria: string; tipo_local: string | null; quantidade: number | null; endereco: string | null; numero: string | null; lat: number | null; lon: number | null; ultima_visita: string | null; agua: string | null; tela_trocada: boolean | null; ultimo_resultado: string | null };
-type Rota = { v: 2; ciclo: { id: number; ano: number; numero: number; coleta: string }; bairro: number; contorno: any; palhetas: Palheta[]; edls?: Edl[]; recuperar?: Palheta[]; baixada: string; pessoa?: number };
+type Edl = { id: number; categoria: string; tipo_local: string | null; quantidade: number | null; endereco: string | null; numero: string | null; lat: number | null; lon: number | null; ultima_visita: string | null; agua: string | null; tela_trocada: boolean | null; ultimo_resultado: string | null; ds?: string; bairro_id?: number | null };
+type Rota = { v: 2; ciclo: { id: number; ano: number; numero: number; coleta: string }; bairro: number; contorno: any; palhetas: Palheta[]; edls?: Edl[]; recuperar?: Palheta[]; baixada: string; pessoa?: number; manual?: boolean; filtroDs?: string; filtroBairro?: number };
 type Evento = { id: string; palheta_id?: number; edl_ponto_id?: number; tipo: "visita" | "edl_visita"; ocorrido_em: string; dados: Record<string, unknown>; estado?: "fila" | "erro"; motivo?: string; codigo?: string };
 type Bairro = { id: number; nome: string; ds: string; armadilhas: number; na_rota?: number };
 
@@ -90,20 +90,38 @@ function pintarTema() {
   b.textContent = escuro ? "☀" : "☾";
   b.setAttribute("aria-label", `Ativar modo ${escuro ? "claro" : "escuro"}`);
 }
+const dataHora = (s: string) => new Date(s).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).replace(",", "");
 function pintarRede() {
   const n = fila.length;
-  $("#rede").textContent = enviando ? "Enviando…" : !navigator.onLine ? `Sem internet${n ? ` · ${n} no aparelho` : ""}` : n ? `${n} a enviar` : "Tudo enviado";
+  $("#rede").textContent = enviando ? "Enviando…" : !navigator.onLine ? `Sem internet${n ? ` · ${n} no aparelho` : ""}` : n ? `${n} a enviar` : rota ? `Atualizado em ${dataHora(rota.baixada)}` : "Sem rota no aparelho";
 }
 function pintarNav() {
   $("nav").innerHTML = ([["rota", "Rota"], ["mapa", "Mapa"], ["edls", "EDLs"], ["envio", `Envio${fila.length ? ` (${fila.length})` : ""}`]] as const).map(([k, n]) => `<button data-t="${k}" ${tela === k ? 'aria-current="page"' : ""}>${esc(n)}</button>`).join("");
 }
+const rotaInteira = () => rota?.bairro === 0;
+/** Até 999 m em metros; a partir daí em km, com uma casa decimal. */
+const distancia = (m: number) => { const r = Math.round(m); return r < 1000 ? `${r} m` : `${(r / 1000).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`; };
+const filtroAtivo = () => rotaInteira() && !!(rota?.filtroDs || rota?.filtroBairro);
+const noFiltro = (x: { ds?: string; bairro_id?: number | null }) => !rotaInteira() || ((!rota!.filtroDs || x.ds === rota!.filtroDs) && (!rota!.filtroBairro || x.bairro_id === rota!.filtroBairro));
+const ovtsVistas = () => (rota?.palhetas ?? []).filter(noFiltro);
+const edlsVistas = () => (rota?.edls ?? []).filter(noFiltro);
+const chaveVista = () => `${rota?.bairro}:${rota?.filtroDs ?? ""}:${rota?.filtroBairro ?? 0}`;
+/** Sem sinal, os filtros saem da própria rota guardada. */
+function bairrosDaRota(): Bairro[] {
+  if (bairros.length) return bairros;
+  if (!rotaInteira()) return [];
+  const m = new Map<number, Bairro>();
+  for (const p of rota!.palhetas) { const b = m.get(p.bairro_id); if (b) { b.armadilhas++; b.na_rota = (b.na_rota ?? 0) + 1; } else m.set(p.bairro_id, { id: p.bairro_id, nome: p.bairro, ds: p.ds, armadilhas: 1, na_rota: 1 }); }
+  return [...m.values()].sort((a, b) => a.ds.localeCompare(b.ds) || a.nome.localeCompare(b.nome, "pt-BR"));
+}
+const temMinhaRota = () => rotaInteira() || (ehAgente && bairros.some((b) => b.na_rota));
 const anteriorDe = (p: Palheta) => rota?.recuperar?.find((a) => a.codigo === p.codigo && estado(a).sit !== "recuperada");
 /** A armadilha decide a ficha: palheta não recolhida abre a Ficha de Recuperação. */
 function abrirPalheta(p: Palheta) { formulario(anteriorDe(p) ?? p); }
 function item(p: Palheta) {
   const ant = anteriorDe(p), selo = ant ? `Recuperar ciclo ${ant.ciclo_origem}` : ["fechado", "recusado"].includes(estado(p).sit) ? "Pode recuperar" : ehAgente && !p.na_rota ? "Fora da sua rota" : "";
-  const e = estado(p), u = p.historico[0], d = minhaPos ? ` · ${metros(minhaPos, [p.lat, p.lon])} m` : "";
-  return `<button class="item ${e.classe}" data-p="${p.id}"><b>${p.ordem}. ${esc(p.codigo)}${selo ? ` <em class="selo-rec">${selo}</em>` : ""}</b><span class="est">${esc(e.sit ? NOME[e.sit] ?? e.sit : e.texto)}</span><small>${esc(endereco(p))}${p.quarteirao ? ` · QT ${esc(p.quarteirao)}` : ""}${d}<br>Último: ${u ? `${u.ovos === null ? esc(NOME[u.situacao] ?? u.situacao) : `${u.ovos} ovos`} (ciclo ${u.ciclo})` : "sem histórico"}</small></button>`;
+  const e = estado(p), u = p.historico[0], d = minhaPos ? ` · ${distancia(metros(minhaPos, [p.lat, p.lon]))}` : "";
+  return `<button class="item ${e.classe}" data-p="${p.id}"><b>${p.ordem}. ${esc(p.codigo)}${selo ? ` <em class="selo-rec">${selo}</em>` : ""}</b><span class="est">${esc(e.sit ? NOME[e.sit] ?? e.sit : e.texto)}</span><small>${rotaInteira() && minhaPos ? `${esc(p.bairro)} · ` : ""}${esc(endereco(p))}${p.quarteirao ? ` · QT ${esc(p.quarteirao)}` : ""}${d}<br>Último: ${u ? `${u.ovos === null ? esc(NOME[u.situacao] ?? u.situacao) : `${u.ovos} ovos`} (ciclo ${u.ciclo})` : "sem histórico"}</small></button>`;
 }
 const diasDesde = (s: string) => Math.max(0, Math.floor((Date.now() - Date.parse(s)) / 86400000));
 const pendenteEdl = (id: number) => fila.filter((e) => e.edl_ponto_id === id).sort((a, b) => a.ocorrido_em.localeCompare(b.ocorrido_em)).pop();
@@ -113,7 +131,7 @@ function ultimaEdl(x: Edl) {
 }
 const textoVisita = (s: string | null) => { if (!s) return "Sem visita registrada"; const d = diasDesde(s); return `Última visita: ${br(iso(new Date(s)))}, ${d === 0 ? "hoje" : d === 1 ? "há 1 dia" : `há ${d} dias`}`; };
 function itemEdl(x: Edl) {
-  const u = ultimaEdl(x), p = pendenteEdl(x.id), dist = minhaPos && x.lat !== null ? ` · ${metros(minhaPos, [x.lat, x.lon!])} m` : "";
+  const u = ultimaEdl(x), p = pendenteEdl(x.id), dist = minhaPos && x.lat !== null ? ` · ${distancia(metros(minhaPos, [x.lat, x.lon!]))}` : "";
   return `<button class="item ${p ? "salvo" : u ? "env" : ""}" data-e="${x.id}"><b>${esc(x.endereco ?? "Sem endereço")}${x.numero ? `, ${esc(x.numero)}` : ""}</b><span class="est">${p ? "Falta enviar" : `${x.quantidade ?? 0} EDLs`}</span><small class="tipo-edl">${(() => { const t = TIPOS_EDL.find((y) => y.chave === x.categoria); return t ? svgEdl(t) : ""; })()} ${esc(CAT[x.categoria] ?? x.categoria)}${dist}<br><span class="${u ? "" : "sem-visita"}">${esc(textoVisita(u))}</span></small></button>`;
 }
 function formEdl(x: Edl) {
@@ -157,15 +175,22 @@ function blocoHistorico(p: Palheta) {
 }
 function seletorBairro() {
   const atual = rota?.bairro ?? "";
+  if (temMinhaRota()) {
+    const lista = bairrosDaRota(), minhas = lista.filter((b) => b.na_rota), fd = rotaInteira() ? rota!.filtroDs ?? "" : "", fb = rotaInteira() ? rota!.filtroBairro ?? 0 : rota?.bairro ?? 0;
+    const distritos = [...new Set(minhas.map((b) => b.ds))], total = minhas.reduce((n, b) => n + (b.na_rota ?? 0), 0), soma = (ds: string) => minhas.filter((b) => b.ds === ds).reduce((n, b) => n + (b.na_rota ?? 0), 0);
+    const doDs = (b: Bairro) => !fd || b.ds === fd, meus = minhas.filter(doDs), outros = lista.filter((b) => !b.na_rota && doDs(b));
+    const op = (b: Bairro, nome: string, n: number) => `<option value="${b.id}" ${b.id === fb ? "selected" : ""}>${esc(nome)} (${n})</option>`;
+    return `<div class="filtros-rota"><label>Distrito<select id="f-ds"><option value="">Toda a rota (${total})</option>${distritos.map((d) => `<option value="${esc(d)}" ${d === fd ? "selected" : ""}>${esc(d)} (${soma(d)})</option>`).join("")}</select></label><label>Bairro<select id="bairro"><option value="">Todos</option>${meus.length ? `<optgroup label="Minha rota">${meus.map((b) => op(b, b.nome, b.na_rota ?? 0)).join("")}</optgroup>` : ""}${outros.length ? `<optgroup label="Fora da minha rota">${outros.map((b) => op(b, `${b.ds} · ${b.nome}`, b.armadilhas)).join("")}</optgroup>` : ""}</select></label></div>`;
+  }
   if (!bairros.length) return rota ? `<p class="sub">${esc(rota.palhetas[0]?.bairro)} · ${esc(rota.palhetas[0]?.ds)}</p>` : "";
-  const opcao = (b: Bairro) => `<option value="${b.id}" ${b.id === atual ? "selected" : ""}>${esc(b.ds)} · ${esc(b.nome)} (${ehAgente && b.na_rota ? `${b.na_rota} de ` : ""}${b.armadilhas})</option>`, minhas = ehAgente ? bairros.filter((b) => b.na_rota) : [], outras = ehAgente ? bairros.filter((b) => !b.na_rota) : bairros;
-  return `<label>Bairro da rota<select id="bairro"><option value="">Escolher</option>${minhas.length ? `<optgroup label="Minha rota">${minhas.map(opcao).join("")}</optgroup><optgroup label="Fora da minha rota">${outras.map(opcao).join("")}</optgroup>` : outras.map(opcao).join("")}</select></label>`;
+  const opcao = (b: Bairro) => `<option value="${b.id}" ${b.id === atual ? "selected" : ""}>${esc(b.ds)} · ${esc(b.nome)} (${b.armadilhas})</option>`;
+  return `<label>Bairro da rota<select id="bairro"><option value="">Escolher</option>${bairros.map(opcao).join("")}</select></label>`;
 }
 function mapaSvg(lista: Palheta[]) {
-  const edls = (rota?.edls ?? []).filter((x) => x.lat !== null);
+  const edls = edlsVistas().filter((x) => x.lat !== null);
   const pts: [number, number][] = [...lista.map((p) => [p.lon, p.lat] as [number, number]), ...edls.map((x) => [x.lon!, x.lat!] as [number, number])];
   const anel = (g: any): number[][][] => !g ? [] : g.type === "Polygon" ? g.coordinates : g.type === "MultiPolygon" ? g.coordinates.flat() : [];
-  const aneis = anel(rota?.contorno);
+  const aneis = anel(filtroAtivo() ? null : rota?.contorno);
   const todos = [...pts, ...aneis.flat() as [number, number][]];
   const xs = todos.map((p) => p[0]), ys = todos.map((p) => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -173,15 +198,15 @@ function mapaSvg(lista: Palheta[]) {
   const px = (lon: number) => (L - (x1 - x0) * cos * f) / 2 + (lon - x0) * cos * f, py = (lat: number) => (A - (y1 - y0) * f) / 2 + (y1 - lat) * f;
   const w = L / vista.z, h = A / vista.z, r = 1 / Math.sqrt(vista.z);
   const eu = minhaPos ? `<circle cx="${px(minhaPos[1]).toFixed(1)}" cy="${py(minhaPos[0]).toFixed(1)}" r="${9 * r}" class="eu"/>` : "";
-  return `<div class="mapa-box"><svg id="mapa" viewBox="${vista.x} ${vista.y} ${w} ${h}" role="img" aria-label="Mapa das armadilhas do bairro">${aneis.map((a) => `<path class="limite" vector-effect="non-scaling-stroke" d="M${a.map((c) => `${px(c[0]).toFixed(1)} ${py(c[1]).toFixed(1)}`).join("L")}Z"/>`).join("")}${lista.map((p) => { const e = estado(p); return `<g data-p="${p.id}" class="pt ${e.classe}"><circle cx="${px(p.lon).toFixed(1)}" cy="${py(p.lat).toFixed(1)}" r="${15 * r}" fill="transparent"/><circle class="m" cx="${px(p.lon).toFixed(1)}" cy="${py(p.lat).toFixed(1)}" r="${6 * r}"/></g>`; }).join("")}${edls.map((x) => { const c = px(x.lon!), l = py(x.lat!), s = 7 * r; const t = TIPOS_EDL.find((y) => y.chave === x.categoria) ?? TIPOS_EDL[3]; return `<g data-e="${x.id}" class="pe"><circle cx="${c.toFixed(1)}" cy="${l.toFixed(1)}" r="${15 * r}" fill="transparent"/><path transform="translate(${(c - s).toFixed(1)} ${(l - s).toFixed(1)}) scale(${(2 * s / 24).toFixed(3)})" fill="${t.cor}" stroke="${pendenteEdl(x.id) ? "#c96a00" : ultimaEdl(x) ? "#0d8a65" : "#05234b"}" stroke-width="2.4" d="${t.caminho}"/></g>`; }).join("")}${eu}</svg><div class="zoom"><button data-z="1.6" aria-label="Aproximar">+</button><button data-z="0.625" aria-label="Afastar">−</button><button data-z="0" aria-label="Ver bairro inteiro">⛶</button></div></div><p class="leg"><span><i class="a"></i>A visitar</span><span><i class="s"></i>Falta enviar</span><span><i class="e"></i>Enviado</span><span><i class="v"></i>Você</span></p>${legendaTipos}`;
+  return `<div class="mapa-box"><svg id="mapa" viewBox="${vista.x} ${vista.y} ${w} ${h}" role="img" aria-label="${rotaInteira() ? "Mapa das armadilhas da rota" : "Mapa das armadilhas do bairro"}">${aneis.map((a) => `<path class="limite" vector-effect="non-scaling-stroke" d="M${a.map((c) => `${px(c[0]).toFixed(1)} ${py(c[1]).toFixed(1)}`).join("L")}Z"/>`).join("")}${lista.map((p) => { const e = estado(p); return `<g data-p="${p.id}" class="pt ${e.classe}"><circle cx="${px(p.lon).toFixed(1)}" cy="${py(p.lat).toFixed(1)}" r="${15 * r}" fill="transparent"/><circle class="m" cx="${px(p.lon).toFixed(1)}" cy="${py(p.lat).toFixed(1)}" r="${6 * r}"/></g>`; }).join("")}${edls.map((x) => { const c = px(x.lon!), l = py(x.lat!), s = 7 * r; const t = TIPOS_EDL.find((y) => y.chave === x.categoria) ?? TIPOS_EDL[3]; return `<g data-e="${x.id}" class="pe"><circle cx="${c.toFixed(1)}" cy="${l.toFixed(1)}" r="${15 * r}" fill="transparent"/><path transform="translate(${(c - s).toFixed(1)} ${(l - s).toFixed(1)}) scale(${(2 * s / 24).toFixed(3)})" fill="${t.cor}" stroke="${pendenteEdl(x.id) ? "#c96a00" : ultimaEdl(x) ? "#0d8a65" : "#05234b"}" stroke-width="2.4" d="${t.caminho}"/></g>`; }).join("")}${eu}</svg><div class="zoom"><button data-z="1.6" aria-label="Aproximar">+</button><button data-z="0.625" aria-label="Afastar">−</button><button data-z="0" aria-label="Ver bairro inteiro">⛶</button></div></div><p class="leg"><span><i class="a"></i>A visitar</span><span><i class="s"></i>Falta enviar</span><span><i class="e"></i>Enviado</span><span><i class="v"></i>Você</span></p>${legendaTipos}`;
 }
 function pintar() {
   pintarRede(); pintarNav();
   const m = $("#tela");
   if (tela === "mapa" && rota && gl && document.querySelector("#mapa-gl")) {
-    gl.atualizar(dadosMapa(), glBairro !== rota.bairro);
-    glBairro = rota.bairro;
-    $("#mapa-t").textContent = `Ciclo ${rota.ciclo.numero}: ${rota.palhetas.filter((p) => estado(p).sit).length} de ${rota.palhetas.length}`;
+    gl.atualizar(dadosMapa(), glBairro !== chaveVista());
+    glBairro = chaveVista();
+    $("#mapa-t").textContent = `Ciclo ${rota.ciclo.numero}: ${ovtsVistas().filter((p) => estado(p).sit).length} de ${ovtsVistas().length}`;
     return;
   }
   fecharGl();
@@ -190,31 +215,31 @@ function pintar() {
     return;
   }
   if (!rota) { m.innerHTML = `<p class="demo">Uso restrito. Contém endereços.</p><h1>Sem rota no aparelho</h1>${telaSemRota()}`; return; }
-  const feitas = rota.palhetas.filter((p) => estado(p).sit).length;
+  const feitas = ovtsVistas().filter((p) => estado(p).sit).length;
   const ordenar = (l: Palheta[]) => minhaPos ? [...l].sort((a, b) => metros(minhaPos!, [a.lat, a.lon]) - metros(minhaPos!, [b.lat, b.lon])) : l;
   const gps = `<button class="sec" id="gps">${minhaPos ? "Atualizar minha localização" : "Usar minha localização"}</button>${avisoGps ? `<p class="err" role="alert">${esc(avisoGps)}</p>` : ""}`;
   if (tela === "edls") {
-    const l = [...(rota.edls ?? [])].sort((a, b) => (ultimaEdl(a) ?? "").localeCompare(ultimaEdl(b) ?? ""));
+    const l = [...edlsVistas()].sort((a, b) => (ultimaEdl(a) ?? "").localeCompare(ultimaEdl(b) ?? ""));
     const sem = l.filter((x) => !ultimaEdl(x)).length;
-    m.innerHTML = `<h1>EDLs: ${l.length} locais</h1><p class="sub">${sem ? `${sem} sem visita registrada. ` : ""}Há mais tempo sem visita primeiro.</p>${seletorBairro()}${l.map(itemEdl).join("") || '<p class="sub">Nenhuma EDL neste bairro.</p>'}`;
+    m.innerHTML = `<h1>EDLs: ${l.length} locais</h1><p class="sub">${sem ? `${sem} sem visita registrada. ` : ""}Há mais tempo sem visita primeiro.</p>${seletorBairro()}${l.map(itemEdl).join("") || `<p class="sub">Nenhuma EDL ${rotaInteira() ? "na sua rota" : "neste bairro"}.</p>`}`;
     return;
   }
-  if (tela === "mapa") { m.innerHTML = `<h1 id="mapa-t">Ciclo ${rota.ciclo.numero}: ${feitas} de ${rota.palhetas.length}</h1>${seletorBairro()}<div class="camadas" role="group" aria-label="Camadas do mapa"><label><input type="checkbox" id="ver-ovt" ${ver.ovt ? "checked" : ""}>Ovitrampas</label><label><input type="checkbox" id="ver-edl" ${ver.edl ? "checked" : ""}>EDLs</label></div><div id="mapa-slot"><div class="gl-box"><div id="mapa-gl"></div><p id="mapa-msg" role="status">Carregando o mapa…</p></div><p class="leg"><span><i class="a"></i>A visitar</span><span><i class="s"></i>Falta enviar</span><span><i class="e"></i>Enviado</span><span><i class="v"></i>Você</span></p>${legendaTipos}</div>${gps}`; montarGl(); return; }
-  const lista = ordenar(ehAgente ? [...rota.palhetas].sort((a, b) => Number(!a.na_rota) - Number(!b.na_rota)) : rota.palhetas), aRecuperar = lista.filter((p) => anteriorDe(p) || ["fechado", "recusado"].includes(estado(p).sit)).length;
-  const edls = rota.edls ?? [];
+  if (tela === "mapa") { m.innerHTML = `<h1 id="mapa-t">Ciclo ${rota.ciclo.numero}: ${feitas} de ${ovtsVistas().length}</h1>${seletorBairro()}<div class="camadas" role="group" aria-label="Camadas do mapa"><label><input type="checkbox" id="ver-ovt" ${ver.ovt ? "checked" : ""}>Ovitrampas</label><label><input type="checkbox" id="ver-edl" ${ver.edl ? "checked" : ""}>EDLs</label></div><div id="mapa-slot"><div class="gl-box"><div id="mapa-gl"></div><p id="mapa-msg" role="status">Carregando o mapa…</p></div><p class="leg"><span><i class="a"></i>A visitar</span><span><i class="s"></i>Falta enviar</span><span><i class="e"></i>Enviado</span><span><i class="v"></i>Você</span></p>${legendaTipos}</div>${gps}`; montarGl(); return; }
+  const lista = ordenar(ehAgente ? [...ovtsVistas()].sort((a, b) => Number(!a.na_rota) - Number(!b.na_rota)) : ovtsVistas()), aRecuperar = lista.filter((p) => anteriorDe(p) || ["fechado", "recusado"].includes(estado(p).sit)).length;
+  const edls = edlsVistas();
   const itens = incluirEdls && minhaPos ? [
     ...lista.map((p) => ({ distancia: metros(minhaPos!, [p.lat, p.lon]), html: item(p) })),
     ...edls.map((x) => ({ distancia: x.lat !== null && x.lon !== null ? metros(minhaPos!, [x.lat, x.lon]) : Infinity, html: itemEdl(x) })),
-  ].sort((a, b) => a.distancia - b.distancia).map((x) => x.html).join("") : lista.map(item).join("") + (incluirEdls ? `<h2 class="sec-t">EDLs (${edls.length})</h2>${edls.map(itemEdl).join("") || '<p class="sub">Nenhuma EDL neste bairro.</p>'}` : "");
-  m.innerHTML = `<h1>Ciclo ${rota.ciclo.numero}: ${feitas} de ${rota.palhetas.length}</h1><p class="sub">${minhaPos ? "Locais mais próximos primeiro; os sem posição ficam ao final." : incluirEdls ? "Ovitrampas na ordem da ficha; EDLs ao final. Use a localização para ordenar por distância." : "Toque na armadilha para registrar."}${aRecuperar ? ` ${aRecuperar} com recuperação.` : ""}</p>${seletorBairro()}<label class="rota-edls"><span><b>Exibir EDLs na rota</b><small>Incluir ${edls.length} locais deste bairro</small></span><input type="checkbox" role="switch" id="rota-edls" ${incluirEdls ? "checked" : ""}></label>${gps}${itens}`;
+  ].sort((a, b) => a.distancia - b.distancia).map((x) => x.html).join("") : (rotaInteira() && !minhaPos ? lista.map((p, i) => `${p.bairro !== lista[i - 1]?.bairro ? `<h2 class="sec-t">${esc(p.bairro)} (${lista.filter((x) => x.bairro === p.bairro).length})</h2>` : ""}${item(p)}`).join("") : lista.map(item).join("")) + (incluirEdls ? `<h2 class="sec-t">EDLs (${edls.length})</h2>${edls.map(itemEdl).join("") || `<p class="sub">Nenhuma EDL ${rotaInteira() ? "na sua rota" : "neste bairro"}.</p>`}` : "");
+  m.innerHTML = `<h1>Ciclo ${rota.ciclo.numero}: ${feitas} de ${ovtsVistas().length}</h1><p class="sub">${minhaPos ? "Locais mais próximos primeiro; os sem posição ficam ao final." : incluirEdls ? "Ovitrampas na ordem da ficha; EDLs ao final. Use a localização para ordenar por distância." : "Toque na armadilha para registrar."}${aRecuperar ? ` ${aRecuperar} com recuperação.` : ""}</p><label class="rota-edls"><span><b>Exibir EDLs na rota</b><small>Incluir ${edls.length} locais ${rotaInteira() ? "dos bairros da rota" : "deste bairro"}</small></span><input type="checkbox" role="switch" id="rota-edls" ${incluirEdls ? "checked" : ""}></label>${seletorBairro()}${gps}${itens}`;
 }
-let gl: Awaited<ReturnType<typeof import("./mapa").criarMapa>> | null = null, glBairro = 0, glAbrindo = false, ver = { ovt: true, edl: true };
+let gl: Awaited<ReturnType<typeof import("./mapa").criarMapa>> | null = null, glBairro = "", glAbrindo = false, ver = { ovt: true, edl: true };
 function dadosMapa(): DadosMapa {
-  const ovt: PontoMapa[] = (rota?.palhetas ?? []).map((p) => ({ tipo: "ovt", id: p.id, lat: p.lat, lon: p.lon, rotulo: p.codigo, estado: estado(p).classe as PontoMapa["estado"] }));
-  const edl: PontoMapa[] = (rota?.edls ?? []).filter((x) => x.lat !== null).map((x) => ({ tipo: "edl", id: x.id, lat: x.lat!, lon: x.lon!, rotulo: `${x.quantidade ?? 0} EDLs`, categoria: x.categoria, estado: pendenteEdl(x.id) ? "salvo" : ultimaEdl(x) ? "env" : "" }));
-  return { contorno: rota?.contorno, pontos: [...ovt, ...edl], eu: minhaPos };
+  const ovt: PontoMapa[] = ovtsVistas().map((p) => ({ tipo: "ovt", id: p.id, lat: p.lat, lon: p.lon, rotulo: p.codigo, estado: estado(p).classe as PontoMapa["estado"] }));
+  const edl: PontoMapa[] = edlsVistas().filter((x) => x.lat !== null).map((x) => ({ tipo: "edl", id: x.id, lat: x.lat!, lon: x.lon!, rotulo: `${x.quantidade ?? 0} EDLs`, categoria: x.categoria, estado: pendenteEdl(x.id) ? "salvo" : ultimaEdl(x) ? "env" : "" }));
+  return { contorno: filtroAtivo() ? null : rota?.contorno, pontos: [...ovt, ...edl], eu: minhaPos };
 }
-function fecharGl() { gl?.destruir(); gl = null; glBairro = 0; }
+function fecharGl() { gl?.destruir(); gl = null; glBairro = ""; }
 function abrirPonto(tipo: "ovt" | "edl", id: number) {
   if (tipo === "edl") { const x = rota?.edls?.find((y) => y.id === id); if (x) formEdl(x); }
   else { const p = acharPalheta(id); if (p) abrirPalheta(p); }
@@ -222,7 +247,7 @@ function abrirPonto(tipo: "ovt" | "edl", id: number) {
 function usarSvg() {
   const s = document.querySelector("#mapa-slot");
   if (!s || !rota) return;
-  s.innerHTML = `<p class="demo">Sem internet: mapa simplificado, sem as ruas.</p>${mapaSvg(rota.palhetas)}`;
+  s.innerHTML = `<p class="demo">Sem internet: mapa simplificado, sem as ruas.</p>${mapaSvg(ovtsVistas())}`;
   ligarMapa();
 }
 async function montarGl() {
@@ -234,7 +259,7 @@ async function montarGl() {
     const { criarMapa } = await import("./mapa");
     const novo = await criarMapa(el, dadosMapa(), abrirPonto);
     if (tela !== "mapa" || !document.body.contains(el)) novo.destruir();
-    else { gl = novo; glBairro = rota?.bairro ?? 0; gl.filtrar(ver); document.querySelector("#mapa-msg")?.remove(); }
+    else { gl = novo; glBairro = chaveVista(); gl.filtrar(ver); document.querySelector("#mapa-msg")?.remove(); }
   } catch { usarSvg(); } finally { glAbrindo = false; }
 }
 function ligarMapa() {
@@ -275,7 +300,7 @@ function formulario(p: Palheta, soVisita = false) {
   const atual = estado(p).sit, recuperar = !soVisita && (!!p.ciclo_origem || ["fechado", "recusado", "recuperada"].includes(atual));
   const doCiclo = p.ciclo_origem ? rota?.palhetas.find((x) => x.codigo === p.codigo) : p;
   let sit = recuperar ? "recuperada" : atual, contar = false;
-  const dist = minhaPos ? `<br>A ${metros(minhaPos, [p.lat, p.lon])} m de você` : "";
+  const dist = minhaPos ? `<br>A ${distancia(metros(minhaPos, [p.lat, p.lon]))} de você` : "";
   const hist = blocoHistorico(p);
   $("#tela").innerHTML = `${recuperar ? '<p class="ficha-rec">Ficha de Recuperação</p>' : ""}<h1>${esc(p.codigo)}</h1>${ehAgente && !p.na_rota && !p.ciclo_origem ? '<p class="demo">Esta OVT está fora da sua rota. O registro continua permitido.</p>' : ""}${p.ciclo_origem ? `<p class="demo">Palheta do ciclo ${p.ciclo_origem} de ${p.ano_origem}, não recolhida. Fica fora dos índices.</p>` : ""}<p class="sub">${esc(endereco(p))}${p.quarteirao ? ` · QT ${esc(p.quarteirao)}` : ""}${p.tipo_imovel ? ` · Tipo ${esc(p.tipo_imovel)}` : ""}<br>${esc(p.bairro)} · ${esc(p.ds)}<br>${rotuloPosicao}: ${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}${p.confianca === "baixa" ? " (posição a conferir)" : ""}${dist}</p><a class="sec lnk" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}">Abrir no mapa do celular</a>${hist}<form id="f" novalidate>${campoData(recuperar ? "Data do recolhimento" : "Data da visita")}${recuperar ? `<p><b>Palheta recuperada</b></p><div role="group" aria-label="Destino da palheta" class="ops"><button type="button" data-c="0" aria-pressed="true">Substituída, sem contagem</button><button type="button" data-c="1" aria-pressed="false">Enviar para contagem</button></div><p class="sub">Recomendado: substituir. A contagem é opcional e fica fora dos índices.</p>` : `<div role="group" aria-label="Situação" class="ops">${SIT.map(([k, n]) => `<button type="button" data-s="${k}" aria-pressed="${k === sit}">${esc(n)}</button>`).join("")}</div>`}<label>Novo endereço (se mudou)<input id="end" maxlength="120" autocomplete="off"></label><p class="err" id="msg" role="alert"></p><button class="pri">Salvar no aparelho</button>${recuperar && doCiclo ? '<button type="button" class="sec" id="so-visita">Não é recuperação: registrar visita</button>' : ""}<button type="button" class="sec" id="voltar">Voltar</button></form>`;
   scrollTo(0, 0);
@@ -298,11 +323,13 @@ function formulario(p: Palheta, soVisita = false) {
   };
 }
 
-async function baixarBairro(c: Rota["ciclo"], bairro: number) {
+async function baixarBairro(c: Rota["ciclo"], bairro: number, escolhida?: boolean) {
   baixando = true; if (!$("#f")) pintar();
   try {
-    const r = await pedir<{ contorno: any; palhetas: Palheta[]; edls: Edl[]; recuperar: Palheta[] }>(`/api/v1/demo/ciclos/${c.id}/rota/${bairro}`);
-    rota = { v: 2, ciclo: c, bairro, contorno: r.contorno, palhetas: r.palhetas, edls: r.edls, recuperar: r.recuperar, baixada: new Date().toISOString(), pessoa: pessoaAtual };
+    const r = await pedir<{ contorno: any; palhetas: Palheta[]; edls: Edl[]; recuperar: Palheta[] }>(`/api/v1/demo/ciclos/${c.id}/rota${bairro ? `/${bairro}` : ""}`);
+    const manual = bairro !== 0 && (escolhida ?? (rota?.bairro === bairro && !!rota?.manual));
+    const manter = bairro === 0 && rota?.bairro === 0, filtroDs = manter && r.palhetas.some((p) => p.ds === rota!.filtroDs) ? rota!.filtroDs : undefined, filtroBairro = manter && r.palhetas.some((p) => p.bairro_id === rota!.filtroBairro) ? rota!.filtroBairro : undefined;
+    rota = { v: 2, manual, filtroDs, filtroBairro, ciclo: c, bairro, contorno: r.contorno, palhetas: r.palhetas, edls: r.edls, recuperar: r.recuperar, baixada: new Date().toISOString(), pessoa: pessoaAtual };
     await gravarRota(rota);
     vista = { x: 0, y: 0, z: 1 };
   } catch { avisoEnvio = "Não foi possível baixar a rota. Tente quando houver sinal."; } finally { baixando = false; }
@@ -328,8 +355,9 @@ async function baixarRota() {
     cicloAberto = c;
     if (!c) { bairros = []; estadoRota = "sem_ciclo"; if (rota && !fila.length) { await apagarRota(); rota = undefined; } if (!$("#f")) pintar(); return; }
     bairros = await pedir<Bairro[]>(`/api/v1/demo/ciclos/${c.id}/bairros`);
-    if (rota && (rota.ciclo.id !== c.id ? !fila.length : true) && bairros.some((b) => b.id === rota!.bairro)) await baixarBairro(c, rota.bairro);
-    else if (!rota && ehAgente && bairros[0]?.na_rota) await baixarBairro(c, bairros[0].id);
+    // O agente abre na rota inteira, a menos que tenha escolhido um bairro.
+    const alvo = ehAgente && bairros.some((b) => b.na_rota) && !rota?.manual ? 0 : rota && bairros.some((b) => b.id === rota!.bairro) ? rota.bairro : null;
+    if (alvo !== null && (!rota || rota.ciclo.id === c.id || !fila.length)) await baixarBairro(c, alvo);
     else if (rota && !fila.length) { await apagarRota(); rota = undefined; }
     estadoRota = "pronto";
     if (!$("#f")) pintar();
@@ -376,7 +404,21 @@ document.addEventListener("change", async (e) => {
   const t = e.target as HTMLSelectElement;
   if (t.id === "rota-edls") { incluirEdls = (t as unknown as HTMLInputElement).checked; pintar(); return; }
   if (t.id === "ver-ovt" || t.id === "ver-edl") { ver = { ...ver, [t.id.slice(4)]: (t as unknown as HTMLInputElement).checked }; gl?.filtrar(ver); return; }
-  if (t.id === "bairro" && t.value && cicloAberto) { await baixarBairro(cicloAberto, Number(t.value)); pintar(); }
+  if (t.id === "f-ds") {
+    if (!rotaInteira() && cicloAberto) await baixarBairro(cicloAberto, 0, false);
+    if (rotaInteira()) { rota!.filtroDs = t.value || undefined; rota!.filtroBairro = undefined; vista = { x: 0, y: 0, z: 1 }; await gravarRota(rota!); }
+    pintar(); return;
+  }
+  if (t.id === "bairro" && temMinhaRota()) {
+    const id = Number(t.value), meu = !id || bairrosDaRota().some((b) => b.id === id && b.na_rota);
+    if (!meu && cicloAberto) await baixarBairro(cicloAberto, id, true);
+    else if (meu) {
+      if (!rotaInteira() && cicloAberto) await baixarBairro(cicloAberto, 0, false);
+      if (rotaInteira()) { rota!.filtroBairro = id || undefined; vista = { x: 0, y: 0, z: 1 }; await gravarRota(rota!); }
+    }
+    pintar(); return;
+  }
+  if (t.id === "bairro" && t.value && cicloAberto) { await baixarBairro(cicloAberto, Number(t.value), true); pintar(); }
 });
 addEventListener("online", () => { sincronizar(); baixarRota(); });
 addEventListener("offline", () => { pintarRede(); if (!rota) baixarRota(); });
@@ -394,8 +436,8 @@ if ("serviceWorker" in navigator) {
 (async () => {
   [rota, fila] = await Promise.all([lerRota(), lerFila()]);
   if (rota && rota.v !== 2) { await apagarRota(); rota = undefined; } // Rota de teste de versões anteriores.
-  // A rota tem endereços, por isso expira. Registro pendente impede apagar.
-  if (rota && !fila.length && Date.parse(rota.ciclo.coleta) + VALIDADE_DIAS * 86400000 < Date.now()) { await apagarRota(); rota = undefined; }
+  // A rota tem endereços, por isso expira depois do último download. Registro pendente impede apagar.
+  if (rota && !fila.length && Date.parse(rota.baixada) + VALIDADE_DIAS * 86400000 < Date.now()) { await apagarRota(); rota = undefined; }
   pintarTema(); pintar();
   navigator.storage?.persist?.();
   try {
