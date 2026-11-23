@@ -17,12 +17,13 @@ const Marca = () => <div class="login-marca"><img src="/logo-simbolo.png" alt=""
 /** Entrada por link ou código enviado ao e-mail institucional. */
 export function Login({ onEntrou }: { onEntrou: () => void }) {
   const token = new URLSearchParams(location.search).get("token");
-  const [email, setEmail] = useState(""), [codigo, setCodigo] = useState(""), [enviado, setEnviado] = useState(false), [erro, setErro] = useState(""), [ocupado, setOcupado] = useState(false), [usarEmail, setUsarEmail] = useState(false);
+  const [email, setEmail] = useState(""), [codigo, setCodigo] = useState(""), [enviado, setEnviado] = useState(false), [erro, setErro] = useState(""), [ocupado, setOcupado] = useState(false), [usarEmail, setUsarEmail] = useState(false), [aguardando, setAguardando] = useState(false);
   const agir = async (f: () => Promise<void>) => { setErro(""); setOcupado(true); try { await f(); } catch (e) { setErro((e as Error).message); } finally { setOcupado(false); } };
   const entrou = () => { history.replaceState(null, "", location.pathname === "/entrar" ? "/" : location.pathname + location.search.replace(/[?&]token=[^&]*/, "")); onEntrou(); };
   if (token && !usarEmail) return <main class="login"><section class="login-cartao"><Marca /><h1>Confirmar entrada</h1><p>Clique para entrar no Aedes BI neste aparelho.</p>{erro && <p class="alerta" role="alert">{erro}</p>}<button type="button" class="primario" disabled={ocupado} onClick={() => agir(async () => { await entrarComToken(token); entrou(); })}>{ocupado ? "Entrando…" : "Entrar"}</button>{erro && <button type="button" onClick={() => { history.replaceState(null, "", "/"); setUsarEmail(true); setErro(""); }}>Pedir novo acesso</button>}</section></main>;
+  if (aguardando) return <main class="login"><section class="login-cartao"><Marca /><form onSubmit={(e) => e.preventDefault()}><h1>Pedido enviado</h1><p>O acesso de <b>{email}</b> aguarda aprovação. Você receberá um email quando for liberado.</p><button type="button" onClick={() => { setAguardando(false); setErro(""); }}>Usar outro email</button></form></section></main>;
   return <main class="login"><section class="login-cartao"><Marca />
-    {!enviado ? <form onSubmit={(e) => { e.preventDefault(); agir(async () => { await pedirAcesso(email); setEnviado(true); }); }}>
+    {!enviado ? <form onSubmit={(e) => { e.preventDefault(); agir(async () => { const r = await pedirAcesso(email); if (r.aguardando) setAguardando(true); else setEnviado(true); }); }}>
       <span class="login-selo">Demonstração</span><h1>Entrar no Aedes BI</h1><p>Você receberá um link e um código para entrar.</p>
       <label>Email<input type="email" autoComplete="email" inputMode="email" required placeholder="nome@cesar.school" value={email} onInput={(e) => setEmail((e.target as HTMLInputElement).value)} /></label>
       {erro && <p class="alerta" role="alert">{erro}</p>}

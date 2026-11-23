@@ -464,7 +464,8 @@ func (a *App) lerSessao(r *http.Request) (*sessaoAtual, error) {
 	err = a.db.QueryRow(ctx, `SELECT s.id, u.id, u.email, COALESCE(s.perfil_ativo, ''), u.perfil, COALESCE(u.nome, split_part(u.email, '@', 1)), COALESCE(p.id, 0), COALESCE(p.nome, ''), p.distritos FROM acesso.sessao s JOIN acesso.usuario u ON u.id = s.usuario_id
 	  LEFT JOIN LATERAL (SELECT x.id, x.nome, x.distritos FROM acesso.usuario x WHERE x.ficticio AND x.ativo AND x.perfil = s.perfil_ativo
 	    ORDER BY x.id = s.pessoa_ativa_id DESC NULLS LAST, x.nome LIMIT 1) p ON true
-	  WHERE s.token_hash = $1 AND s.revogada_em IS NULL AND s.expira_em > now() AND u.ativo`, hashToken(k.Value)).Scan(&s.ID, &s.UsuarioID, &s.Email, &s.Perfil, &s.PerfilCadastrado, &s.Nome, &s.PessoaID, &s.PessoaNome, &s.PessoaDistritos)
+	  WHERE s.token_hash = $1 AND s.revogada_em IS NULL AND s.expira_em > now() AND u.ativo
+	    AND (u.email = $2 OR EXISTS (SELECT 1 FROM acesso.solicitacao_acesso a WHERE a.email = u.email AND a.situacao = 'aprovada'))`, hashToken(k.Value), a.auth.admin).Scan(&s.ID, &s.UsuarioID, &s.Email, &s.Perfil, &s.PerfilCadastrado, &s.Nome, &s.PessoaID, &s.PessoaNome, &s.PessoaDistritos)
 	if err != nil {
 		return nil, err
 	}
@@ -524,6 +525,9 @@ func (a *App) rotasAcesso(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/auth/entrar", a.authEntrar)
 	m.HandleFunc("PUT /api/v1/auth/perfil", a.authPerfil)
 	m.HandleFunc("POST /api/v1/auth/sair", a.authSair)
+	m.HandleFunc("GET /api/v1/acessos", a.listarAcessos)
+	m.HandleFunc("PUT /api/v1/acessos/{id}", a.decidirAcesso)
+	m.HandleFunc("POST /api/v1/acessos/{id}/aviso", a.reenviarAvisoAcesso)
 }
 
 func (a *App) authSessao(w http.ResponseWriter, r *http.Request) {
@@ -601,6 +605,15 @@ func (a *App) authPedir(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, c := ctxCurto(r)
 	defer c()
+	liberado, err := a.registrarPedidoAcesso(ctx, email)
+	if err != nil {
+		erroDB(w, err)
+		return
+	}
+	if !liberado {
+		responderJSON(w, map[string]bool{"ok": true, "aguardando": true})
+		return
+	}
 	var recentes int
 	if err := a.db.QueryRow(ctx, `SELECT count(*) FROM acesso.token_login WHERE email = $1 AND criado_em > now() - interval '15 minutes'`, email).Scan(&recentes); err != nil {
 		erroDB(w, err)
@@ -649,8 +662,12 @@ func (a *App) authPedir(w http.ResponseWriter, r *http.Request) {
 func (a *App) enviarEmailLogin(email, token, codigo string) error {
 	link := a.auth.urlBase + "/entrar?token=" + url.QueryEscape(token)
 	texto := fmt.Sprintf("Olá,\r\n\r\nUse este link para entrar no Aedes BI:\r\n%s\r\n\r\nOu digite o código: %s\r\n\r\nO acesso vale por 15 minutos e só pode ser usado uma vez.\r\nSe você não pediu, ignore este e-mail.\r\n", link, codigo)
+	return a.enviarEmail(email, "Seu acesso ao Aedes BI", texto)
+}
+
+func (a *App) enviarEmail(email, assunto, texto string) error {
 	cab := fmt.Sprintf("From: Aedes BI <%s>\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n",
-		a.auth.emailRemetente, email, mime.QEncoding.Encode("utf-8", "Seu acesso ao Aedes BI"), time.Now().Format(time.RFC1123Z))
+		a.auth.emailRemetente, email, mime.QEncoding.Encode("utf-8", assunto), time.Now().Format(time.RFC1123Z))
 	con, err := net.DialTimeout("tcp", net.JoinHostPort(a.auth.emailHost, a.auth.emailPorta), 10*time.Second)
 	if err != nil {
 		return err
@@ -718,6 +735,10 @@ func (a *App) authEntrar(w http.ResponseWriter, r *http.Request) {
 	defer c()
 	email, err := a.consumirAcesso(ctx, b.Token, normalizarEmail(b.Email), strings.TrimSpace(b.Codigo))
 	if err != nil {
+		erro(w, http.StatusUnauthorized, "link ou código inválido ou expirado")
+		return
+	}
+	if liberado, e := a.acessoAprovado(ctx, email); e != nil || !liberado {
 		erro(w, http.StatusUnauthorized, "link ou código inválido ou expirado")
 		return
 	}
