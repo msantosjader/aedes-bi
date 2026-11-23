@@ -491,7 +491,7 @@ func (a *App) demoPalhetas(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.lista(w, r, `SELECT p.*, c.conferida_em, c.conferida_por, vr.agente_id agente_rota_id, vr.agente agente_rota FROM demo.v_palheta p LEFT JOIN demo.v_conferencia c ON c.palheta_id = p.id
-	  LEFT JOIN demo.armadilha ar ON ar.codigo = p.codigo LEFT JOIN demo.v_rota vr ON vr.armadilha_id = ar.id WHERE p.ciclo_id = $1 ORDER BY p.ds, p.bairro, p.ordem`, id)
+	  LEFT JOIN demo.armadilha ar ON ar.codigo = p.codigo LEFT JOIN demo.v_rota vr ON vr.armadilha_id = ar.id WHERE p.ciclo_id = $1 AND `+filtroDS("p.ds", 2)+` ORDER BY p.ds, p.bairro, p.ordem`, id, limiteDistritos(sessaoDe(r)))
 }
 
 func (a *App) demoEventos(w http.ResponseWriter, r *http.Request) {
@@ -518,6 +518,21 @@ func (a *App) demoEventos(w http.ResponseWriter, r *http.Request) {
 		etapa, _ := e.Dados["etapa"].(string)
 		if !permiteEvento(sessao, e.Tipo, etapa) {
 			saida = append(saida, resultadoEvento{e.ID, "rejeitado", "seu perfil não pode fazer este registro"})
+			continue
+		}
+		var noDistrito bool
+		var errDistrito error
+		if e.Tipo == "edl_visita" {
+			noDistrito, errDistrito = a.edlNoDistrito(ctx, sessao, e.EdlPontoID)
+		} else {
+			noDistrito, errDistrito = a.palhetaNoDistrito(ctx, sessao, e.PalhetaID)
+		}
+		if errDistrito != nil {
+			saida = append(saida, resultadoEvento{e.ID, "erro", "falha ao conferir o distrito"})
+			continue
+		}
+		if !noDistrito {
+			saida = append(saida, resultadoEvento{e.ID, "rejeitado", "registro fora do seu distrito"})
 			continue
 		}
 		if e.Tipo == "edl_visita" {
@@ -679,6 +694,15 @@ func (a *App) demoHistorico(w http.ResponseWriter, r *http.Request) {
 		erro(w, 400, "palheta inválida")
 		return
 	}
+	ctx, c := ctxCurto(r)
+	defer c()
+	if ok, e := a.palhetaNoDistrito(ctx, sessaoDe(r), id); e != nil {
+		erroDB(w, e)
+		return
+	} else if !ok {
+		erro(w, http.StatusForbidden, "palheta fora do seu distrito")
+		return
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	a.lista(w, r, `SELECT e.id, e.tipo, e.ocorrido_em, e.recebido_em, e.dados, e.perfil, COALESCE(u.nome, split_part(u.email, '@', 1)) registrado_por, pa.nome atuando_como
 	  FROM demo.evento e LEFT JOIN acesso.usuario u ON u.id = e.usuario_id LEFT JOIN acesso.usuario pa ON pa.id = e.atuando_como WHERE e.palheta_id = $1 ORDER BY e.ocorrido_em, e.recebido_em, e.id`, id)
@@ -688,10 +712,10 @@ func (a *App) demoHistorico(w http.ResponseWriter, r *http.Request) {
 func (a *App) demoRecuperacoes(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	a.jsonSQL(w, r, `WITH u AS (SELECT id FROM demo.ciclo WHERE status = 'fechado' ORDER BY ano DESC, numero DESC LIMIT 1),
-	  b AS (SELECT p.*, c.numero ciclo_origem, c.ano ano_origem, c.id origem, vc.conferida_em, vc.conferida_por FROM demo.v_palheta p JOIN demo.ciclo c ON c.id = p.ciclo_id LEFT JOIN demo.v_conferencia vc ON vc.palheta_id = p.id WHERE c.status = 'fechado')
+	  b AS (SELECT p.*, c.numero ciclo_origem, c.ano ano_origem, c.id origem, vc.conferida_em, vc.conferida_por FROM demo.v_palheta p JOIN demo.ciclo c ON c.id = p.ciclo_id LEFT JOIN demo.v_conferencia vc ON vc.palheta_id = p.id WHERE c.status = 'fechado' AND `+filtroDS("p.ds", 1)+`)
 	  SELECT json_build_object(
 	    'pendentes', COALESCE((SELECT json_agg(x ORDER BY x.ds, x.bairro, x.ordem) FROM b x WHERE x.origem = (SELECT id FROM u) AND (x.situacao IS NULL OR x.situacao IN ('fechado', 'recusado'))), '[]'),
-	    'recuperadas', COALESCE((SELECT json_agg(x ORDER BY x.ds, x.bairro, x.ordem) FROM b x WHERE x.recuperada_para_contagem AND (x.ovos IS NULL OR x.devolucao IS NOT NULL OR x.contagens < 3)), '[]'))::text`)
+	    'recuperadas', COALESCE((SELECT json_agg(x ORDER BY x.ds, x.bairro, x.ordem) FROM b x WHERE x.recuperada_para_contagem AND (x.ovos IS NULL OR x.devolucao IS NOT NULL OR x.contagens < 3)), '[]'))::text`, limiteDistritos(sessaoDe(r)))
 }
 
 // demoBairros lista os bairros do ciclo, para o celular baixar só a rota necessária.
@@ -702,8 +726,8 @@ func (a *App) demoBairros(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.lista(w, r, `SELECT x.bairro_id id, x.bairro nome, x.ds, count(*) armadilhas, count(*) FILTER (WHERE vr.agente_id = $2::bigint) na_rota FROM demo.palheta p
-	  JOIN demo.armadilha x ON x.id = p.armadilha_id LEFT JOIN demo.v_rota vr ON vr.armadilha_id = x.id WHERE p.ciclo_id = $1 AND x.bairro_id IS NOT NULL
-	  GROUP BY 1, 2, 3 ORDER BY (count(*) FILTER (WHERE vr.agente_id = $2::bigint) > 0) DESC, 3, 2`, id, pessoaOuZero(sessaoDe(r)))
+	  JOIN demo.armadilha x ON x.id = p.armadilha_id LEFT JOIN demo.v_rota vr ON vr.armadilha_id = x.id WHERE p.ciclo_id = $1 AND x.bairro_id IS NOT NULL AND `+filtroDS("x.ds", 3)+`
+	  GROUP BY 1, 2, 3 ORDER BY (count(*) FILTER (WHERE vr.agente_id = $2::bigint) > 0) DESC, 3, 2`, id, pessoaOuZero(sessaoDe(r)), limiteDistritos(sessaoDe(r)))
 }
 
 // demoRota entrega um bairro com posição, contorno leve e as últimas contagens de cada armadilha.
@@ -712,6 +736,15 @@ func (a *App) demoRota(w http.ResponseWriter, r *http.Request) {
 	bairro, err2 := strconv.Atoi(r.PathValue("bairro"))
 	if err1 != nil || err2 != nil || id <= 0 || bairro <= 0 {
 		erro(w, 400, "rota inválida")
+		return
+	}
+	ctxBairro, cancelar := ctxCurto(r)
+	defer cancelar()
+	if ok, e := a.bairroNoDistrito(ctxBairro, sessaoDe(r), bairro); e != nil {
+		erroDB(w, e)
+		return
+	} else if !ok {
+		erro(w, http.StatusForbidden, "bairro fora do seu distrito")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -806,7 +839,7 @@ func (a *App) gravarVisitaEdl(r *http.Request, e eventoDemo) resultadoEvento {
 func (a *App) demoEdls(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	a.lista(w, r, `SELECT id, categoria, tipo_local, bairro, ds, quantidade, endereco, numero, lat, lon, ultima_visita, agua, tela_trocada, ultima_tentativa, ultimo_resultado
-	  FROM demo.v_edl ORDER BY ultima_visita NULLS FIRST, ds, bairro, id`)
+	  FROM demo.v_edl WHERE `+filtroDS("ds", 1)+` ORDER BY ultima_visita NULLS FIRST, ds, bairro, id`, limiteDistritos(sessaoDe(r)))
 }
 
 func pessoaOuZero(s *sessaoAtual) int64 {

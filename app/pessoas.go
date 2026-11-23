@@ -26,7 +26,7 @@ type entradaPessoa struct {
 
 var formatoMatricula = regexp.MustCompile(`^[0-9]{4,10}$`)
 
-// validarPessoa normaliza o cadastro. Só Supervisor e Agente ficam ligados a distritos.
+// validarPessoa normaliza o cadastro. Só o Supervisor guarda distritos. O do Agente vem da rota.
 func validarPessoa(b entradaPessoa, dominio string) (entradaPessoa, error) {
 	b.Nome, b.Matricula, b.Email = strings.Join(strings.Fields(b.Nome), " "), strings.TrimSpace(b.Matricula), normalizarEmail(b.Email)
 	if b.Nome == "" || len(b.Nome) > 120 {
@@ -41,7 +41,7 @@ func validarPessoa(b entradaPessoa, dominio string) (entradaPessoa, error) {
 	if capacidadesPerfil[b.Perfil] == nil {
 		return b, errors.New("perfil inválido")
 	}
-	if b.Perfil != "supervisor" && b.Perfil != "agente" {
+	if b.Perfil != "supervisor" {
 		b.Distritos = []int{}
 	}
 	if b.Distritos == nil {
@@ -51,6 +51,9 @@ func validarPessoa(b entradaPessoa, dominio string) (entradaPessoa, error) {
 	b.Distritos = slices.Compact(b.Distritos)
 	if len(b.Distritos) > 8 || slices.ContainsFunc(b.Distritos, func(d int) bool { return d <= 0 }) {
 		return b, errors.New("distrito inválido")
+	}
+	if b.Perfil == "supervisor" && len(b.Distritos) == 0 {
+		return b, errors.New("selecione ao menos um distrito para o supervisor")
 	}
 	return b, nil
 }
@@ -95,7 +98,9 @@ func (a *App) listarPessoas(w http.ResponseWriter, r *http.Request) {
 	s := sessaoDe(r)
 	a.jsonSQL(w, r, `SELECT json_build_object(
 	  'pessoas', COALESCE((SELECT json_agg(x ORDER BY array_position(ARRAY['administrador','gestor','analista','supervisor','apoio','laboratorio','agente','consulta'], x.perfil), x.nome NULLS LAST, x.email) FROM (
-	    SELECT id, nome, matricula, email, perfil, distritos, ativo, ficticio, ultimo_acesso FROM acesso.usuario) x), '[]'),
+	    SELECT u.id, u.nome, u.matricula, u.email, u.perfil, CASE WHEN u.perfil = 'agente' THEN COALESCE((SELECT array_agg(DISTINCT dx.id) FROM demo.rota r JOIN demo.armadilha ax ON ax.id = r.armadilha_id
+	        JOIN ref.distrito_sanitario dx ON dx.nome = ax.ds AND dx.municipio_ibge = '2611606' WHERE r.agente_id = u.id), '{}') ELSE u.distritos END distritos,
+	      u.ativo, u.ficticio, u.ultimo_acesso FROM acesso.usuario u) x), '[]'),
 	  'distritos', (SELECT json_agg(json_build_object('id', id, 'nome', nome) ORDER BY array_position(ARRAY['DS I','DS II','DS III','DS IV','DS V','DS VI','DS VII','DS VIII'], nome)) FROM ref.distrito_sanitario WHERE municipio_ibge = '2611606'),
 	  'eu', $1::bigint, 'admin_real', $2::boolean)::text`, s.UsuarioID, s.AdminReal)
 }

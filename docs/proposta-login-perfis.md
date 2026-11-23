@@ -163,7 +163,8 @@ Sem `AUTH_ATIVO=1`, o app só responde em `localhost`. Com login ativo e configu
 ## 8. Limites da demonstração
 
 - Qualquer conta do domínio pode escolher Gestor e alterar ciclos e registros do schema `demo`. Os dados oficiais não são afetados.
-- O perfil Supervisor ainda vê todos os distritos.
+- O Supervisor vê e altera só os distritos do cadastro em Painel, Pendências, Ocorrências, Apoio, Manutenção EDL, Rotas e app de campo. Os painéis agregados continuam com a cidade toda.
+- Os distritos do Agente vêm da rota.
 - Só a conta administradora vê endereços completos, posições exatas, `Dados`, `Arquivos` e o CSV.
 
 **Já definido:** domínio `@cesar.school`, magic link próprio, seletor de perfil na demonstração, endereços mascarados e administrador inicial configurado por variável de ambiente, fora do Git.

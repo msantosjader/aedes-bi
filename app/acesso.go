@@ -460,7 +460,8 @@ func (a *App) lerSessao(r *http.Request) (*sessaoAtual, error) {
 	defer c()
 	s := &sessaoAtual{}
 	err = a.db.QueryRow(ctx, `SELECT s.id, u.id, u.email, COALESCE(s.perfil_ativo, ''), u.perfil, COALESCE(u.nome, split_part(u.email, '@', 1)), COALESCE(p.id, 0), COALESCE(p.nome, ''), p.distritos FROM acesso.sessao s JOIN acesso.usuario u ON u.id = s.usuario_id
-	  LEFT JOIN acesso.usuario p ON p.id = s.pessoa_ativa_id AND p.ficticio AND p.ativo AND p.perfil = s.perfil_ativo
+	  LEFT JOIN LATERAL (SELECT x.id, x.nome, x.distritos FROM acesso.usuario x WHERE x.ficticio AND x.ativo AND x.perfil = s.perfil_ativo
+	    ORDER BY x.id = s.pessoa_ativa_id DESC NULLS LAST, x.nome LIMIT 1) p ON true
 	  WHERE s.token_hash = $1 AND s.revogada_em IS NULL AND s.expira_em > now() AND u.ativo`, hashToken(k.Value)).Scan(&s.ID, &s.UsuarioID, &s.Email, &s.Perfil, &s.PerfilCadastrado, &s.Nome, &s.PessoaID, &s.PessoaNome, &s.PessoaDistritos)
 	if err != nil {
 		return nil, err
@@ -558,7 +559,21 @@ func (a *App) authSessao(w http.ResponseWriter, r *http.Request) {
 	if s.PessoaID != 0 {
 		pessoa = map[string]any{"id": s.PessoaID, "nome": s.PessoaNome}
 	}
-	responderJSON(w, map[string]any{"pessoa": pessoa, "personas": personas, "usuario_id": s.UsuarioID, "nome": s.Nome, "email": s.Email, "perfil": s.Perfil, "perfis": perfis, "capacidades": caps, "admin_real": s.AdminReal, "mascarado": !s.AdminReal, "sem_login": s.Local})
+	var meusDistritos any
+	if d, ok := distritosLimitados(s); ok {
+		nomes := []string{}
+		if linhas, e := a.db.Query(r.Context(), `SELECT nome FROM ref.distrito_sanitario WHERE id = ANY($1::int[]) ORDER BY array_position(ARRAY['DS I','DS II','DS III','DS IV','DS V','DS VI','DS VII','DS VIII'], nome)`, d); e == nil {
+			defer linhas.Close()
+			for linhas.Next() {
+				var n string
+				if linhas.Scan(&n) == nil {
+					nomes = append(nomes, n)
+				}
+			}
+		}
+		meusDistritos = nomes
+	}
+	responderJSON(w, map[string]any{"distritos_limitados": meusDistritos, "pessoa": pessoa, "personas": personas, "usuario_id": s.UsuarioID, "nome": s.Nome, "email": s.Email, "perfil": s.Perfil, "perfis": perfis, "capacidades": caps, "admin_real": s.AdminReal, "mascarado": !s.AdminReal, "sem_login": s.Local})
 }
 
 func (a *App) authPedir(w http.ResponseWriter, r *http.Request) {

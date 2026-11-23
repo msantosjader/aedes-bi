@@ -1,5 +1,5 @@
 export type PessoaDemo = { id: number; nome: string; perfil: string };
-export type Sessao = { pessoa: { id: number; nome: string } | null; personas: PessoaDemo[]; usuario_id: number; nome: string; email: string; perfil: string; perfis: { id: string; nome: string }[]; capacidades: string[]; admin_real: boolean; mascarado: boolean; sem_login: boolean };
+export type Sessao = { distritos_limitados: string[] | null; pessoa: { id: number; nome: string } | null; personas: PessoaDemo[]; usuario_id: number; nome: string; email: string; perfil: string; perfis: { id: string; nome: string }[]; capacidades: string[]; admin_real: boolean; mascarado: boolean; sem_login: boolean };
 
 let atual: Sessao | null = null;
 
