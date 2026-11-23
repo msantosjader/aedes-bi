@@ -10,6 +10,7 @@ import Kpi from "./Kpi";
 import MapaOvt, { type MapaExterno, type NivelOvt } from "./MapaOvt";
 import { avisosEdl, subtituloEdl, tituloEdl, tituloProximidade, type ResumoEdl } from "./narrativa";
 import { ESCALA_EDL } from "./visual";
+import { AjudaLink } from "./Dica";
 
 // Quantidade anual informada na apresentação da GEVACZ de 2026.
 const ANOS = [{ ano: 2024, edls: 223 }, { ano: 2025, edls: 628 }, { ano: 2026, edls: 1416 }];
@@ -111,7 +112,7 @@ export default function Edls() {
     <div class="pagina vigilancia">
       <header class="vig-topo"><div>
         <p class="vig-sobre">Estações disseminadoras de larvicida em Recife · cadastro de 2026</p>
-        <h1>{tituloEdl(r)}</h1><p class="vig-sub">{subtituloEdl(r)}</p>
+        <h1>{tituloEdl(r)}<AjudaLink /></h1><p class="vig-sub">{subtituloEdl(r)}</p>
       </div></header>
       {avisos.map((a) => <p class="op-alerta" role="status" key={a}><i aria-hidden="true">!</i><span>{a}</span></p>)}
       <div class="kpi-grade">

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { pessoaAtualId } from "./acesso";
 import { agoraBR, enviar, mascaraData, momentoISO, novoId, type NovoEvento, type PessoaOperacao } from "./operacaoApi";
 import type { PalhetaFase } from "./PainelCiclo";
+import Dica from "./Dica";
 
 export type PalhetaFicha = PalhetaFase & { agente_rota_id?: number | null; ordem: number; quarteirao: string | null; ciclo_origem?: number; ano_origem?: number };
 type Valor = { data?: string; opcao: string; end: string };
@@ -87,7 +88,7 @@ export default function DigitarFichas({ lista, pendentes, pessoas, ciclo, onMudo
       <label>Supervisor (opcional)<select value={supervisorId} onChange={(e) => setSupervisorId((e.target as HTMLSelectElement).value)}><option value="">Não informado</option>{supervisores.map((a) => <option key={a.id} value={a.id}>{a.nome}{a.matricula ? ` · ${a.matricula}` : ""}</option>)}</select></label>
       <label>Data da visita<input class="dg-data" inputMode="numeric" maxLength={10} placeholder="dd/mm/aaaa" value={dataVisita} onInput={(e) => setDataVisita(mascaraData((e.target as HTMLInputElement).value))} /></label>
     </fieldset>
-    <div class="rolavel op-edls" tabIndex={0} role="region" aria-label={`Ficha de ${bairro}`}><table><caption class="sr-only">Linhas da ficha de {bairro}</caption><thead><tr><th scope="col" class="n">Nº</th><th scope="col">Armadilha</th><th scope="col">Local</th><th scope="col">Ficha</th><th scope="col">Data</th><th scope="col">Situação</th><th scope="col">Novo endereço</th></tr></thead>
+    <div class="rolavel op-edls" tabIndex={0} role="region" aria-label={`Ficha de ${bairro}`}><table><caption class="sr-only">Linhas da ficha de {bairro}</caption><thead><tr><th scope="col" class="n">Nº</th><th scope="col">Armadilha</th><th scope="col">Local</th><th scope="col">Ficha</th><th scope="col">Data</th><th scope="col">Situação<Dica termo="situacao_ficha" /></th><th scope="col">Novo endereço</th></tr></thead>
       <tbody>{ficha.map((p, i) => { const v = valor(p), ant = anteriores.get(p.codigo), rec = recuperavel(p), diverge = !eRecuperacao(v.opcao) && !!p.situacao && p.situacao !== "recuperada" && !!v.opcao && v.opcao !== p.situacao; return <tr key={p.id} id={`dg-linha-${p.id}`} class={`${alterada(p) ? "dg-suja " : ""}${destaque === p.id ? "dg-achada" : ""}`}>
         <td class="n">{p.ordem}</td><th scope="row">{p.codigo}</th>
         <td><small>{p.logradouro ?? "—"}{p.quarteirao ? ` · QT ${p.quarteirao}` : ""}</small></td>

@@ -8,6 +8,7 @@ import Epi, { DOENCAS } from "./Epi";
 import { useDia, useExpandida } from "./estado";
 import { enquadrarTerritorio, sincronizarVista, vistaInicial } from "./mapaBase";
 import { consultaTerritorio, idsTerritorio, limitesTerritorio, RECIFE, rotuloTerritorio, useMunicipios, useTerritorio } from "./territorio";
+import { AjudaLink } from "./Dica";
 
 const C = PALETAS.infodengue.cores;
 const CLASSES: [number, string, string][] = [[0, C[0], "0"], [0.001, C[1], "até 10"], [10, C[2], "10 a 50"], [50, C[3], "50 a 100"], [100, C[4], "100 a 300"], [300, C[5], "300 ou mais"]];
@@ -168,7 +169,7 @@ export default function Arboviroses({ meta }: { meta: MetaAnalise | null }) {
       </section>
       <aside class="painel" tabIndex={0} aria-label="Detalhes do InfoDengue">
         <div class="painel-topo">
-          <h1>{dia ? rotuloNumeroSemana(dia) : "InfoDengue"}</h1>
+          <h1>{dia ? rotuloNumeroSemana(dia) : "InfoDengue"}<AjudaLink /></h1>
         </div>
         {erro && <p class="alerta" role="alert">{erro}</p>}
         <section class="manchete" aria-live="polite">

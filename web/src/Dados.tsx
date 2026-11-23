@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, enviar, num } from "./api";
+import { AjudaLink } from "./Dica";
 
 const exibir = (v: unknown) => (v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v));
 
@@ -74,7 +75,7 @@ export default function Dados() {
       </aside>
       <section class="cartao tabela-cartao">
         <div class="cab">
-          <div><h1>{tab ? `${tab.schema}.${tab.tabela}` : "Dados"}</h1><small>{res?.total != null ? `${num(res.total, 0)} registros` : ""}{res && !res.permissoes ? " · somente leitura" : ""}</small></div>
+          <div><h1>{tab ? `${tab.schema}.${tab.tabela}` : "Dados"}<AjudaLink /></h1><small>{res?.total != null ? `${num(res.total, 0)} registros` : ""}{res && !res.permissoes ? " · somente leitura" : ""}</small></div>
           <div class="acoes">
             <input type="search" placeholder="Buscar…" aria-label="Buscar" value={busca} onInput={(e) => setBusca((e.target as HTMLInputElement).value)} />
             {pode("criar") && <button class="primario" onClick={() => abrir("criar")}>Novo</button>}

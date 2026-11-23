@@ -1,5 +1,7 @@
 import { num } from "./api";
 import { direcao, formatarVariacao, variacaoPct } from "./visual";
+import type { ChaveTermo } from "./ajudaTermos";
+import Dica from "./Dica";
 
 type Props = {
   rotulo: string;
@@ -19,6 +21,7 @@ type Props = {
   /** Para percentuais: compara em pontos percentuais, com limite próprio de estabilidade. */
   emPontos?: number;
   unidadeDiferenca?: string;
+  dica?: ChaveTermo;
 };
 
 const PALAVRA = { alta: "alta", queda: "queda", estavel: "oscilação comum" } as const;
@@ -44,7 +47,7 @@ function Tendencia({ serie }: { serie: (number | null)[] }) {
 }
 
 /** Valor, comparação com sinal, n e tendência. A leitura não depende só da cor. */
-export default function Kpi({ rotulo, valor, casas = 1, unidade, anterior, comparacao, subirE = "neutro", n, nome_n = "armadilhas", serie, principal, aviso, nota, emPontos, unidadeDiferenca = "p.p." }: Props) {
+export default function Kpi({ rotulo, valor, casas = 1, unidade, anterior, comparacao, subirE = "neutro", n, nome_n = "armadilhas", serie, principal, aviso, nota, emPontos, unidadeDiferenca = "p.p.", dica }: Props) {
   const temBase = valor !== null && valor !== undefined && anterior !== null && anterior !== undefined;
   const p = emPontos !== undefined ? (temBase ? valor - anterior : null) : variacaoPct(valor, anterior);
   const d = emPontos !== undefined ? (p === null ? null : p >= emPontos ? "alta" : p <= -emPontos ? "queda" : "estavel") : direcao(p);
@@ -57,7 +60,7 @@ export default function Kpi({ rotulo, valor, casas = 1, unidade, anterior, compa
     n !== null && n !== undefined ? `${num(n, 0)} ${nome_n}` : null,
   ].filter(Boolean).join(", ");
   return <section class={`kpi${principal ? " principal" : ""}`} aria-label={descricao}>
-    <h3>{rotulo}</h3>
+    <h3>{rotulo}{dica && <Dica termo={dica} />}</h3>
     <p class="kpi-valor">{semValor ? "Sem dado" : num(valor, casas)}{!semValor && unidade && <small> {unidade}</small>}</p>
     {d && comparacao && <p class={`kpi-variacao ${efeito}`}><i aria-hidden="true">{seta(p as number)}</i> <b>{textoVariacao}</b> <span>{comparacao}{d === "estavel" ? " · oscilação comum" : ""}</span></p>}
     {nota && <p class="kpi-variacao">{nota}</p>}

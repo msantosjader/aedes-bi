@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, dataHora, enviar, num } from "./api";
 import ProgressoMotor, { nomeEtapa, nomeMotor } from "./ProgressoMotor";
+import { AjudaLink } from "./Dica";
 
 const TOTAL_BLOCOS = 16, NUCLEOS = 4;
 const MEDICOES = [["402 mil (hoje)", "9,0 s", "3,9 s", "Postgres"], ["2 milhões", "35,0 s", "21,2 s", "Postgres"], ["4 milhões", "40,6 s", "41,9 s", "Empate"], ["8 milhões", "77,4 s", "85,5 s", "PySpark"]];
@@ -72,7 +73,7 @@ export default function Processamento() {
     <div class="pagina processamento">
       <section class="cartao interruptor">
         <div>
-          <h1>Usar PySpark</h1>
+          <h1>Usar PySpark<AjudaLink /></h1>
           <p class="sub">{ligado ? "Ligado. QC e superfície da chuva, abastecimento, clima e InfoDengue usam PySpark." : "Desligado. QC usa Python e as demais etapas usam Postgres, a opção mais rápida para o volume atual."}</p>
           {ligado && d && !d.spark_online && <p class="avisos-linha">O serviço do PySpark está parado. Enquanto isso, o sistema continua em Postgres. Para ligar: <code>docker compose --profile spark up -d worker-spark</code></p>}
         </div>

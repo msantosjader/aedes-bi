@@ -5,6 +5,7 @@ import { useCiclo } from "./estado";
 import GraficoLinhas from "./GraficoLinhas";
 import Kpi from "./Kpi";
 import { tituloLeituras, type LeituraCiclo, ETAPAS, etapaMaisLenta, pendenciasOperacao, subtituloOperacao, tituloOperacao, type FluxoOvt, type ResumoOperacao } from "./narrativa";
+import { AjudaLink } from "./Dica";
 
 const fx1 = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const dia = (v: number | null | undefined) => (v === null || v === undefined ? "—" : Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 }));
@@ -106,7 +107,7 @@ export default function Operacao() {
       <header class="vig-topo">
         <div>
           <p class="vig-sobre">Fluxo em Recife</p>
-          <h1 aria-live="polite">{tituloOperacao(r)}</h1>
+          <h1 aria-live="polite">{tituloOperacao(r)}<AjudaLink /></h1>
           {temFluxo && <p class="vig-sub">{subtituloOperacao(r)}</p>}
         </div>
       </header>
