@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { pode } from "./acesso";
-import { api, num } from "./api";
+import { api, num, enviar } from "./api";
 import { useVisual, type Visual } from "./estado";
 import SeletorVisual from "./SeletorVisual";
 import { AMOSTRA_MINIMA } from "./visual";
@@ -27,6 +27,7 @@ const ordemDs = (s: string) => ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"
 const celula = (v: unknown) => { const s = String(v ?? ""), t = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s; return `"${t.replace(/"/g, '""')}"`; };
 
 function exportar(pontos: PontoOcorrencia[], janela: number) {
+  enviar("/api/v1/auditoria/exportacao", "POST", { tipo: "ocorrencias", linhas: pontos.length }).catch(() => {});
   const cab = ["Código", "Distrito Sanitário", "Bairro", "Endereço", "Número", "Quarteirão", `Ocorrências em ${janela} ciclos`, ...TIPOS.map((t) => t[1]), "Última ocorrência"];
   const linhas = pontos.map((p) => [p.codigo, p.ds, p.bairro, p.endereco, p.numero, p.quarteirao, p.total, ...TODOS_TIPOS.map((t) => contar(p, t)), p.historico[0] ? `${p.historico[0].ciclo}/${p.historico[0].ano} (${NOME[p.historico[0].tipo]})` : ""].map(celula).join(";"));
   const url = URL.createObjectURL(new Blob([`﻿${[cab.map(celula).join(";"), ...linhas].join("\r\n")}`], { type: "text/csv;charset=utf-8" }));

@@ -137,6 +137,10 @@ func regraRota(metodo, caminho string) []string {
 	switch {
 	case strings.HasPrefix(caminho, "/sistema/"):
 		return []string{"sistema_real"}
+	case caminho == "/api/v1/auditoria/exportacao" && metodo == http.MethodPost:
+		return []string{"exportar"}
+	case caminho == "/api/v1/auditoria":
+		return []string{"sistema_real"}
 	case caminho == "/geo/ovitrampas.json" || caminho == "/geo/edls.json":
 		return []string{"pontos"}
 	case strings.HasPrefix(caminho, "/geo/") || strings.HasPrefix(caminho, "/tiles/"):
@@ -437,6 +441,7 @@ func (a *App) protegido(prox http.Handler) http.Handler {
 			return
 		}
 		if !permitido(s, regraRota(r.Method, c)) {
+			a.registrarSeguranca(autorAuditoria(s), s.Perfil, "acesso_negado", map[string]any{"metodo": r.Method, "rota": rotaNormalizada(c)}, true)
 			erro(w, http.StatusForbidden, "seu perfil não tem acesso a esta função")
 			return
 		}
@@ -445,7 +450,7 @@ func (a *App) protegido(prox http.Handler) http.Handler {
 			a.responderMascarado(w, r, prox, s)
 			return
 		}
-		prox.ServeHTTP(w, r)
+		a.servirAuditado(w, r, prox, s)
 	})
 }
 
@@ -603,10 +608,12 @@ func (a *App) authPedir(w http.ResponseWriter, r *http.Request) {
 	}
 	email := normalizarEmail(b.Email)
 	if !emailPermitido(email, a.auth.dominio) {
+		a.auditarFalhaLogin("dominio_nao_permitido", "")
 		erro(w, 400, "Use um email do Cesar School.")
 		return
 	}
 	if !limiteIP.permite(a.ipDe(r), time.Now()) {
+		a.auditarFalhaLogin("limite_tentativas", email)
 		erro(w, http.StatusTooManyRequests, "muitas tentativas. Aguarde alguns minutos")
 		return
 	}
@@ -735,6 +742,7 @@ func (a *App) authEntrar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !limiteIP.permite(a.ipDe(r), time.Now()) {
+		a.auditarFalhaLogin("limite_tentativas", normalizarEmail(b.Email))
 		erro(w, http.StatusTooManyRequests, "muitas tentativas. Aguarde alguns minutos")
 		return
 	}
@@ -742,10 +750,12 @@ func (a *App) authEntrar(w http.ResponseWriter, r *http.Request) {
 	defer c()
 	email, err := a.consumirAcesso(ctx, b.Token, normalizarEmail(b.Email), strings.TrimSpace(b.Codigo))
 	if err != nil {
+		a.auditarFalhaLogin("codigo_invalido", normalizarEmail(b.Email))
 		erro(w, http.StatusUnauthorized, "link ou código inválido ou expirado")
 		return
 	}
 	if liberado, e := a.acessoAprovado(ctx, email); e != nil || !liberado {
+		a.auditarFalhaLogin("acesso_nao_aprovado", email)
 		erro(w, http.StatusUnauthorized, "link ou código inválido ou expirado")
 		return
 	}

@@ -137,6 +137,7 @@ A operação foi modelada como **registro de eventos**, e não como edição de 
 - Na demonstração, o número do imóvel é removido e a posição é deslocada entre 120 e 250 m para quem não é o administrador real.
 - Pessoas de exemplo substituem nomes reais na operação.
 - Segredos ficam no `.env`, fora do Git.
+- A auditoria de segurança registra logins, bloqueios, uso de dados sensíveis, exportações e alterações por 180 dias, sem registrar a navegação comum (D34).
 
 A revisão de **LGPD ainda precisa ser feita** antes do uso com dados reais de operação.
 
