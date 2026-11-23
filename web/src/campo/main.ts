@@ -121,8 +121,8 @@ const anteriorDe = (p: Palheta) => rota?.recuperar?.find((a) => a.codigo === p.c
 function abrirPalheta(p: Palheta) { formulario(anteriorDe(p) ?? p); }
 function item(p: Palheta) {
   const ant = anteriorDe(p), selo = ant ? `Recuperar ciclo ${ant.ciclo_origem}` : ["fechado", "recusado"].includes(estado(p).sit) ? "Pode recuperar" : ehAgente && !p.na_rota ? "Fora da sua rota" : "";
-  const e = estado(p), u = p.historico[0], d = minhaPos ? ` · ${distancia(metros(minhaPos, [p.lat, p.lon]))}` : "";
-  return `<button class="item ${e.classe}" data-p="${p.id}" data-busca="${esc([p.codigo, endereco(p), p.bairro].join(" "))}"><b>${p.ordem}. ${esc(p.codigo)}${selo ? ` <em class="selo-rec">${selo}</em>` : ""}</b><span class="est">${esc(e.sit ? NOME[e.sit] ?? e.sit : e.texto)}</span><small>${rotaInteira() && minhaPos ? `${esc(p.bairro)} · ` : ""}${esc(endereco(p))}${p.quarteirao ? ` · QT ${esc(p.quarteirao)}` : ""}${d}<br>Último: ${u ? `${u.ovos === null ? esc(NOME[u.situacao] ?? u.situacao) : `${u.ovos} ovos`} (ciclo ${u.ciclo})` : "sem histórico"}</small></button>`;
+  const e = estado(p), u = p.historico[0], d = minhaPos ? distancia(metros(minhaPos, [p.lat, p.lon])) : "";
+  return `<button class="item ${e.classe}${d ? " com-dist" : ""}" data-p="${p.id}" data-busca="${esc([p.codigo, endereco(p), p.bairro].join(" "))}"><b>${p.ordem}. ${esc(p.codigo)}${selo ? ` <em class="selo-rec">${selo}</em>` : ""}</b>${d ? `<span class="dist">${d}</span>` : ""}<span class="est">${esc(e.sit ? NOME[e.sit] ?? e.sit : e.texto)}</span><small>${rotaInteira() && minhaPos ? `${esc(p.bairro)} · ` : ""}${esc(endereco(p))}${p.quarteirao ? ` · QT ${esc(p.quarteirao)}` : ""}<br>Último: ${u ? `${u.ovos === null ? esc(NOME[u.situacao] ?? u.situacao) : `${u.ovos} ovos`} (ciclo ${u.ciclo})` : "sem histórico"}</small></button>`;
 }
 const diasDesde = (s: string) => Math.max(0, Math.floor((Date.now() - Date.parse(s)) / 86400000));
 const pendenteEdl = (id: number) => fila.filter((e) => e.edl_ponto_id === id).sort((a, b) => a.ocorrido_em.localeCompare(b.ocorrido_em)).pop();
@@ -132,8 +132,8 @@ function ultimaEdl(x: Edl) {
 }
 const textoVisita = (s: string | null) => { if (!s) return "Sem visita registrada"; const d = diasDesde(s); return `Última visita: ${br(iso(new Date(s)))}, ${d === 0 ? "hoje" : d === 1 ? "há 1 dia" : `há ${d} dias`}`; };
 function itemEdl(x: Edl) {
-  const u = ultimaEdl(x), p = pendenteEdl(x.id), dist = minhaPos && x.lat !== null ? ` · ${distancia(metros(minhaPos, [x.lat, x.lon!]))}` : "";
-  return `<button class="item ${p ? "salvo" : u ? "env" : ""}" data-e="${x.id}" data-busca="${esc([x.codigo, x.endereco, x.numero, x.bairro, CAT[x.categoria], x.tipo_local].join(" "))}"><b>${esc(x.endereco ?? "Sem endereço")}${x.numero ? `, ${esc(x.numero)}` : ""}</b><span class="est">${p ? "Falta enviar" : `${x.quantidade ?? 0} EDLs`}</span><small class="tipo-edl">${(() => { const t = TIPOS_EDL.find((y) => y.chave === x.categoria); return t ? svgEdl(t) : ""; })()} ${esc(CAT[x.categoria] ?? x.categoria)}${dist}<br><span class="${u ? "" : "sem-visita"}">${esc(textoVisita(u))}</span></small></button>`;
+  const u = ultimaEdl(x), p = pendenteEdl(x.id), dist = minhaPos && x.lat !== null ? distancia(metros(minhaPos, [x.lat, x.lon!])) : "";
+  return `<button class="item ${p ? "salvo" : u ? "env" : ""}${dist ? " com-dist" : ""}" data-e="${x.id}" data-busca="${esc([x.codigo, x.endereco, x.numero, x.bairro, CAT[x.categoria], x.tipo_local].join(" "))}"><b>${esc(x.endereco ?? "Sem endereço")}${x.numero ? `, ${esc(x.numero)}` : ""}</b>${dist ? `<span class="dist">${dist}</span>` : ""}<span class="est">${p ? "Falta enviar" : `${x.quantidade ?? 0} EDLs`}</span><small class="tipo-edl">${(() => { const t = TIPOS_EDL.find((y) => y.chave === x.categoria); return t ? svgEdl(t) : ""; })()} ${esc(CAT[x.categoria] ?? x.categoria)}<br><span class="${u ? "" : "sem-visita"}">${esc(textoVisita(u))}</span></small></button>`;
 }
 function formEdl(x: Edl) {
   fecharGl();
@@ -174,6 +174,24 @@ function blocoHistorico(p: Palheta) {
   const grafico = `<div class="hist-graf" role="img" aria-label="Ovos por leitura. ${esc(desc)}">${l.map((h) => `<div class="${h.recuperada ? "rec" : ""}" title="Ciclo ${h.ciclo}/${h.ano}"><b>${h.ovos ?? "—"}</b><span><i style="height:${h.ovos === null || h.ovos === undefined ? 0 : Math.max(2, (Number(h.ovos) * 100) / max)}%"></i></span><small>${h.lida_em ? dataCurta(h.lida_em) : `Ciclo ${h.ciclo}/${String(h.ano).slice(2)}`}</small><em>${h.recuperada ? "Recup." : ""}</em></div>`).join("")}</div><p class="leg hist-leg"><span><i></i>Lida</span><span><i class="rec"></i>Recuperada, fora dos índices</span></p>`;
   return `<details class="hist-box"><summary>Últimas contagens (${l.length})</summary><div>${grafico}</div></details>`;
 }
+let filtrosAbertos = (() => { try { return localStorage.getItem("aedes.campo.filtros") === "1"; } catch { return false; } })();
+function resumoTerritorio() {
+  if (rotaInteira()) {
+    const b = rota!.filtroBairro ? bairrosDaRota().find((x) => x.id === rota!.filtroBairro)?.nome : "";
+    return b || rota!.filtroDs || "Toda a rota";
+  }
+  return rota?.palhetas[0]?.bairro ?? "Bairro";
+}
+/** Recolhe os filtros para a lista aparecer primeiro. A busca fica sempre fora. */
+const caixaFiltros = (conteudo: string, resumo: string) => !conteudo.includes("<select") && !conteudo.includes("rota-edls") ? conteudo
+  : `<details class="filtros-box" id="filtros-box" ${filtrosAbertos ? "open" : ""}><summary><span><b>Filtros</b><small>${esc(resumo)}</small></span></summary><div>${conteudo}</div></details>`;
+function ligarFiltros(m: HTMLElement) {
+  const caixa = m.querySelector<HTMLDetailsElement>("#filtros-box");
+  caixa?.addEventListener("toggle", () => {
+    filtrosAbertos = caixa.open;
+    try { localStorage.setItem("aedes.campo.filtros", filtrosAbertos ? "1" : "0"); } catch { /* Sem armazenamento, vale só nesta tela. */ }
+  });
+}
 function seletorBairro() {
   const atual = rota?.bairro ?? "";
   if (temMinhaRota()) {
@@ -206,6 +224,7 @@ const normalizarBusca = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}
 const campoBusca = `<label for="buscar-ponto">Buscar ponto<input type="search" id="buscar-ponto" placeholder="Código, endereço ou bairro" autocomplete="off"></label><p id="resultado-busca" class="sub" role="status" hidden></p>`;
 
 function ligarBusca(m: HTMLElement, lista: keyof typeof buscas, cursor: number | null) {
+  ligarFiltros(m);
   const campo = m.querySelector<HTMLInputElement>("#buscar-ponto")!;
   const aviso = m.querySelector<HTMLElement>("#resultado-busca")!;
   const pontos = [...m.querySelectorAll<HTMLElement>("[data-busca]")].map((el) => ({
@@ -260,7 +279,7 @@ function pintar() {
   if (tela === "edls") {
     const l = [...edlsVistas()].sort((a, b) => (ultimaEdl(a) ?? "").localeCompare(ultimaEdl(b) ?? ""));
     const sem = l.filter((x) => !ultimaEdl(x)).length;
-    m.innerHTML = `<h1>EDLs: ${l.length} locais</h1><p class="sub">${sem ? `${sem} sem visita registrada. ` : ""}Há mais tempo sem visita primeiro.</p>${seletorBairro()}${campoBusca}${l.map(itemEdl).join("") || `<p class="sub">Nenhuma EDL ${rotaInteira() ? "na sua rota" : "neste bairro"}.</p>`}`;
+    m.innerHTML = `<h1>EDLs: ${l.length} locais</h1><p class="sub">${sem ? `${sem} sem visita registrada. ` : ""}Há mais tempo sem visita primeiro.</p>${caixaFiltros(seletorBairro(), resumoTerritorio())}${campoBusca}${l.map(itemEdl).join("") || `<p class="sub">Nenhuma EDL ${rotaInteira() ? "na sua rota" : "neste bairro"}.</p>`}`;
     ligarBusca(m, "edls", cursor);
     return;
   }
@@ -271,7 +290,7 @@ function pintar() {
     ...lista.map((p) => ({ distancia: metros(minhaPos!, [p.lat, p.lon]), html: item(p) })),
     ...edls.map((x) => ({ distancia: x.lat !== null && x.lon !== null ? metros(minhaPos!, [x.lat, x.lon]) : Infinity, html: itemEdl(x) })),
   ].sort((a, b) => a.distancia - b.distancia).map((x) => x.html).join("") : (rotaInteira() && !minhaPos ? lista.map((p, i) => `${p.bairro !== lista[i - 1]?.bairro ? `<h2 class="sec-t">${esc(p.bairro)} (${lista.filter((x) => x.bairro === p.bairro).length})</h2>` : ""}${item(p)}`).join("") : lista.map(item).join("")) + (incluirEdls ? `<h2 class="sec-t">EDLs (${edls.length})</h2>${edls.map(itemEdl).join("") || `<p class="sub">Nenhuma EDL ${rotaInteira() ? "na sua rota" : "neste bairro"}.</p>`}` : "");
-  m.innerHTML = `<h1>Ciclo ${rota.ciclo.numero}: ${feitas} de ${ovtsVistas().length}</h1><p class="sub">${minhaPos ? "Locais mais próximos primeiro; os sem posição ficam ao final." : incluirEdls ? "Ovitrampas na ordem da ficha; EDLs ao final. Use a localização para ordenar por distância." : "Toque na armadilha para registrar."}${aRecuperar ? ` ${aRecuperar} com recuperação.` : ""}</p><label class="rota-edls"><span><b>Exibir EDLs na rota</b><small>Incluir ${edls.length} locais ${rotaInteira() ? "dos bairros da rota" : "deste bairro"}</small></span><input type="checkbox" role="switch" id="rota-edls" ${incluirEdls ? "checked" : ""}></label>${seletorBairro()}${campoBusca}${gps}${itens}`;
+  m.innerHTML = `<h1>Ciclo ${rota.ciclo.numero}: ${feitas} de ${ovtsVistas().length}</h1><p class="sub">${minhaPos ? "Locais mais próximos primeiro; os sem posição ficam ao final." : incluirEdls ? "Ovitrampas na ordem da ficha; EDLs ao final. Use a localização para ordenar por distância." : "Toque na armadilha para registrar."}${aRecuperar ? ` ${aRecuperar} com recuperação.` : ""}</p>${caixaFiltros(`<label class="rota-edls"><span><b>Exibir EDLs na rota</b><small>Incluir ${edls.length} locais ${rotaInteira() ? "dos bairros da rota" : "deste bairro"}</small></span><input type="checkbox" role="switch" id="rota-edls" ${incluirEdls ? "checked" : ""}></label>${seletorBairro()}`, `${resumoTerritorio()} · ${incluirEdls ? "com EDLs" : "sem EDLs"}`)}${campoBusca}${gps}${itens}`;
   ligarBusca(m, "rota", cursor);
 }
 let gl: Awaited<ReturnType<typeof import("./mapa").criarMapa>> | null = null, glBairro = "", glAbrindo = false, ver = { ovt: true, edl: true };
