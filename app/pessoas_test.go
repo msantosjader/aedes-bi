@@ -3,14 +3,19 @@ package main
 import "testing"
 
 func TestValidarPessoa(t *testing.T) {
-	v, err := validarPessoa(entradaPessoa{Nome: "  Ana   Lima ", Matricula: "12345", Email: " ANA@cesar.school ", Perfil: "agente", Distritos: []int{2, 1, 2}}, "cesar.school")
+	v, err := validarPessoa(entradaPessoa{Nome: "  Ana   Lima ", Matricula: "12345", Email: " ANA@cesar.school ", Perfil: "supervisor", Distritos: []int{2, 1, 2}}, "cesar.school")
 	if err != nil || v.Nome != "Ana Lima" || v.Email != "ana@cesar.school" || len(v.Distritos) != 2 || v.Distritos[0] != 1 {
 		t.Fatalf("%+v, %v", v, err)
 	}
-	if v, err = validarPessoa(entradaPessoa{Nome: "Ana", Perfil: "analista", Distritos: []int{1}}, "cesar.school"); err != nil || len(v.Distritos) != 0 {
+	for _, perfil := range []string{"analista", "agente"} {
+		if v, err = validarPessoa(entradaPessoa{Nome: "Ana", Perfil: perfil, Distritos: []int{1}}, "cesar.school"); err != nil || len(v.Distritos) != 0 {
+			t.Fatalf("%s com distrito: %+v, %v", perfil, v, err)
+		}
+	}
+	if v, err = validarPessoa(entradaPessoa{Nome: "Ana", Perfil: "consulta"}, "cesar.school"); err != nil || len(v.Distritos) != 0 {
 		t.Fatalf("analista com distrito: %+v, %v", v, err)
 	}
-	for _, b := range []entradaPessoa{{Perfil: "agente"}, {Nome: "A", Perfil: "x"}, {Nome: "A", Perfil: "agente", Matricula: "12"}, {Nome: "A", Perfil: "agente", Email: "a@gmail.com"}, {Nome: "A", Perfil: "agente", Distritos: []int{-1}}} {
+	for _, b := range []entradaPessoa{{Perfil: "agente"}, {Nome: "A", Perfil: "x"}, {Nome: "A", Perfil: "agente", Matricula: "12"}, {Nome: "A", Perfil: "agente", Email: "a@gmail.com"}, {Nome: "A", Perfil: "supervisor", Distritos: []int{-1}}, {Nome: "A", Perfil: "supervisor"}} {
 		if _, err := validarPessoa(b, "cesar.school"); err == nil {
 			t.Errorf("aceitou %+v", b)
 		}

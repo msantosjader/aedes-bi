@@ -84,6 +84,7 @@ func (a *App) demoOcorrencias(w http.ResponseWriter, r *http.Request) {
 	    FROM gold.ovt_palheta_ciclo g JOIN u ON u.id = g.ciclo_id
 	    LEFT JOIN LATERAL (SELECT x.resultado FROM vig.visita x WHERE x.palheta_id = g.palheta_id AND x.resultado IN ('fechado', 'recusado', 'desocupado')
 	      ORDER BY x.sequencia DESC, x.id DESC LIMIT 1) v ON g.situacao = 'sem_acesso'
+	    WHERE $5::int[] IS NULL OR g.distrito_id = ANY($5::int[])
 	  ), f AS (
 	    SELECT DISTINCT ON (armadilha_id, ciclo_id) * FROM o WHERE tipo = ANY($3::text[]) ORDER BY armadilha_id, ciclo_id, tipo
 	  ), t AS (
@@ -115,5 +116,5 @@ func (a *App) demoOcorrencias(w http.ResponseWriter, r *http.Request) {
 	    'bairros', COALESCE((SELECT json_agg(x) FROM (SELECT bairro_id id, bairro nome, distrito_id, ds distrito, count(*) armadilhas, count(*) FILTER (WHERE reincidente) reincidentes,
 	       sum(ocorrencias) ocorrencias, round(100.0 * count(*) FILTER (WHERE reincidente) / count(*), 1) pct FROM base GROUP BY 1, 2, 3, 4) x), '[]'),
 	    'pontos', COALESCE((SELECT json_agg(p ORDER BY p.total DESC, p.ds, p.bairro, p.codigo) FROM p), '[]'))::text`,
-		c.ciclo, c.janela, c.tipos, c.minimo)
+		c.ciclo, c.janela, c.tipos, c.minimo, limiteDistritos(sessaoDe(r)))
 }

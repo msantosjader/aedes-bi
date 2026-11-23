@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/jackc/pgx/v5"
@@ -40,6 +42,49 @@ func distritosLimitados(s *sessaoAtual) ([]int, bool) {
 		return []int{}, true
 	}
 	return s.PessoaDistritos, true
+}
+
+func limiteDistritos(s *sessaoAtual) any {
+	if d, ok := distritosLimitados(s); ok {
+		return d
+	}
+	return nil
+}
+
+// filtroDS monta o filtro por nome do distrito. Sem limite, o parâmetro é nulo e nada é filtrado.
+func filtroDS(coluna string, n int) string {
+	return fmt.Sprintf("($%d::int[] IS NULL OR EXISTS (SELECT 1 FROM ref.distrito_sanitario dx WHERE dx.municipio_ibge = '2611606' AND dx.nome = %s AND dx.id = ANY($%d::int[])))", n, coluna, n)
+}
+
+func (a *App) palhetaNoDistrito(ctx context.Context, s *sessaoAtual, palheta int64) (bool, error) {
+	d, ok := distritosLimitados(s)
+	if !ok {
+		return true, nil
+	}
+	var dentro bool
+	err := a.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM demo.palheta p JOIN demo.armadilha x ON x.id = p.armadilha_id
+	  JOIN ref.distrito_sanitario dx ON dx.nome = x.ds AND dx.municipio_ibge = '2611606' WHERE p.id = $1 AND dx.id = ANY($2::int[]))`, palheta, d).Scan(&dentro)
+	return dentro, err
+}
+
+func (a *App) edlNoDistrito(ctx context.Context, s *sessaoAtual, edl int64) (bool, error) {
+	d, ok := distritosLimitados(s)
+	if !ok {
+		return true, nil
+	}
+	var dentro bool
+	err := a.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM vig.edl_ponto WHERE id = $1 AND distrito_id = ANY($2::int[]))`, edl, d).Scan(&dentro)
+	return dentro, err
+}
+
+func (a *App) bairroNoDistrito(ctx context.Context, s *sessaoAtual, bairro int) (bool, error) {
+	d, ok := distritosLimitados(s)
+	if !ok {
+		return true, nil
+	}
+	var dentro bool
+	err := a.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ref.bairro WHERE id = $1 AND distrito_id = ANY($2::int[]))`, bairro, d).Scan(&dentro)
+	return dentro, err
 }
 
 func (a *App) rotasAgentes(m *http.ServeMux) {
