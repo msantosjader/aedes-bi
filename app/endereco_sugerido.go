@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -94,7 +95,8 @@ func consultarNominatim(ctx context.Context, lat, lon float64) (enderecoSugerido
 	}
 	for _, k := range []string{"road", "pedestrian", "footway", "residential", "path"} {
 		if v := d.Address[k]; v != "" {
-			s.Logradouro = v
+			// O cadastro da GEVACZ usa maiúsculas; a sugestão segue o mesmo padrão.
+			s.Logradouro = strings.ToUpper(v)
 			break
 		}
 	}
