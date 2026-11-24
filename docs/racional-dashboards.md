@@ -406,6 +406,9 @@ Um painel só é concluído quando:
 | V50 | Rota fixa por padrão, com substituição só no ciclo | Agentes costumam manter a rota, e não se deve recadastrar a cada ciclo |
 | V51 | App de campo abre na rota inteira, com filtros opcionais e um controle por linha | Boa prática móvel e pedido do responsável |
 | V52 | Supervisor vê aviso do distrito em que está limitado. Painéis analíticos seguem com a cidade toda | Recorte declarado, e comparar territórios continua útil |
+| V54 | Ficha da OVT no mapa de Ovitrampas, com todos os ciclos, comparação com o bairro e busca por código. Sem leitura nunca aparece como zero | O indicador do território esconde a armadilha que precisa de ação |
+| V55 | Em Ocorrências, a cor mede a parcela das coletas com ocorrência, com verde para nenhuma, e os bairros têm nome no mapa | A parcela de OVTs reincidentes mudava com o mínimo escolhido e misturava zero com valores baixos |
+| V56 | Ao selecionar um território, gráfico e contexto ficam ao lado do mapa, e o ranking fica abaixo. Hexágono selecionado recebe contorno e permite voltar | A resposta ao clique precisa aparecer onde a pessoa está olhando |
 | V53 | Ajuda por tarefa no menu, com ? no título de cada página e tooltips só em termos e controles pouco óbvios. Tooltips abrem por clique, toque e teclado, e manual e tooltips leem a mesma fonte | Celular não tem hover (WCAG 1.4.13), e textos duplicados acabariam divergindo |
 | V29 | Título afirma o achado sem causa não comprovada. A ação fica em recomendação separada, pois a Big Idea completa exige uma causa que os dados não sustentam | Knaflic (2015), apostila 5.3 e ED2 aula 2 |
 | V21 | Prioridade por dois ciclos 25% acima da própria média recente | Marca 6,7% dos bairros, e 51,9% seguem altos, contra 29,4% sem filtro |

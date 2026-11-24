@@ -1,12 +1,14 @@
 import { useMemo, useRef, useState } from "preact/hooks";
 
 type Serie = { nome: string; valores: (number | null)[]; classe: "principal" | "referencia" };
-type Props = { pontos: { id: number; rotulo: string; marca?: string }[]; series: Serie[]; formato: (v: number) => string; descricao: string; maximo?: number; detalhe?: (i: number) => string | null; nota?: { i: number; texto: string } | null; altura?: number };
+type Props = { pontos: { id: number; rotulo: string; marca?: string }[]; series: Serie[]; formato: (v: number) => string; descricao: string; maximo?: number; detalhe?: (i: number) => string | null; nota?: { i: number; texto: string } | null; altura?: number; compacto?: boolean };
 
-const L = 860, E = 44, D = 128, T = 18, B = 28;
+const E = 44, T = 18, B = 28;
 
 /** Linhas com valor ao passar o mouse, foco por teclado e rótulos finais sem sobreposição. */
-export default function GraficoLinhas({ pontos, series, formato, descricao, maximo, detalhe, nota, altura = 230 }: Props) {
+export default function GraficoLinhas({ pontos, series, formato, descricao, maximo, detalhe, nota, altura = 230, compacto = false }: Props) {
+  // Na coluna lateral, a área menor mantém o texto do gráfico legível.
+  const L = compacto ? 430 : 860, D = compacto ? 58 : 128;
   const caixa = useRef<HTMLDivElement>(null);
   const [i, setI] = useState<number | null>(null);
   const valores = series.flatMap((s) => s.valores).filter((v): v is number => v !== null);
@@ -35,7 +37,7 @@ export default function GraficoLinhas({ pontos, series, formato, descricao, maxi
       {pontos.map((p, k) => p.marca && <text key={p.id} x={x(k)} y={altura - 7} text-anchor="middle">{p.marca}</text>)}
       {[...series].reverse().map((s) => <path key={s.nome} d={caminho(s)} class={`l-${s.classe}`} />)}
       {nota && series[0].valores[nota.i] !== null && <g class="nota"><circle cx={x(nota.i)} cy={y(series[0].valores[nota.i] as number)} r="4" /><text x={x(nota.i)} y={Math.max(y(series[0].valores[nota.i] as number) - 9, 11)} text-anchor="middle">{nota.texto}</text></g>}
-      {finais.map((f) => <g key={f.s.nome} class={`final ${f.s.classe}`}><circle cx={x(f.k)} cy={y(f.v)} r="4.5" /><text x={x(f.k) + 9} y={f.py}>{f.s.nome.slice(0, 12)} {formato(f.v)}</text></g>)}
+      {finais.map((f) => <g key={f.s.nome} class={`final ${f.s.classe}`}><circle cx={x(f.k)} cy={y(f.v)} r="4.5" /><text x={x(f.k) + 9} y={f.py}>{compacto ? formato(f.v) : `${f.s.nome.slice(0, 12)} ${formato(f.v)}`}</text></g>)}
       {i !== null && <g class="cursor"><line x1={x(i)} x2={x(i)} y1={T} y2={altura - B} />{series.map((s) => s.valores[i] !== null && <circle key={s.nome} class={s.classe} cx={x(i)} cy={y(s.valores[i] as number)} r="5" />)}</g>}
     </svg>
     {i !== null && dica && <div class={`dica-linhas${dica.invertida ? " invertida" : ""}`} style={{ left: `${dica.esq}%` }}>

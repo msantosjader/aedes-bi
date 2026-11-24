@@ -141,7 +141,7 @@ func regraRota(metodo, caminho string) []string {
 		return []string{"exportar"}
 	case caminho == "/api/v1/auditoria":
 		return []string{"sistema_real"}
-	case caminho == "/geo/ovitrampas.json" || caminho == "/geo/edls.json":
+	case caminho == "/geo/ovitrampas.json" || caminho == "/geo/edls.json" || strings.HasPrefix(caminho, "/api/v1/ovitrampas/ponto/"):
 		return []string{"pontos"}
 	case strings.HasPrefix(caminho, "/geo/") || strings.HasPrefix(caminho, "/tiles/"):
 		if leitura {
@@ -213,7 +213,8 @@ func capacidades(s *sessaoAtual) []string {
 		return nil
 	}
 	l := slices.Clone(capacidadesPerfil[s.Perfil])
-	if s.AdminReal || s.PerfilCadastrado == "gestor" {
+	// O cadastro segue o perfil em uso: quem demonstra outro perfil vê só o que ele pode.
+	if (s.Perfil == "administrador" || s.Perfil == "gestor") && (s.AdminReal || s.PerfilCadastrado == "gestor") {
 		l = append(l, "pessoas")
 	}
 	if s.AdminReal {
@@ -272,7 +273,7 @@ func pessoaAtuando(s *sessaoAtual) any {
 }
 
 func rotaComEnderecos(caminho string) bool {
-	if caminho == "/geo/ovitrampas.json" || caminho == "/geo/edls.json" {
+	if caminho == "/geo/ovitrampas.json" || caminho == "/geo/edls.json" || strings.HasPrefix(caminho, "/api/v1/ovitrampas/ponto/") {
 		return true
 	}
 	return strings.HasPrefix(caminho, "/api/v1/demo/") && caminho != "/api/v1/demo/estado" && caminho != "/api/v1/demo/eventos" && caminho != "/api/v1/demo/pessoas"

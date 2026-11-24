@@ -61,11 +61,17 @@ func TestCapacidadePessoas(t *testing.T) {
 	if permitido(&sessaoAtual{Perfil: "gestor", PerfilCadastrado: "consulta"}, regraRota("PUT", "/api/v1/pessoas/1")) {
 		t.Error("perfil escolhido na demonstração gerenciou pessoas")
 	}
-	if !permitido(&sessaoAtual{Perfil: "consulta", PerfilCadastrado: "gestor"}, regraRota("POST", "/api/v1/pessoas")) {
+	if !permitido(&sessaoAtual{Perfil: "gestor", PerfilCadastrado: "gestor"}, regraRota("POST", "/api/v1/pessoas")) {
 		t.Error("gestor cadastrado perdeu acesso")
 	}
-	if !permitido(&sessaoAtual{Perfil: "agente", AdminReal: true}, regraRota("GET", "/api/v1/pessoas")) {
+	if !permitido(&sessaoAtual{Perfil: "administrador", AdminReal: true}, regraRota("GET", "/api/v1/pessoas")) {
 		t.Error("administrador perdeu acesso")
+	}
+	if permitido(&sessaoAtual{Perfil: "consulta", PerfilCadastrado: "gestor"}, regraRota("POST", "/api/v1/pessoas")) {
+		t.Error("gestor atuando como consulta gerenciou pessoas")
+	}
+	if permitido(&sessaoAtual{Perfil: "agente", AdminReal: true}, regraRota("GET", "/api/v1/pessoas")) {
+		t.Error("administrador atuando como agente viu pessoas")
 	}
 	if permitido(&sessaoAtual{Perfil: "consulta"}, regraRota("GET", "/api/v1/demo/pessoas")) {
 		t.Error("consulta viu a lista da operação")
