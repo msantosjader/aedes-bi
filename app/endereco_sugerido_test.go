@@ -25,7 +25,7 @@ func TestSugerirEndereco(t *testing.T) {
 	rec := httptest.NewRecorder()
 	a.sugerirEndereco(rec, httptest.NewRequest("GET", "/api/v1/cadastro-pontos/endereco-sugerido?lat=-8.0687&lon=-34.90703", nil))
 	var s enderecoSugerido
-	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &s) != nil || s.Logradouro != "Rua Tinhorão" || s.Bairro != "Afogados" {
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &s) != nil || s.Logradouro != "RUA TINHORÃO" || s.Bairro != "Afogados" {
 		t.Fatalf("resposta %d %s", rec.Code, rec.Body.String())
 	}
 
