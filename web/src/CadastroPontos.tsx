@@ -42,6 +42,64 @@ const NOVO: Form = {
   categoria: "", nome: "", quantidade: "", revisao: "", corrigirEndereco: false, mudanca: "", motivo: "",
 };
 const ROTULO = { ovt: "Ovitrampas", edl: "EDLs" };
+// Até aqui, mexer no ponto é ajuste de precisão. Acima disso, é preciso dizer se mudou de lugar ou se o cadastro estava errado.
+const LIMIAR_MUDANCA_M = 50;
+const CENTRO_RECIFE: [number, number] = [-34.92, -8.05];
+const arred = (v: number) => Math.round(v * 1e6) / 1e6;
+const fmtCoord = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 5, maximumFractionDigits: 5 });
+const textoDistancia = (m: number) => (m < 1000 ? `${num(Math.round(m), 0)} m` : `${num(m / 1000, 1)} km`);
+function distanciaM(a: [number, number], b: [number, number]) {
+  const r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+function limites(f: any): [[number, number], [number, number]] {
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  const ver = (x: any) => { if (typeof x[0] === "number") { a = Math.min(a, x[0]); b = Math.min(b, x[1]); c = Math.max(c, x[0]); d = Math.max(d, x[1]); } else x.forEach(ver); };
+  ver(f.geometry.coordinates);
+  return [[a, b], [c, d]];
+}
+
+/** Marca a posição por clique ou arrastando o marcador. A posição registrada aparece em cinza. */
+function MapaPonto({ lat, lon, antes, bairroId, onMarcar }: { lat: number | null; lon: number | null; antes: [number, number] | null; bairroId: string; onMarcar: (lat: number, lon: number) => void }) {
+  const alvo = useRef<HTMLDivElement>(null), mapa = useRef<any>(null), marca = useRef<any>(null), lib = useRef<any>(null), aviso = useRef(onMarcar);
+  aviso.current = onMarcar;
+  const [pronto, setPronto] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")]).then(([g]) => {
+      if (!vivo || !alvo.current) return;
+      const L = (g as any).default ?? g; lib.current = L;
+      const inicio = lat !== null && lon !== null ? [lon, lat] : antes ? [antes[1], antes[0]] : CENTRO_RECIFE;
+      const m = new L.Map({ container: alvo.current, style: "https://tiles.openfreemap.org/styles/positron", center: inicio, zoom: lat !== null || antes ? 16.5 : 11.5, attributionControl: { compact: true } });
+      mapa.current = m;
+      m.addControl(new L.NavigationControl({ showCompass: false }), "top-right");
+      m.on("click", (e: any) => aviso.current(arred(e.lngLat.lat), arred(e.lngLat.lng)));
+      m.on("load", () => {
+        if (antes) { const el = document.createElement("div"); el.className = "cad-marca-antes"; el.title = "Posição registrada"; new L.Marker({ element: el }).setLngLat([antes[1], antes[0]]).addTo(m); }
+        setPronto(true);
+      });
+    });
+    return () => { vivo = false; mapa.current?.remove(); mapa.current = null; };
+  }, []);
+  useEffect(() => {
+    const m = mapa.current, L = lib.current;
+    if (!pronto || !m) return;
+    if (lat === null || lon === null) { marca.current?.remove(); marca.current = null; return; }
+    if (!marca.current) {
+      marca.current = new L.Marker({ draggable: true, color: "#d9701f" }).setLngLat([lon, lat]).addTo(m);
+      marca.current.on("dragend", () => { const p = marca.current.getLngLat(); aviso.current(arred(p.lat), arred(p.lng)); });
+    } else marca.current.setLngLat([lon, lat]);
+    if (!m.getBounds().contains([lon, lat])) m.easeTo({ center: [lon, lat], duration: 350 });
+  }, [pronto, lat, lon]);
+  useEffect(() => {
+    if (!pronto || lat !== null || antes || !bairroId) return;
+    let vivo = true;
+    api<any>("/geo/bairros.json").then((g) => { const f = g.features.find((x: any) => String(x.id) === bairroId); if (vivo && f && mapa.current) mapa.current.fitBounds(limites(f), { padding: 24, maxZoom: 16, duration: 350 }); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [pronto, bairroId, lat === null]);
+  return <div ref={alvo} class="cad-mapa" role="application" aria-label="Mapa da posição. Clique para marcar ou arraste o marcador laranja." />;
+}
 const dataCampo = (valor: string) => valor ? dataBR(valor) : "";
 const formatarData = (valor: string) => valor.replace(/\D/g, "").slice(0, 8).replace(/^(\d{2})(\d)/, "$1/$2").replace(/^(\d{2}\/\d{2})(\d)/, "$1/$2");
 const dataISO = (valor: string) => valor.split("/").reverse().join("-");
@@ -52,7 +110,7 @@ const substituiu = (antes: string, depois: string) =>
 
 function mudouLocal(antes: Ponto, depois: Form) {
   const mudouCoordenadas = antes.lat !== null && antes.lon !== null && depois.lat !== "" && depois.lon !== "" &&
-    (antes.lat !== Number(depois.lat) || antes.lon !== Number(depois.lon));
+    distanciaM([antes.lat, antes.lon], [Number(depois.lat), Number(depois.lon)]) >= LIMIAR_MUDANCA_M;
   return mudouCoordenadas || substituiu(antes.endereco, depois.endereco) || substituiu(antes.numero, depois.numero) ||
     (antes.bairro_id !== null && depois.bairro_id !== "" && antes.bairro_id !== Number(depois.bairro_id));
 }
@@ -91,6 +149,18 @@ function Cadastro({ tipo }: { tipo: Tipo }) {
   const original = dados?.pontos.find((p) => p.id === idForm);
   const enderecoMudou = !!(form && original && mudouLocal(original, form));
   const mover = !!(enderecoMudou && !form?.corrigirEndereco);
+  const coordAtual: [number, number] | null = form && form.lat !== "" && form.lon !== "" && Number.isFinite(Number(form.lat)) && Number.isFinite(Number(form.lon)) ? [Number(form.lat), Number(form.lon)] : null;
+  const coordOriginal: [number, number] | null = original && original.lat !== null && original.lon !== null ? [original.lat, original.lon] : null;
+  const deslocamento = coordAtual && coordOriginal ? distanciaM(coordOriginal, coordAtual) : 0;
+  const ajusteFino = !enderecoMudou && deslocamento > 0.5 && deslocamento < LIMIAR_MUDANCA_M;
+  const [erroGps, setErroGps] = useState("");
+  const usarLocalizacao = () => {
+    setErroGps("");
+    if (!navigator.geolocation) { setErroGps("Este navegador não informa a localização."); return; }
+    navigator.geolocation.getCurrentPosition((p) => setForm((f) => f && { ...f, lat: String(arred(p.coords.latitude)), lon: String(arred(p.coords.longitude)) }),
+      () => setErroGps("Não foi possível obter a localização. Marque no mapa."), { enableHighAccuracy: true, timeout: 15000 });
+  };
+  const definirAtiva = (ativa: boolean) => setForm((f) => f && f.ativa !== ativa ? { ...f, ativa, inativacao: ativa ? "" : dataCampo(dados?.hoje ?? ""), ativacao: ativa && f.id ? dataCampo(dados?.hoje ?? "") : f.ativacao } : f);
 
   const lista = useMemo(() => {
     const chave = normalizar(busca.trim());
@@ -126,7 +196,7 @@ function Cadastro({ tipo }: { tipo: Tipo }) {
   }
 
   const texto = (k: "codigo" | "endereco" | "numero" | "tipo_imovel" | "nome" | "motivo") =>
-    (e: Event) => campo(k, (e.currentTarget as HTMLInputElement).value);
+    (e: Event) => campo(k, (e.currentTarget as HTMLInputElement | HTMLTextAreaElement).value);
   const data = (k: "instalacao" | "ativacao" | "inativacao" | "mudanca", obrigatoria = false) =>
     form && <input type="text" inputMode="numeric" placeholder="dd/mm/aaaa" title="Use dd/mm/aaaa"
       pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" maxLength={10} value={form[k]} required={obrigatoria} onInput={(e) => {
@@ -145,44 +215,71 @@ function Cadastro({ tipo }: { tipo: Tipo }) {
       <form class="cadastro-form" onSubmit={salvar}>
         <header><h2 id="cadastro-titulo">{form.id ? `Editar ${form.codigo}` : edl ? "Novo ponto de EDL" : "Nova ovitrampa"}</h2>
           <button type="button" aria-label="Fechar" disabled={salvando} onClick={() => caixa.current?.close()}>×</button></header>
-        <fieldset disabled={salvando} class="cadastro-campos">
-          <label>Código<input value={form.codigo} onInput={texto("codigo")} readOnly={!!form.id} required maxLength={edl ? 80 : 7}
-            pattern={edl ? undefined : "[A-Za-z]{3}[0-9]{4}"} placeholder={edl ? "Ex. EDL-DS1-001" : "Ex. ABC1234"} /></label>
-          <label>Bairro<select value={form.bairro_id} required={!form.id || !!original?.bairro_id}
-            onChange={(e) => campo("bairro_id", e.currentTarget.value)}>
-            <option value="">Selecione</option>{dados.bairros.map((b) => <option key={b.id} value={b.id}>{b.nome} · {b.distrito}</option>)}
-          </select></label>
-          <label>Endereço<input value={form.endereco} onInput={texto("endereco")} maxLength={240} /></label>
-          <label>Número<input value={form.numero} onInput={texto("numero")} maxLength={40} /></label>
-          <label>Latitude<input type="number" step="any" min={-90} max={90} value={form.lat} onInput={(e) => campo("lat", e.currentTarget.value)} /></label>
-          <label>Longitude<input type="number" step="any" min={-180} max={180} value={form.lon} onInput={(e) => campo("lon", e.currentTarget.value)} /></label>
-          {edl ? <>
-            <label>Nome do local<input value={form.nome} onInput={texto("nome")} maxLength={240} /></label>
-            <label>Categoria<select required value={form.categoria} onChange={(e) => campo("categoria", e.currentTarget.value)}>
-              <option value="">Selecione</option>{TIPOS_EDL.map((t) => <option key={t.chave} value={t.chave}>{t.nome}</option>)}
-            </select></label>
-            <label>Quantidade de equipamentos<input type="number" min={0} max={1000000} step={1} value={form.quantidade}
-              onInput={(e) => campo("quantidade", e.currentTarget.value)} /><small>Deixe em branco se a quantidade for desconhecida.</small></label>
-          </> : <label>Tipo de imóvel<input value={form.tipo_imovel} onInput={texto("tipo_imovel")} maxLength={120} /></label>}
-          <label>Situação<select value={form.ativa ? "ativa" : "inativa"} onChange={(e) => {
-            const ativa = e.currentTarget.value === "ativa";
-            setForm((f) => f && { ...f, ativa, inativacao: ativa ? "" : dataCampo(dados.hoje), ativacao: ativa && f.id ? dataCampo(dados.hoje) : f.ativacao });
-          }}><option value="ativa">Ativo</option><option value="inativa">Inativo</option></select></label>
-          <label>Data de ativação{data("ativacao")}<small>Dia em que o ponto começou a operar.</small></label>
-          {!form.ativa && <label>Data de inativação{data("inativacao", !form.id || !!original?.ativa)}</label>}
-          {!!form.id && <label>Motivo da alteração<input value={form.motivo} onInput={texto("motivo")} required maxLength={500} /></label>}
-          {enderecoMudou && <div class="cadastro-mudanca">
-            <label class="check"><input type="checkbox" checked={form.corrigirEndereco}
-              onChange={(e) => campo("corrigirEndereco", e.currentTarget.checked)} />Corrigir o endereço já registrado</label>
-            {mover ? <>
-              <label>Data da mudança{data("mudanca", true)}</label>
-              <small>Os registros anteriores à mudança ficam no local antigo.</small>
-            </> : <small>A correção passa a valer também para os registros anteriores nesse local.</small>}
-          </div>}
-          {!mover && <details class="cadastro-instalacao"><summary>Data de instalação (opcional)</summary>
-            <label>Data de instalação{data("instalacao")}<small>Dia em que o equipamento foi colocado no local.</small>
-              {original?.precisao === "ciclo" && <small>O cadastro atual usa a data do ciclo.</small>}</label>
-          </details>}
+        <fieldset disabled={salvando} class="cad-campos">
+          <section class="cad-secao" aria-labelledby="cad-ident"><h3 id="cad-ident">Identificação</h3>
+            <div class="cad-grade">
+              <label>Código<input value={form.codigo} onInput={texto("codigo")} readOnly={!!form.id} required maxLength={edl ? 80 : 7}
+                pattern={edl ? undefined : "[A-Za-z]{3}[0-9]{4}"} placeholder={edl ? "Ex. EDL-DS1-001" : "Ex. ABC1234"} /></label>
+              <label>Bairro<select value={form.bairro_id} required={!form.id || !!original?.bairro_id}
+                onChange={(e) => campo("bairro_id", e.currentTarget.value)}>
+                <option value="">Selecione</option>{dados.bairros.map((b) => <option key={b.id} value={b.id}>{b.nome} · {b.distrito}</option>)}
+              </select></label>
+              {edl ? <>
+                <label>Nome do local<input value={form.nome} onInput={texto("nome")} maxLength={240} /></label>
+                <label>Categoria<select required value={form.categoria} onChange={(e) => campo("categoria", e.currentTarget.value)}>
+                  <option value="">Selecione</option>{TIPOS_EDL.map((t) => <option key={t.chave} value={t.chave}>{t.nome}</option>)}
+                </select></label>
+                <label>Equipamentos<input type="number" min={0} max={1000000} step={1} value={form.quantidade}
+                  onInput={(e) => campo("quantidade", e.currentTarget.value)} /><small>Em branco se for desconhecida.</small></label>
+              </> : <label>Tipo de imóvel<input value={form.tipo_imovel} onInput={texto("tipo_imovel")} maxLength={120} placeholder="Ex. residência" /></label>}
+            </div>
+          </section>
+          <section class="cad-secao" aria-labelledby="cad-local"><h3 id="cad-local">Localização</h3>
+            <div class="cad-local">
+              <div class="cad-local-campos">
+                <div class="cad-grade estreita">
+                  <label class="largo">Endereço<input value={form.endereco} onInput={texto("endereco")} maxLength={240} placeholder="Rua, avenida ou travessa" /></label>
+                  <label>Número<input value={form.numero} onInput={texto("numero")} maxLength={40} /></label>
+                </div>
+                <p class="cad-coord">{coordAtual ? <>Posição: <b>{fmtCoord(coordAtual[0])}, {fmtCoord(coordAtual[1])}</b></> : "Sem posição. Clique no mapa para marcar."}
+                  {deslocamento > 0 && <><br />{textoDistancia(deslocamento)} da posição registrada</>}</p>
+                <div class="cad-coord-acoes">
+                  <button type="button" onClick={usarLocalizacao}>Usar minha localização</button>
+                  {coordAtual && original?.lat !== null && original?.lat !== undefined && deslocamento > 0 && <button type="button" onClick={() => setForm((f) => f && { ...f, lat: String(original.lat), lon: String(original.lon) })}>Voltar à posição registrada</button>}
+                </div>
+                {erroGps && <small class="cad-erro" role="alert">{erroGps}</small>}
+                <details class="cad-manual"><summary>Digitar coordenadas</summary><div class="cad-grade estreita">
+                  <label>Latitude<input type="number" step="any" min={-90} max={90} value={form.lat} onInput={(e) => campo("lat", e.currentTarget.value)} /></label>
+                  <label>Longitude<input type="number" step="any" min={-180} max={180} value={form.lon} onInput={(e) => campo("lon", e.currentTarget.value)} /></label>
+                </div></details>
+                <small>O endereço digitado não é enviado a nenhum serviço externo. A posição vem do mapa.</small>
+              </div>
+              <MapaPonto lat={coordAtual?.[0] ?? null} lon={coordAtual?.[1] ?? null} antes={coordOriginal} bairroId={form.bairro_id}
+                onMarcar={(lat, lon) => setForm((f) => f && { ...f, lat: String(lat), lon: String(lon) })} />
+            </div>
+            {ajusteFino && <p class="cad-info" role="status">Ajuste de {textoDistancia(deslocamento)}: vale como correção da posição, sem mudar de local.</p>}
+            {enderecoMudou && <div class="cadastro-mudanca" role="radiogroup" aria-label="O que aconteceu com o local">
+              <p><b>{deslocamento >= LIMIAR_MUDANCA_M ? `${edl ? "O ponto" : "A armadilha"} foi movido ${textoDistancia(deslocamento)}.` : "O endereço mudou."}</b> As análises usam a posição de cada ciclo. O que aconteceu?</p>
+              <label class="check"><input type="radio" name="tipo-mudanca" checked={!form.corrigirEndereco} onChange={() => campo("corrigirEndereco", false)} />{edl ? "O ponto mudou de lugar" : "A armadilha mudou de lugar"}</label>
+              {mover && <label class="cad-data-mudanca">Data da mudança{data("mudanca", true)}<small>Os ciclos anteriores continuam no local antigo.</small></label>}
+              <label class="check"><input type="radio" name="tipo-mudanca" checked={form.corrigirEndereco} onChange={() => campo("corrigirEndereco", true)} />O cadastro estava errado: corrigir</label>
+              {!mover && <small>A correção vale também para os ciclos anteriores.</small>}
+            </div>}
+          </section>
+          <section class="cad-secao" aria-labelledby="cad-situacao"><h3 id="cad-situacao">Situação</h3>
+            <div class="cad-situacao" role="radiogroup" aria-labelledby="cad-situacao">
+              <button type="button" role="radio" aria-checked={form.ativa} class="op" onClick={() => definirAtiva(true)}>Em operação</button>
+              <button type="button" role="radio" aria-checked={!form.ativa} class="ina" onClick={() => definirAtiva(false)}>Inativa</button>
+            </div>
+            <div class="cad-grade">
+              <label>Data de ativação{data("ativacao")}<small>Dia em que começou a operar.</small></label>
+              {!form.ativa && <label>Data de inativação{data("inativacao", !form.id || !!original?.ativa)}<small>O histórico continua guardado.</small></label>}
+              {!mover && <label>Data de instalação (opcional){data("instalacao")}<small>Dia em que foi colocada no local.{original?.precisao === "ciclo" ? " Hoje usa a data do ciclo." : ""}</small></label>}
+            </div>
+          </section>
+          {!!form.id && <section class="cad-secao" aria-labelledby="cad-motivo"><h3 id="cad-motivo">Registro da alteração</h3>
+            <label>Motivo<textarea rows={2} value={form.motivo} onInput={texto("motivo")} required maxLength={500} placeholder="Ex. morador pediu a retirada" /></label>
+          </section>}
         </fieldset>
         {erroSalvar && <p class="alerta" role="alert">{erroSalvar}</p>}
         <div class="op-botoes"><button type="submit" class="primario" disabled={salvando}>{salvando ? "Salvando…" : "Salvar"}</button>
