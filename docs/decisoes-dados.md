@@ -368,6 +368,16 @@ As interfaces do Prefect e do histórico do Spark abrem pelo próprio app, em `/
 
 A auditoria registra **logins e saídas, logins recusados, acessos negados, uso de dados sensíveis, exportações e alterações**, e fica em Administração → Auditoria, só para o administrador real. A navegação comum, filtros e consultas de painel **não** são registrados, porque são métrica de uso e ampliariam o monitoramento das pessoas sem necessidade de segurança. Não são guardados IP, valores alterados nem texto digitado. Eventos repetidos iguais contam uma vez a cada 10 minutos. Os registros ficam por 180 dias.
 
+## D35. Reprodutibilidade da importação da GEVACZ (23/11/2026)
+
+A importação tem um **pipeline único** (`aedes.gevacz_completo`), que ensaia por padrão e só reconstrói em base sem palhetas. Em 23/11/2026 ele foi executado em banco e lake vazios e isolados, com as 79 migrações e os 961 arquivos originais, em **124 segundos**.
+
+A comparação linha a linha com a base publicada cobriu **810.649 registros** de territórios, ciclos, pessoas, OVTs, palhetas, visitas, leituras, EDLs, indicadores, correções e destinos. Houve **6 diferenças, todas de procedência** de `VAR4219` e `VAR4220`: a base publicada guarda a coordenada invertida e sua correção posterior, e a reconstrução já aplica a regra atual. A posição final é igual.
+
+O teste final partiu de uma cópia limpa do código, buscando no IBGE só os municípios e o limite de Recife. Depois, uma importação curta confirmou chuva, clima, Compesa e InfoDengue pelas APIs. O passo a passo está no `README.md`.
+
+Os ensaios revelaram e corrigiram quatro falhas: os nomes acentuados dos bairros dependiam de uma migração aplicada com dados já carregados; os indicadores podiam não terminar sem `ANALYZE` após a carga; a malha intermediária do IBGE gerava 396 hexágonos em vez de 401; e o registro das rotinas no Prefect podia falhar na primeira subida. **Não foi comparado** o contexto de chuva, clima e abastecimento (`gold.ovt_contexto_ciclo`), porque essas fontes ficam fora da GEVACZ.
+
 ## Análise: abastecimento crítico e ovitrampas (22/11/2026)
 
 Hipótese: períodos críticos, com dias seguidos sem água ou pouquíssimo abastecimento, acompanham IPO e IDV maiores no mesmo local.

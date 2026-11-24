@@ -171,6 +171,21 @@ O plano, as regras e as tarefas estão em [planejamento de ovitrampas](planejame
 | Publicar o contexto manualmente | `python -m aedes.ovt_contexto --modo reprocessamento` | `gold.ovt_contexto_ciclo` |
 | Publicar indicadores | `python -m aedes.ovt_gold --modo reprocessamento` | `gold.ovt_palheta_ciclo` e `gold.ovt_territorio_ciclo`, depois de validar |
 
+### Pipeline único
+
+O módulo `aedes.gevacz_completo` executa as etapas na ordem correta. No Prefect, o deployment é `gevacz-completo/manual-completo`, sem agendamento.
+
+```bash
+# Ensaio: valida tudo e não altera os dados
+python -m aedes.gevacz_completo
+
+# Reconstrução: só em base sem palhetas, com os originais montados em /dados
+docker compose run --rm -T --no-deps -v "$PWD/base/gevacz:/dados:ro" --entrypoint python worker-transform \
+  -m aedes.gevacz_completo --modo reconstrucao --pasta /dados --autorizacao AUTORIZO-RECONSTRUCAO-GEVACZ
+```
+
+A ordem é: territórios, calendário, originais, ensaio e carga das OVTs, estatísticas, ensaio e carga das EDLs, estatísticas, indicadores e contexto. Em base vazia, a primeira etapa busca municípios e limites no IBGE e cria os hexágonos de Recife. O contexto é pulado se chuva, clima ou abastecimento ainda não tiverem sido carregados. A comparação com a base publicada está na decisão D35.
+
 - Os deployments `gevacz-etl/manual` e `gevacz-edl/manual-edl` não têm agendamento e executam o ensaio por padrão.
 - `ovitrampas-gold/horaria-ovitrampas` roda no minuto 20 e republica indicadores e contexto só quando os dados mudam.
 - A carga real exige autorização explícita e todas as verificações aprovadas.

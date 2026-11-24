@@ -73,6 +73,19 @@ def _esri_para_shapely(aneis):
     return make_valid(g.difference(unary_union(furos))) if furos else make_valid(g)
 
 
+def baixar_limite_padrao():
+    """Guarda a malha de Recife na qualidade máxima do IBGE."""
+    r = httpx.get(URL_IBGE, headers={"User-Agent": USER_AGENT}, timeout=120, follow_redirects=True)
+    r.raise_for_status()
+    gj = r.json()
+    limite = make_valid(unary_union([shape(f["geometry"]) for f in gj.get("features", [gj])]))
+    with conectar() as c:
+        c.execute("""INSERT INTO ref.limite (id, nome, nivel, geom)
+                     VALUES ('2611606', 'Recife', 'municipio', ST_Multi(ST_CollectionExtract(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 3)))
+                     ON CONFLICT (id) DO UPDATE SET geom=EXCLUDED.geom""", (json.dumps(mapping(limite)),))
+    return limite
+
+
 def _limites(municipios: tuple[str, ...]) -> dict:
     with conectar() as c:
         linhas = c.execute("""SELECT m.ibge, ST_AsGeoJSON(COALESCE(l.geom, m.geom), 15)
@@ -80,14 +93,7 @@ def _limites(municipios: tuple[str, ...]) -> dict:
                               WHERE m.ibge = ANY(%s) AND COALESCE(l.geom, m.geom) IS NOT NULL""", (list(municipios),)).fetchall()
     limites = {m: make_valid(shape(json.loads(g))) for m, g in linhas}
     if MUNICIPIO_PADRAO in municipios and MUNICIPIO_PADRAO not in limites:
-        r = httpx.get(URL_IBGE, headers={"User-Agent": USER_AGENT}, timeout=120, follow_redirects=True)
-        r.raise_for_status()
-        gj = r.json()
-        limites[MUNICIPIO_PADRAO] = make_valid(unary_union([shape(f["geometry"]) for f in gj.get("features", [gj])]))
-        with conectar() as c:
-            c.execute("""INSERT INTO ref.limite (id, nome, nivel, geom)
-                         VALUES ('2611606', 'Recife', 'municipio', ST_Multi(ST_CollectionExtract(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 3)))
-                         ON CONFLICT (id) DO UPDATE SET geom=EXCLUDED.geom""", (json.dumps(mapping(limites[MUNICIPIO_PADRAO])),))
+        limites[MUNICIPIO_PADRAO] = baixar_limite_padrao()
     return limites
 
 

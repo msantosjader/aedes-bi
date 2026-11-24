@@ -195,6 +195,16 @@ def fluxo_gevacz_edl(modo: str = "simulacao", autorizacao: str | None = None) ->
     return r
 
 
+@flow(name="gevacz-completo")
+def fluxo_gevacz_completo(modo: str = "ensaio", pasta: str | None = None, autorizacao: str | None = None) -> dict:
+    """Pipeline único da GEVACZ. Por padrão ensaia. A reconstrução só roda em base sem palhetas."""
+    from . import gevacz_completo
+
+    r = gevacz_completo.executar(modo, pasta, autorizacao)
+    get_run_logger().info("GEVACZ completo: %s", r)
+    return r
+
+
 @flow(name="ovitrampas-gold")
 def fluxo_ovitrampas_gold(forcar: bool = False) -> dict:
     """Republica indicadores e contexto somente se leituras, locais ou fontes mudaram."""

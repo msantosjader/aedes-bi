@@ -122,7 +122,7 @@ services:
     depends_on:
       prefect-server: { condition: service_healthy }
     command: >
-      bash -c "(prefect work-pool inspect aedes >/dev/null 2>&1 || prefect work-pool create aedes --type process)
+      bash -c "(prefect work-pool inspect aedes >/dev/null 2>&1 || prefect work-pool create aedes --type process --overwrite)
       && prefect --no-prompt deploy --all"
 
   worker-ingest:

@@ -110,6 +110,14 @@ deployments:
     schedules: []
     parameters: { modo: simulacao }
 
+  - name: manual-completo
+    description: Pipeline único da GEVACZ. Por padrão ensaia e não altera dados. A reconstrução só roda em base vazia.
+    entrypoint: aedes/flows.py:fluxo_gevacz_completo
+    work_pool: { name: aedes, work_queue_name: transform }
+    concurrency_limit: 1
+    schedules: []
+    parameters: { modo: ensaio }
+
   - name: horaria-ovitrampas
     description: Republica indicadores e contexto das ovitrampas quando os dados mudam.
     entrypoint: aedes/flows.py:fluxo_ovitrampas_gold
