@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { pode } from "./acesso";
 import { dataBR, num } from "./api";
 import BotaoExpandir from "./BotaoExpandir";
+import { adicionarRotulosBairros, mostrarRotulosBairros } from "./rotulosBairros";
 import { useExpandida } from "./estado";
 import { chamar, dataHoraBR } from "./operacaoApi";
 import Dica from "./Dica";
@@ -58,6 +59,7 @@ function MapaFases({ lista, edls, enquadramento, onPonto }: { lista: PalhetaFase
       m.on("load", () => {
         m.addSource("p", { type: "geojson", data: dados() });
         m.addLayer({ id: "p", type: "circle", source: "p", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 2.6, 13, 4.5, 16, 8], "circle-color": ["match", ["get", "fase"], ...FASES.flatMap((f) => [f[0], f[2]]), "#999"], "circle-stroke-color": "#05234b", "circle-stroke-width": 0.7 } });
+        adicionarRotulosBairros(m, "p"); mostrarRotulosBairros(m, "zoom");
         m.addImage("edl-com", imagemEdl(true)); m.addImage("edl-sem", imagemEdl(false));
         m.addSource("edl", { type: "geojson", data: dadosEdl() });
         m.addLayer({ id: "edl", type: "symbol", source: "edl", layout: { "icon-image": ["get", "icone"], "icon-allow-overlap": true, "icon-size": ["interpolate", ["linear"], ["zoom"], 10, 0.3, 13, 0.5, 16, 0.95] } });

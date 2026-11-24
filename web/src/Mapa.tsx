@@ -8,6 +8,7 @@ import "uplot/dist/uPlot.min.css";
 import { COR_PENDENTE, expressaoCor, NIVEIS } from "./abastecimento";
 import { api, dataBR, num, somaDias, type MetaAnalise } from "./api";
 import { adicionarDestaqueDistrito, atualizarDestaqueDistrito } from "./camadasDistrito";
+import { adicionarRotulosBairros, mostrarRotulosBairros } from "./rotulosBairros";
 import { carregarNomesHexagono, nomeHexagono } from "./hexagonos";
 import { useDia, useExpandida, usePeriodo, useVisual, type Periodo } from "./estado";
 import { enquadrarTerritorio, sincronizarVista, vistaInicial } from "./mapaBase";
@@ -211,6 +212,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
         });
       }
       adicionarDestaqueDistrito(m, "distritos");
+      adicionarRotulosBairros(m, "distritos-rotulo");
       m.addLayer({ id: "areas-sem-agua", type: "line", source: "areas", "source-layer": "areas", layout: { visibility: "none" }, paint: { "line-color": "#4a0d0a", "line-width": 1.4, "line-opacity": ["case", ["boolean", ["feature-state", "z"], false], 1, 0] } });
       m.addLayer({ id: "limite", type: "line", source: "limite", paint: { "line-color": ["case", ["boolean", ["get", "recife"], false], "#05234b", "#6b7b8f"], "line-width": ["case", ["boolean", ["get", "recife"], false], 3, 0.8] } });
       m.addLayer({ id: "estacoes", type: "circle", source: "estacoes", layout: { visibility: "none" }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 5, 13, 13], "circle-stroke-color": "#05234b", "circle-stroke-width": 1 } });
@@ -331,6 +333,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
     m.setLayoutProperty("uni-bairros-linha", "visibility", aberto || soBairros ? "visible" : "none");
     m.setFilter("uni-bairros", filtro);
     m.setFilter("uni-bairros-linha", filtro);
+    mostrarRotulosBairros(m, aberto || soBairros ? "todos" : modoUnidades ? "nenhum" : "zoom", filtro);
     m.setPaintProperty("uni-distritos-linha", "line-color", aberto || soBairros ? "#05234b" : "#ffffff");
     m.setPaintProperty("uni-distritos-linha", "line-width", aberto ? 1 : soBairros ? 1.6 : 1.5);
     if (respAtual.current) aplicar(respAtual.current);
