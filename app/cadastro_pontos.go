@@ -54,6 +54,7 @@ var cadastros = map[string]tabelasCadastro{
 var codigoOVT = regexp.MustCompile(`^[A-Z]{3}[0-9]{4}$`)
 
 func (a *App) rotasCadastroPontos(m *http.ServeMux) {
+	m.HandleFunc("GET /api/v1/cadastro-pontos/endereco-sugerido", a.sugerirEndereco)
 	m.HandleFunc("GET /api/v1/cadastro-pontos/{tipo}", a.listarCadastroPontos)
 	m.HandleFunc("POST /api/v1/cadastro-pontos/{tipo}", a.gravarCadastroPonto)
 	m.HandleFunc("PUT /api/v1/cadastro-pontos/{tipo}/{id}", a.gravarCadastroPonto)

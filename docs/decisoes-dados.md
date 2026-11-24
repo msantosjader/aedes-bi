@@ -378,6 +378,33 @@ O teste final partiu de uma cópia limpa do código, buscando no IBGE só os mun
 
 Os ensaios revelaram e corrigiram quatro falhas: os nomes acentuados dos bairros dependiam de uma migração aplicada com dados já carregados; os indicadores podiam não terminar sem `ANALYZE` após a carga; a malha intermediária do IBGE gerava 396 hexágonos em vez de 401; e o registro das rotinas no Prefect podia falhar na primeira subida. **Não foi comparado** o contexto de chuva, clima e abastecimento (`gold.ovt_contexto_ciclo`), porque essas fontes ficam fora da GEVACZ.
 
+## D36. Endereços das OVTs e EDLs ficam como vieram (24/11/2026)
+
+O endereço de cada local é o **texto livre da planilha da GEVACZ**, com rua e número juntos, como "RUA SETUBAL, 1228" ou "Rua: Mearim n° 55". Na base, o campo `numero` está vazio nos 3.250 locais vigentes, e não há CEP. O número aparece dentro do texto em 2.732 OVTs e 288 EDLs, e 136 locais dizem "s/n". A grafia varia ("RUA", "R.", "AV.", "Rua:", maiúsculas ou não). A posição (`geom`) existe em todas as OVTs e em 367 das 379 EDLs.
+
+**Decisão: não padronizar nem corrigir endereços em massa.** O texto original continua sendo o endereço do local, e a posição continua sendo a do cadastro. Os ajustes acontecem só na ficha, um local por vez, quando alguém o edita:
+
+- **Número separado ao abrir a ficha.** Se o campo de número está vazio, a ficha propõe separar o número do texto ("RUA TINHORÃO, 160" vira "RUA TINHORÃO" e "160"), com aviso e botão para desfazer. Pela regra atual, 2.984 dos 3.239 endereços teriam o número separado, 88 viram "s/n" e 167 ficam como estão, por terem complemento depois do número (como "- EDIFÍCIO ALMARE") ou nenhum número. A separação só é gravada se a pessoa salvar, como correção no histórico, e não conta como mudança de endereço.
+- **Rua sugerida ao marcar uma posição nova.** Em um ponto novo, ou movido 50 m ou mais, o servidor consulta o OpenStreetMap para aquela posição (no máximo uma consulta por segundo, só para quem pode editar o cadastro) e a ficha mostra a rua com o botão **Usar este endereço**. Nada muda sozinho, o número fica em branco para a pessoa informar e a ficha lembra que a rua mais próxima pode ser a dos fundos do imóvel. Essa posição é enviada ao OpenStreetMap; os endereços digitados não são.
+- Acima de 50 m, a ficha continua perguntando se o local mudou de lugar ou se o cadastro estava errado.
+
+**Teste com o OpenStreetMap (24/11/2026).** Uma amostra de 160 locais (120 OVTs e 40 EDLs) foi consultada no serviço público Nominatim, uma posição por segundo, sem gravar nada na base:
+
+| Rua do ponto no OpenStreetMap × rua do cadastro | Locais |
+|---|---|
+| Mesma rua | 92 (58%) |
+| Mesmo nome, grafia diferente | 5 |
+| Rua diferente | 61 |
+| Sem rua no OpenStreetMap | 2 |
+
+Nos 61 casos diferentes, a rua do cadastro estava a até 50 m do ponto em 19, entre 50 e 150 m em 9, entre 150 e 500 m em 2 e a mais de 500 m em 8. A busca não encontrou a rua em 23 casos, inclusive vias conhecidas como Cais José Estelita e Av. Guararapes. Parte das distâncias grandes é falha do teste: ruas homônimas em outro bairro e avenidas longas devolvidas só em um trecho.
+
+**Por que uma rua diferente não indica erro.** A armadilha fica num ponto do imóvel, que pode ser o quintal ou os fundos da casa, mais perto de outra rua. Também há esquinas, vilas e travessas sem nome no mapa. Por isso a rua mais próxima não substitui o endereço, e só uma distância grande, acima de algumas centenas de metros, sugere revisão.
+
+**Número e CEP.** O OpenStreetMap tinha número para 67 dos 160 locais e coincidiu com o do cadastro em 17; o número deve vir do próprio texto. O CEP voltou em todos, mas vários são genéricos (como 54000-000) e não servem como dado oficial, cuja base é dos Correios.
+
+**Ideia para o futuro, sem previsão:** separar o número de todos os endereços de uma vez, com a mesma regra da ficha. É o único ajuste em massa considerado válido, mas fica só como ideia. Se for feito, deve entrar como correção no histórico de cada local, preservando o texto original. Padronizar nomes de rua ou trocar endereços pela rua mais próxima no mapa **não** está previsto. Consultas em massa ao Nominatim público também não são adequadas: o serviço limita o uso e a busca falhou em muitos casos.
+
 ## Análise: abastecimento crítico e ovitrampas (22/11/2026)
 
 Hipótese: períodos críticos, com dias seguidos sem água ou pouquíssimo abastecimento, acompanham IPO e IDV maiores no mesmo local.
