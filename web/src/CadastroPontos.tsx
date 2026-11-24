@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api, dataBR, enviar, num } from "./api";
 import { TIPOS_EDL } from "./categoriasEdl";
 import { AjudaLink } from "./Dica";
+import { separarNumero } from "./endereco";
 
 type Tipo = "ovt" | "edl";
 type Ponto = {
@@ -32,6 +33,7 @@ type Form = Omit<Ponto, "bairro" | "distrito" | "lat" | "lon" | "quantidade" | "
   lon: string;
   quantidade: string;
   corrigirEndereco: boolean;
+  enderecoOriginal: string;
   mudanca: string;
   motivo: string;
 };
@@ -39,7 +41,7 @@ type Form = Omit<Ponto, "bairro" | "distrito" | "lat" | "lon" | "quantidade" | "
 const NOVO: Form = {
   id: 0, codigo: "", bairro_id: "", endereco: "", numero: "", tipo_imovel: "",
   lat: "", lon: "", ativa: true, instalacao: "", ativacao: "", inativacao: "",
-  categoria: "", nome: "", quantidade: "", revisao: "", corrigirEndereco: false, mudanca: "", motivo: "",
+  categoria: "", nome: "", quantidade: "", revisao: "", corrigirEndereco: false, enderecoOriginal: "", mudanca: "", motivo: "",
 };
 const ROTULO = { ovt: "Ovitrampas", edl: "EDLs" };
 // Até aqui, mexer no ponto é ajuste de precisão. Acima disso, é preciso dizer se mudou de lugar ou se o cadastro estava errado.
@@ -109,16 +111,19 @@ const substituiu = (antes: string, depois: string) =>
   antes.trim() !== "" && depois.trim() !== "" && normalizarEndereco(antes) !== normalizarEndereco(depois);
 
 function mudouLocal(antes: Ponto, depois: Form) {
+  // Separar o número do texto não é mudança de endereço.
+  const [rua, numero] = !antes.numero && separarNumero(antes.endereco) || [antes.endereco, antes.numero];
   const mudouCoordenadas = antes.lat !== null && antes.lon !== null && depois.lat !== "" && depois.lon !== "" &&
     distanciaM([antes.lat, antes.lon], [Number(depois.lat), Number(depois.lon)]) >= LIMIAR_MUDANCA_M;
-  return mudouCoordenadas || substituiu(antes.endereco, depois.endereco) || substituiu(antes.numero, depois.numero) ||
+  return mudouCoordenadas || substituiu(rua, depois.endereco) || substituiu(numero, depois.numero) ||
     (antes.bairro_id !== null && depois.bairro_id !== "" && antes.bairro_id !== Number(depois.bairro_id));
 }
 
 function gerenciar(p: Ponto): Form {
   const { id, codigo, bairro_id, endereco, numero, tipo_imovel, lat, lon, ativa, instalacao,
     ativacao, inativacao, categoria, nome, quantidade, revisao } = p;
-  return { ...NOVO, id, codigo, endereco, numero, tipo_imovel, ativa, instalacao: dataCampo(instalacao), ativacao: dataCampo(ativacao), inativacao: dataCampo(inativacao), categoria, nome, revisao,
+  const separado = !numero ? separarNumero(endereco) : null;
+  return { ...NOVO, id, codigo, endereco: separado?.[0] ?? endereco, numero: separado?.[1] ?? numero, enderecoOriginal: separado ? endereco : "", tipo_imovel, ativa, instalacao: dataCampo(instalacao), ativacao: dataCampo(ativacao), inativacao: dataCampo(inativacao), categoria, nome, revisao,
     bairro_id: bairro_id?.toString() ?? "", lat: lat?.toString() ?? "", lon: lon?.toString() ?? "", quantidade: quantidade?.toString() ?? "" };
 }
 
@@ -154,6 +159,20 @@ function Cadastro({ tipo }: { tipo: Tipo }) {
   const deslocamento = coordAtual && coordOriginal ? distanciaM(coordOriginal, coordAtual) : 0;
   const ajusteFino = !enderecoMudou && deslocamento > 0.5 && deslocamento < LIMIAR_MUDANCA_M;
   const [erroGps, setErroGps] = useState("");
+  // Sugestão de rua do OpenStreetMap: só para ponto novo ou movido além do limiar, e nunca aplicada sozinha.
+  const chaveSugestao = coordAtual && (!coordOriginal || deslocamento >= LIMIAR_MUDANCA_M) ? `${coordAtual[0].toFixed(5)},${coordAtual[1].toFixed(5)}` : "";
+  const [sugestao, setSugestao] = useState<{ chave: string; logradouro?: string; bairro?: string; erro?: boolean } | null>(null);
+  const numeroRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!chaveSugestao) { setSugestao(null); return; }
+    let vivo = true;
+    const [lat, lon] = chaveSugestao.split(",");
+    const t = setTimeout(() => api<{ logradouro: string; bairro: string }>(`/api/v1/cadastro-pontos/endereco-sugerido?lat=${lat}&lon=${lon}`)
+      .then((s) => { if (vivo) setSugestao({ chave: chaveSugestao, ...s }); })
+      .catch(() => { if (vivo) setSugestao({ chave: chaveSugestao, erro: true }); }), 700);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [chaveSugestao]);
+  const sugestaoAtual = sugestao?.chave === chaveSugestao ? sugestao : null;
   const usarLocalizacao = () => {
     setErroGps("");
     if (!navigator.geolocation) { setErroGps("Este navegador não informa a localização."); return; }
@@ -177,7 +196,7 @@ function Cadastro({ tipo }: { tipo: Tipo }) {
     if (!form || salvando) return;
     setErroSalvar("");
     setSalvando(true);
-    const { id, corrigirEndereco: _corrigirEndereco, mudanca, ...f } = form;
+    const { id, corrigirEndereco: _corrigirEndereco, enderecoOriginal: _enderecoOriginal, mudanca, ...f } = form;
     try {
       const p: Ponto = await enviar(id ? `${recurso}/${id}` : recurso, id ? "PUT" : "POST", {
         ...f, bairro_id: Number(f.bairro_id), lat: f.lat === "" ? null : Number(f.lat),
@@ -239,8 +258,19 @@ function Cadastro({ tipo }: { tipo: Tipo }) {
               <div class="cad-local-campos">
                 <div class="cad-grade estreita">
                   <label class="largo">Endereço<input value={form.endereco} onInput={texto("endereco")} maxLength={240} placeholder="Rua, avenida ou travessa" /></label>
-                  <label>Número<input value={form.numero} onInput={texto("numero")} maxLength={40} /></label>
+                  <label>Número<input ref={numeroRef} value={form.numero} onInput={texto("numero")} maxLength={40} /></label>
                 </div>
+                {form.enderecoOriginal && <p class="cad-info cad-separado">Número separado do texto original <q>{form.enderecoOriginal}</q>. Confira antes de salvar.
+                  <button type="button" class="link" onClick={() => setForm((f) => f && { ...f, endereco: f.enderecoOriginal, numero: "", enderecoOriginal: "" })}>Desfazer</button></p>}
+                {chaveSugestao && <div class="cad-sugestao" role="status">
+                  {!sugestaoAtual ? <span>Buscando a rua desta posição…</span>
+                    : sugestaoAtual.erro ? <span>Não foi possível consultar o OpenStreetMap.</span>
+                    : !sugestaoAtual.logradouro ? <span>O OpenStreetMap não tem rua para esta posição.</span>
+                    : normalizarEndereco(sugestaoAtual.logradouro) === normalizarEndereco(form.endereco) ? <span>Rua confere com o mapa: <b>{sugestaoAtual.logradouro}</b></span>
+                    : <><span>Rua nesta posição: <b>{sugestaoAtual.logradouro}</b>{sugestaoAtual.bairro ? ` · ${sugestaoAtual.bairro}` : ""}</span>
+                      <button type="button" onClick={() => { setForm((f) => f && { ...f, endereco: sugestaoAtual.logradouro!, numero: "", enderecoOriginal: "" }); setTimeout(() => numeroRef.current?.focus(), 0); }}>Usar este endereço</button>
+                      <small>A rua mais próxima pode ser a dos fundos do imóvel. Confira e informe o número.</small></>}
+                </div>}
                 <p class="cad-coord">{coordAtual ? <>Posição: <b>{fmtCoord(coordAtual[0])}, {fmtCoord(coordAtual[1])}</b></> : "Sem posição. Clique no mapa para marcar."}
                   {deslocamento > 0 && <><br />{textoDistancia(deslocamento)} da posição registrada</>}</p>
                 <div class="cad-coord-acoes">
@@ -252,14 +282,14 @@ function Cadastro({ tipo }: { tipo: Tipo }) {
                   <label>Latitude<input type="number" step="any" min={-90} max={90} value={form.lat} onInput={(e) => campo("lat", e.currentTarget.value)} /></label>
                   <label>Longitude<input type="number" step="any" min={-180} max={180} value={form.lon} onInput={(e) => campo("lon", e.currentTarget.value)} /></label>
                 </div></details>
-                <small>O endereço digitado não é enviado a nenhum serviço externo. A posição vem do mapa.</small>
+                <small>Ao marcar uma posição nova, ela é consultada no OpenStreetMap para sugerir a rua. Nada muda sem você escolher.</small>
               </div>
               <MapaPonto lat={coordAtual?.[0] ?? null} lon={coordAtual?.[1] ?? null} antes={coordOriginal} bairroId={form.bairro_id}
                 onMarcar={(lat, lon) => setForm((f) => f && { ...f, lat: String(lat), lon: String(lon) })} />
             </div>
             {ajusteFino && <p class="cad-info" role="status">Ajuste de {textoDistancia(deslocamento)}: vale como correção da posição, sem mudar de local.</p>}
             {enderecoMudou && <div class="cadastro-mudanca" role="radiogroup" aria-label="O que aconteceu com o local">
-              <p><b>{deslocamento >= LIMIAR_MUDANCA_M ? `${edl ? "O ponto" : "A armadilha"} foi movido ${textoDistancia(deslocamento)}.` : "O endereço mudou."}</b> As análises usam a posição de cada ciclo. O que aconteceu?</p>
+              <p><b>{deslocamento >= LIMIAR_MUDANCA_M ? `${edl ? "O ponto foi movido" : "A armadilha foi movida"} ${textoDistancia(deslocamento)}.` : "O endereço mudou."}</b> As análises usam a posição de cada ciclo. O que aconteceu?</p>
               <label class="check"><input type="radio" name="tipo-mudanca" checked={!form.corrigirEndereco} onChange={() => campo("corrigirEndereco", false)} />{edl ? "O ponto mudou de lugar" : "A armadilha mudou de lugar"}</label>
               {mover && <label class="cad-data-mudanca">Data da mudança{data("mudanca", true)}<small>Os ciclos anteriores continuam no local antigo.</small></label>}
               <label class="check"><input type="radio" name="tipo-mudanca" checked={form.corrigirEndereco} onChange={() => campo("corrigirEndereco", true)} />O cadastro estava errado: corrigir</label>
