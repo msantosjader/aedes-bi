@@ -1,6 +1,7 @@
 """Distritos sanitários e bairros do município, a partir dos shapefiles da GEVACZ."""
 from __future__ import annotations
 
+import csv
 import hashlib
 import io
 import json
@@ -17,6 +18,7 @@ FONTE = "gevacz_territorio"
 RECIFE = "2611606"
 ARQUIVO_DISTRITOS = "BASE_RECIFE_DISTRITOSt"
 ARQUIVO_BAIRROS = "Distrito_Sanitário 24-09-14"
+ARQUIVO_NOMES = Path(__file__).parent / "dados" / "bairros_exibicao.csv"
 ROMANOS = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII")
 TOTAL_DISTRITOS = 8
 TOTAL_BAIRROS = 94
@@ -146,6 +148,18 @@ def _gravar(cur, municipio: str, ingestao_id: int, distritos: list[dict], bairro
                     {**bairro, "municipio": municipio, "srid": srid_bairros, "ingestao": ingestao_id})
 
 
+def _aplicar_nomes_exibicao(cur, municipio: str) -> None:
+    """Os nomes com acento ficam versionados, para a reconstrução do zero não os perder."""
+    if municipio != RECIFE:
+        return
+    with ARQUIVO_NOMES.open(encoding="utf-8", newline="") as f:
+        nomes = [(l["exibicao"], municipio, l["fonte"]) for l in csv.DictReader(f)]
+    cur.executemany("UPDATE ref.bairro SET nome_exibicao=%s WHERE municipio_ibge=%s AND translate(nome, '-', ' ')=%s", nomes)
+    faltam = cur.execute("SELECT count(*) FROM ref.bairro WHERE municipio_ibge=%s AND nome_exibicao IS NULL", (municipio,)).fetchone()[0]
+    if faltam:
+        raise ValueError(f"{faltam} bairros sem nome de exibição")
+
+
 def _validar(cur, municipio: str) -> dict:
     n_distritos, area_distritos = cur.execute(
         "SELECT count(*), sum(area_km2) FROM ref.distrito_sanitario WHERE municipio_ibge=%s", (municipio,)).fetchone()
@@ -207,6 +221,7 @@ def carregar(pasta: str | Path, municipio: str = RECIFE) -> dict:
             cur.execute("UPDATE ops.ingestao SET objeto_bronze=%s, sha256=%s, bytes=%s WHERE id=%s",
                         (objeto, sha, len(pacote), ingestao_id))
             _gravar(cur, municipio, ingestao_id, distritos, bairros, camada_distritos.srid, camada_bairros.srid)
+            _aplicar_nomes_exibicao(cur, municipio)
             cur.execute("SELECT ref.atualizar_hexagono_distrito(%s)", (municipio,))
             relacoes = cur.execute("SELECT ref.atualizar_relacoes_bairro(%s)", (municipio,)).fetchone()[0]
             if relacoes["hexagonos_sem_bairro"] or relacoes["maior_erro"] > 1e-9:
