@@ -95,10 +95,11 @@ func (a *App) demoOcorrencias(w http.ResponseWriter, r *http.Request) {
 	    SELECT DISTINCT ON (armadilha_id) armadilha_id, bairro_id FROM o WHERE bairro_id IS NOT NULL ORDER BY armadilha_id, ano DESC, ciclo DESC
 	  ), base AS (
 	    SELECT l.armadilha_id, b.id bairro_id, COALESCE(b.nome_exibicao, initcap(b.nome)) bairro, d.id distrito_id, d.nome ds,
-	           t.armadilha_id IS NOT NULL reincidente, COALESCE(n.total, 0) ocorrencias
+	           t.armadilha_id IS NOT NULL reincidente, COALESCE(n.total, 0) ocorrencias, COALESCE(pl.total, 0) palhetas
 	    FROM loc l JOIN ref.bairro b ON b.id = l.bairro_id JOIN ref.distrito_sanitario d ON d.id = b.distrito_id
 	    LEFT JOIN t ON t.armadilha_id = l.armadilha_id
 	    LEFT JOIN (SELECT armadilha_id, count(*) total FROM f GROUP BY 1) n ON n.armadilha_id = l.armadilha_id
+	    LEFT JOIN (SELECT armadilha_id, count(*) total FROM o GROUP BY 1) pl ON pl.armadilha_id = l.armadilha_id
 	  ), p AS (
 	    SELECT x.armadilha_id id, x.codigo, u2.distrito_id, u2.ds, u2.bairro_id, u2.bairro, x.endereco, x.numero, x.quarteirao,
 	           round(ST_Y(x.geom)::numeric, 6) lat, round(ST_X(x.geom)::numeric, 6) lon,
@@ -112,9 +113,12 @@ func (a *App) demoOcorrencias(w http.ResponseWriter, r *http.Request) {
 	    'ocorrencias', (SELECT count(*) FROM f),
 	    'por_tipo', COALESCE((SELECT json_object_agg(tipo, n) FROM (SELECT tipo, count(DISTINCT (armadilha_id, ciclo_id)) n FROM o WHERE tipo IS NOT NULL GROUP BY 1) x), '{}'),
 	    'distritos', COALESCE((SELECT json_agg(x) FROM (SELECT distrito_id id, ds nome, count(*) armadilhas, count(*) FILTER (WHERE reincidente) reincidentes,
-	       sum(ocorrencias) ocorrencias, round(100.0 * count(*) FILTER (WHERE reincidente) / count(*), 1) pct FROM base GROUP BY 1, 2) x), '[]'),
+	       sum(ocorrencias) ocorrencias, sum(palhetas) palhetas, round(100.0 * sum(ocorrencias) / NULLIF(sum(palhetas), 0), 1) taxa, round(100.0 * count(*) FILTER (WHERE reincidente) / count(*), 1) pct FROM base GROUP BY 1, 2) x), '[]'),
 	    'bairros', COALESCE((SELECT json_agg(x) FROM (SELECT bairro_id id, bairro nome, distrito_id, ds distrito, count(*) armadilhas, count(*) FILTER (WHERE reincidente) reincidentes,
-	       sum(ocorrencias) ocorrencias, round(100.0 * count(*) FILTER (WHERE reincidente) / count(*), 1) pct FROM base GROUP BY 1, 2, 3, 4) x), '[]'),
+	       sum(ocorrencias) ocorrencias, sum(palhetas) palhetas, round(100.0 * sum(ocorrencias) / NULLIF(sum(palhetas), 0), 1) taxa, round(100.0 * count(*) FILTER (WHERE reincidente) / count(*), 1) pct FROM base GROUP BY 1, 2, 3, 4) x), '[]'),
+	    'demais', COALESCE((SELECT json_agg(json_build_object('id', x.armadilha_id, 'codigo', x.codigo, 'bairro_id', d.bairro_id,
+	       'lat', round(ST_Y(x.geom)::numeric, 6), 'lon', round(ST_X(x.geom)::numeric, 6), 'total', d.ocorrencias))
+	       FROM base d JOIN vig.armadilha_atual x ON x.armadilha_id = d.armadilha_id WHERE NOT d.reincidente AND x.geom IS NOT NULL), '[]'),
 	    'pontos', COALESCE((SELECT json_agg(p ORDER BY p.total DESC, p.ds, p.bairro, p.codigo) FROM p), '[]'))::text`,
 		c.ciclo, c.janela, c.tipos, c.minimo, limiteDistritos(sessaoDe(r)))
 }

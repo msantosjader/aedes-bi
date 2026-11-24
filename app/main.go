@@ -68,6 +68,7 @@ func main() {
 	m.HandleFunc("GET /api/v1/vigilancia/territorios", a.vigilanciaTerritorios)
 	m.HandleFunc("GET /api/v1/ovitrampas/serie", a.ovitrampasSerie)
 	m.HandleFunc("GET /api/v1/ovitrampas/calor", a.ovitrampasCalor)
+	m.HandleFunc("GET /api/v1/ovitrampas/ponto/{codigo}", a.ovitrampaPonto)
 	m.HandleFunc("GET /api/v1/operacao/resumo", a.operacaoResumo)
 	m.HandleFunc("GET /api/v1/operacao/leituras", a.operacaoLeituras)
 	m.HandleFunc("GET /api/v1/edl/proximidade", a.edlProximidade)
@@ -418,6 +419,8 @@ func (a *App) geo(w http.ResponseWriter, r *http.Request) {
 		  FROM ref.distrito_sanitario d WHERE d.municipio_ibge = ANY($1::text[])`,
 		"bairros.json": `SELECT b.id::text id, COALESCE(b.nome_exibicao, initcap(b.nome)) nome, b.distrito_id, d.nome distrito, ST_SimplifyPreserveTopology(b.geom, 0.00005) g
 		  FROM ref.bairro b JOIN ref.distrito_sanitario d ON d.id = b.distrito_id WHERE b.municipio_ibge = ANY($1::text[])`,
+		"bairros_rotulos.json": `SELECT b.id::text id, COALESCE(b.nome_exibicao, initcap(b.nome)) nome, b.distrito_id, ST_PointOnSurface(b.geom) g
+		  FROM ref.bairro b WHERE b.municipio_ibge = ANY($1::text[])`,
 		// Pontos não trazem endereço, nome do local, morador nem agente.
 		"ovitrampas.json": `SELECT x.codigo id, COALESCE(b.nome_exibicao, initcap(b.nome)) bairro, d.nome distrito, u.ano, u.ciclo,
 		    CASE WHEN u.positiva THEN 'positiva' WHEN u.examinada THEN 'negativa' ELSE u.motivo_fora END situacao, x.geom g

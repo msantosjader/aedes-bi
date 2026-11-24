@@ -4,7 +4,10 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // lerUnidadeOvt valida a unidade da série. O município usa o próprio código IBGE.
@@ -58,6 +61,47 @@ func (a *App) ovitrampasSerie(w http.ResponseWriter, r *http.Request) {
 	  FROM `+tabelaIndices(r.URL.Query())+` m
 	  LEFT JOIN `+tabelaIndices(r.URL.Query())+` u ON u.ciclo_id = m.ciclo_id AND u.nivel = $1::text AND u.territorio_id = $2::int
 	  WHERE m.nivel = 'municipio'`, nivel, id)
+}
+
+var codigoOvt = regexp.MustCompile(`^[A-Z]{3}[0-9]{4}$`)
+
+// ovitrampaPonto devolve todos os ciclos de uma armadilha. Ciclo sem palheta ou sem leitura não vira zero.
+func (a *App) ovitrampaPonto(w http.ResponseWriter, r *http.Request) {
+	codigo := r.PathValue("codigo")
+	if !codigoOvt.MatchString(codigo) {
+		erro(w, 400, "código de ovitrampa inválido")
+		return
+	}
+	ctx, c := ctxCurto(r)
+	defer c()
+	var s string
+	err := a.db.QueryRow(ctx, `WITH x AS (
+	    SELECT o.armadilha_id, o.codigo, o.ativa, o.bairro_id, v.endereco, v.numero, v.quarteirao, v.geom
+	    FROM vig.armadilha_atual o LEFT JOIN vig.local_versao v ON v.local_id = o.local_id AND v.vigente
+	    WHERE o.codigo = $1)
+	  SELECT json_build_object('codigo', x.codigo, 'ativa', x.ativa, 'endereco', x.endereco, 'numero', x.numero, 'quarteirao', x.quarteirao,
+	    'bairro', COALESCE(b.nome_exibicao, initcap(b.nome)), 'distrito', d.nome,
+	    'lat', round(ST_Y(x.geom)::numeric, 6), 'lon', round(ST_X(x.geom)::numeric, 6),
+	    'ciclos', (SELECT COALESCE(json_agg(json_build_object('id', m.ciclo_id, 'ano', m.ano, 'ciclo', m.ciclo, 'data_coleta', g.data_coleta,
+	        'estado', COALESCE(g.motivo_fora, CASE WHEN g.palheta_id IS NULL THEN 'sem_palheta' ELSE 'lida' END),
+	        'ovos', g.n_ovos, 'examinada', COALESCE(g.examinada, false), 'positiva', COALESCE(g.positiva, false),
+	        'recuperada', COALESCE(g.recuperada, false), 'media_bairro', t.idv) ORDER BY m.ano, m.ciclo), '[]'::json)
+	      FROM gold.ovt_territorio_ciclo m
+	      LEFT JOIN gold.ovt_palheta_ciclo g ON g.ciclo_id = m.ciclo_id AND g.armadilha_id = x.armadilha_id
+	      LEFT JOIN gold.ovt_territorio_ciclo t ON t.ciclo_id = m.ciclo_id AND t.nivel = 'bairro' AND t.territorio_id = COALESCE(g.bairro_id, x.bairro_id)
+	      WHERE m.nivel = 'municipio'))::text
+	  FROM x JOIN ref.bairro b ON b.id = x.bairro_id JOIN ref.distrito_sanitario d ON d.id = b.distrito_id`, codigo).Scan(&s)
+	if errors.Is(err, pgx.ErrNoRows) {
+		erro(w, http.StatusNotFound, "ovitrampa não encontrada")
+		return
+	}
+	if err != nil {
+		erroDB(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write([]byte(s))
 }
 
 // ovitrampasCalor monta a matriz bairro x ciclo dos últimos 24 ciclos até o ciclo escolhido.

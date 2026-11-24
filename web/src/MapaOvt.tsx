@@ -1,3 +1,4 @@
+import BotaoExpandir from "./BotaoExpandir";
 import maplibregl, { type Map as MLMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -42,9 +43,9 @@ export function useValoresOvt(ciclo: number | null | undefined, nivel: NivelOvt,
 }
 
 export type MapaExterno = { nome: string; sufixo: string; escala: { readonly quebras: readonly number[]; readonly cores: readonly string[] }; rotuloHachura: string; rotuloClasse?: string; valores: Record<string, { valor: number | null; pontos: number; edls: number; nome?: string | null }> };
-type Props = { recuperadas?: boolean; categoriaEdl?: string | null; raio?: number; raioAcao?: number; externo?: MapaExterno | null; pontosIniciais?: Partial<EstadoPontos>; cicloId: number | null; indicador?: Indicador; titulo: string; foco?: { id: number | string; nivel?: string } | null; onLimparFoco?: () => void; onSelecionar?: (u: UnidadeSelecionada) => void; comPontos?: boolean };
+type Props = { recuperadas?: boolean; categoriaEdl?: string | null; raio?: number; raioAcao?: number; externo?: MapaExterno | null; pontosIniciais?: Partial<EstadoPontos>; cicloId: number | null; indicador?: Indicador; titulo: string; foco?: { id: number | string; nivel?: string } | null; onLimparFoco?: () => void; onSelecionar?: (u: UnidadeSelecionada) => void; comPontos?: boolean; pontoFoco?: string | null; onPonto?: (codigo: string | null) => void; comExpandir?: boolean };
 
-export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio, raioAcao = RAIO_ACAO_M, externo, pontosIniciais, cicloId, indicador = "ido", titulo, foco, onLimparFoco, onSelecionar, comPontos }: Props) {
+export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio, raioAcao = RAIO_ACAO_M, externo, pontosIniciais, cicloId, indicador = "ido", titulo, foco, onLimparFoco, onSelecionar, comPontos, pontoFoco = null, onPonto, comExpandir = false }: Props) {
   const alvo = useRef<HTMLDivElement>(null);
   const mapa = useRef<MLMap | null>(null);
   const geo = useRef<{ distritos: any[]; bairros: any[] }>({ distritos: [], bairros: [] });
@@ -60,6 +61,9 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
   indicadorAtual.current = indicador;
   const selecionar = useRef(onSelecionar);
   selecionar.current = onSelecionar;
+  const avisarPonto = useRef(onPonto);
+  avisarPonto.current = onPonto;
+  const pontoAberto = useRef<string | null>(null);
   const distritoAtual = useRef(distrito);
   distritoAtual.current = distrito;
   const limparFoco = useRef(onLimparFoco);
@@ -68,6 +72,9 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
   nivelAtual.current = nivel;
   const popup = useRef<maplibregl.Popup | null>(null);
   const hexAplicados = useRef<string[]>([]);
+  const hexMarcado = useRef<number | null>(null);
+  const focoAtual = useRef(foco);
+  focoAtual.current = foco;
   const [pontos, setPontos] = useState<EstadoPontos>({ ovt: false, edl: false, acao: false, ...pontosIniciais });
   const externoAtual = useRef(externo);
   externoAtual.current = externo;
@@ -87,6 +94,7 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
   function fecharPopup() {
     popup.current?.remove();
     popup.current = null;
+    pontoAberto.current = null;
     centro.current = null;
     if (mapa.current?.getSource("acao")) desenharAcao(mapa.current, null, raioAcaoAtual.current);
   }
@@ -96,7 +104,7 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
     const el = document.createElement("div");
     for (const [tag, texto] of linhas) { const x = document.createElement(tag); x.textContent = texto; el.append(x); }
     const novo = new maplibregl.Popup({ maxWidth: "240px", closeOnClick: false, offset: 8 });
-    novo.on("close", () => { if (popup.current === novo) { popup.current = null; centro.current = null; desenharAcao(m, null, raioAcaoAtual.current); } });
+    novo.on("close", () => { if (popup.current === novo) { popup.current = null; pontoAberto.current = null; centro.current = null; desenharAcao(m, null, raioAcaoAtual.current); } });
     popup.current = novo;
     novo.setLngLat(lngLat).setDOMContent(el).addTo(m);
   }
@@ -108,6 +116,7 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
       : [["strong", "Estação disseminadora"], ["div", CATEGORIA[p.categoria] ?? p.categoria], ["small", `${p.bairro ?? "Bairro não identificado"} · ${p.distrito}`], ...(p.quantidade != null ? [["small", `${num(p.quantidade, 0)} EDLs de referência`] as [string, string]] : [])];
     if (pontosAtual.current.acao && raioAtual.current === undefined) linhas.push(["small", `Raio de ação: ${num(raioAcaoAtual.current, 0)} m`]);
     abrirPopup(m, c, linhas);
+    if (f.source === "ovt" || f.source === "ovt-raio") { pontoAberto.current = String(p.id); avisarPonto.current?.(String(p.id)); }
     centro.current = c;
     if (pontosAtual.current.acao && raioAtual.current === undefined) desenharAcao(m, c, raioAcaoAtual.current);
   }
@@ -136,7 +145,7 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
       const hachura = { "fill-pattern": "amostra", "fill-opacity": ["case", ["boolean", ["feature-state", "b"], false], 0.8, 0] } as any;
       m.addLayer({ id: "vig-grade", type: "fill", source: "grade", "source-layer": "grade", layout: { visibility: "none" }, paint: { ...fill, "fill-outline-color": "rgba(255,255,255,.35)" } });
       m.addLayer({ id: "vig-grade-h", type: "fill", source: "grade", "source-layer": "grade", layout: { visibility: "none" }, paint: hachura });
-      m.addLayer({ id: "vig-grade-sel", type: "line", source: "grade", "source-layer": "grade", filter: ["==", ["id"], -1], paint: { "line-color": "#05234b", "line-width": 3 } });
+      m.addLayer({ id: "vig-grade-sel", type: "line", source: "grade", "source-layer": "grade", layout: { visibility: "none" }, paint: { "line-color": "#05234b", "line-width": 3.5, "line-opacity": ["case", ["boolean", ["feature-state", "s"], false], 1, 0] } });
       m.addLayer({ id: "vig-distritos", type: "fill", source: "distritos", layout: { visibility: "none" }, paint: fill });
       m.addLayer({ id: "vig-bairros", type: "fill", source: "bairros", layout: { visibility: "none" }, paint: fill });
       m.addLayer({ id: "vig-bairros-h", type: "fill", source: "bairros", layout: { visibility: "none" }, paint: hachura });
@@ -153,7 +162,8 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
         if (ponto) { if ((ponto.properties as any).cluster) abrirGrupo(m, ponto).catch(() => {}); else abrirPonto(m, ponto); return; }
         const ativas = CAMADAS.filter((l) => m.getLayoutProperty(l, "visibility") === "visible");
         const f = ativas.length ? m.queryRenderedFeatures(e.point, { layers: ativas })[0] : null;
-        if (!f) { fecharPopup(); if (distritoAtual.current) { limparFoco.current?.(); setDistrito(null); } return; }
+        avisarPonto.current?.(null);
+        if (!f) { fecharPopup(); if (distritoAtual.current || focoAtual.current) limparFoco.current?.(); if (distritoAtual.current) setDistrito(null); return; }
         const p: any = f.properties, id = Number(f.id);
         if (f.layer.id === "vig-distritos") { fecharPopup(); selecionar.current?.({ nivel: "distrito", id, nome: String(p.nome) }); setDistrito({ id, nome: String(p.nome) }); return; }
         const ex = externoAtual.current;
@@ -176,14 +186,15 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
       if (ultimoEnquadramento.current) m.fitBounds(ultimoEnquadramento.current, { padding: enquadramento(m.getContainer()), duration: 0, maxZoom: 14 });
     });
     ajuste.observe(alvo.current!);
-    return () => { ajuste.disconnect(); m.remove(); };
+    // Com o balão aberto, remover o mapa antes dele quebrava a troca de tela.
+    return () => { ajuste.disconnect(); fecharPopup(); m.remove(); };
   }, []);
 
   useEffect(() => {
     const m = mapa.current;
     if (!pronto || !m) return;
     const ver = (l: string, v: boolean) => m.setLayoutProperty(l, "visibility", v ? "visible" : "none");
-    ver("vig-grade", nivel === "hexagono"); ver("vig-grade-h", nivel === "hexagono"); ver("vig-distritos", visual === "distritos");
+    ver("vig-grade", nivel === "hexagono"); ver("vig-grade-h", nivel === "hexagono"); ver("vig-grade-sel", nivel === "hexagono"); ver("vig-distritos", visual === "distritos");
     ver("vig-bairros", nivel === "bairro"); ver("vig-bairros-h", nivel === "bairro"); ver("vig-bairros-l", nivel === "bairro");
     const filtro: any = distrito ? ["==", ["get", "distrito_id"], distrito.id] : null;
     for (const l of ["vig-bairros", "vig-bairros-h", "vig-bairros-l"]) m.setFilter(l, filtro);
@@ -227,7 +238,11 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
     const m = mapa.current;
     if (!pronto || !m) return;
     for (const f of geo.current.bairros) m.setFeatureState({ source: "bairros", id: f.id }, { s: foco?.nivel !== "hexagono" && String(f.id) === String(foco?.id) });
-    m.setFilter("vig-grade-sel", ["==", ["id"], nivel === "hexagono" && foco?.nivel === "hexagono" ? Number(foco.id) : -1]);
+    // O id promovido da malha não funciona em filtro, por isso o destaque usa o estado da feição.
+    const hexNovo = nivel === "hexagono" && foco?.nivel === "hexagono" ? Number(foco.id) : null;
+    if (hexMarcado.current !== null && hexMarcado.current !== hexNovo) m.setFeatureState({ source: "grade", sourceLayer: "grade", id: hexMarcado.current }, { s: false });
+    if (hexNovo !== null) m.setFeatureState({ source: "grade", sourceLayer: "grade", id: hexNovo }, { s: true });
+    hexMarcado.current = hexNovo;
     if (!foco || nivel !== "bairro" || foco.nivel === "hexagono" || !distrito) return;
     const f = geo.current.bairros.find((x) => String(x.id) === String(foco.id));
     const l = f ? limitesDe([f]) : null;
@@ -236,7 +251,7 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
   }, [pronto, foco?.id, foco?.nivel, nivel]);
 
   useEffect(() => {
-    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape" && distritoAtual.current) { fecharPopup(); limparFoco.current?.(); setDistrito(null); } };
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape" && (distritoAtual.current || focoAtual.current)) { fecharPopup(); limparFoco.current?.(); if (distritoAtual.current) setDistrito(null); } };
     addEventListener("keydown", tecla);
     return () => removeEventListener("keydown", tecla);
   }, []);
@@ -267,13 +282,27 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
     (m.getSource("ovt-raio") as maplibregl.GeoJSONSource).setData(comDistanciaEdl(brutos.current.ovt, edl));
   }, [pronto, dadosPontos, categoriaEdl]);
 
+  // A busca abre a mesma OVT do clique, ligando a camada se ela estiver desligada.
+  useEffect(() => {
+    const m = mapa.current;
+    if (!pronto || !m || !comPontos) return;
+    if (!pontoFoco) { if (pontoAberto.current) fecharPopup(); return; }
+    if (pontoAberto.current === pontoFoco) return;
+    if (!pontos.ovt) { setPontos((p) => ({ ...p, ovt: true })); return; }
+    const f = brutos.current.ovt?.features.find((x: any) => String(x.properties.id) === pontoFoco);
+    if (!f) return;
+    m.easeTo({ center: f.geometry.coordinates, zoom: Math.max(m.getZoom(), 15.5), duration: 450 });
+    abrirPonto(m, { ...f, source: "ovt" });
+  }, [pronto, comPontos, pontoFoco, pontos.ovt, dadosPontos]);
+
   const ind = externo ? { nome: externo.nome, escala: externo.escala, sufixo: externo.rotuloClasse ?? "" } : INDICADORES[indicador];
   return <section class="cartao vig-mapa" aria-label={`Mapa de ${ind.nome}`}>
     <div class="cab"><div><h2>{titulo}</h2><small>{nivel === "hexagono" ? "Hexágonos de 500 m de lado" : distrito ? `Bairros do ${distrito.nome}` : visual === "bairros" ? "Os 94 bairros de Recife" : "Distritos. Selecione um para abrir os bairros"}</small></div><SeletorVisual /></div>
     {comPontos && <SeletorPontos valor={pontos} total={{ ...totalPontos, edl: categoriaEdl && brutos.current.edl ? edlVisiveis().features.length : totalPontos.edl }} rotuloAcao={`Mostrar raio de ${num(raio ?? raioAcao, 0)} m`} descricaoAcao={raio === undefined ? `Usa o raio salvo na tela EDL (${num(raioAcao, 0)} m). A referência de ação da Nota Técnica nº 3/2025 é 200 m.` : `Raio de proximidade escolhido na tela EDL: ${num(raio, 0)} m.`} onChange={(v) => setPontos(!v.ovt && !v.edl ? { ...v, acao: false } : v)} />}
     <div class="vig-mapa-corpo">
       <div ref={alvo} class="mapa" role="application" aria-label={`Mapa de ${ind.nome}. Os valores estão no ranking e nas tabelas desta página.`} />
-      {distrito && <button type="button" class="mapa-voltar" aria-label="Voltar para todos os distritos" onClick={() => { onLimparFoco?.(); setDistrito(null); }}><span aria-hidden="true">‹</span> Todos os distritos <b>· {distrito.nome}</b></button>}
+      {foco ? <button type="button" class="mapa-voltar" onClick={() => { fecharPopup(); onLimparFoco?.(); }}><span aria-hidden="true">‹</span> {distrito ? `Voltar para ${distrito.nome}` : "Todo o Recife"}</button> : distrito && <button type="button" class="mapa-voltar" aria-label="Voltar para todos os distritos" onClick={() => { onLimparFoco?.(); setDistrito(null); }}><span aria-hidden="true">‹</span> Todos os distritos <b>· {distrito.nome}</b></button>}
+      {comExpandir && <BotaoExpandir />}
       <div class="vig-legenda"><b>{ind.nome}</b><ul class="legenda-classes">{[...rotulosEscala(ind.escala, ind.sufixo)].reverse().map((c) => <li key={c.nome}><i style={{ background: c.cor }} />{c.nome}</li>)}{externo ? <li><i class="sem-dado" />{externo.rotuloHachura}</li> : <><li><i style={{ background: COR_SEM_DADO }} />sem armadilha ou leitura</li>{nivel !== "distrito" && <li><i class="sem-dado" />menos de {AMOSTRA_MINIMA} palhetas</li>}</>}</ul>{raio !== undefined && pontos.ovt && pontos.edl && <span class="forma-legenda"><span><i class="forma-ovt" />ovitrampa até {num(raio, 0)} m</span><span><i class="forma-ovt vazada" />ovitrampa mais distante</span></span>}{comPontos && pontos.edl && <LegendaEdl />}<small>Quebras naturais, classes fixas</small></div>
     </div>
   </section>;

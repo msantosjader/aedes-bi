@@ -100,6 +100,42 @@ func TestAuditoriaExigeAdministradorReal(t *testing.T) {
 	}
 }
 
+func TestFichaOvtExigePontosEMascara(t *testing.T) {
+	regra := regraRota("GET", "/api/v1/ovitrampas/ponto/MGR5012")
+	if !permitido(&sessaoAtual{Perfil: "analista"}, regra) || permitido(&sessaoAtual{Perfil: "consulta"}, regra) || permitido(&sessaoAtual{Perfil: "laboratorio"}, regra) {
+		t.Errorf("regra errada: %v", regra)
+	}
+	if !rotaComEnderecos("/api/v1/ovitrampas/ponto/MGR5012") {
+		t.Error("a ficha precisa passar pela máscara")
+	}
+	for c, ok := range map[string]bool{"MGR5012": true, "mgr5012": false, "MGR501": false, "MGR5012;": false} {
+		if codigoOvt.MatchString(c) != ok {
+			t.Errorf("código %q", c)
+		}
+	}
+}
+
+func TestPessoasSegueOPerfilEmUso(t *testing.T) {
+	regra := regraRota("GET", "/api/v1/pessoas")
+	casos := []struct {
+		s  sessaoAtual
+		ok bool
+	}{
+		{sessaoAtual{Perfil: "administrador", AdminReal: true}, true},
+		{sessaoAtual{Perfil: "gestor", AdminReal: true}, true},
+		{sessaoAtual{Perfil: "gestor", PerfilCadastrado: "gestor"}, true},
+		{sessaoAtual{Perfil: "consulta", AdminReal: true}, false},
+		{sessaoAtual{Perfil: "agente", AdminReal: true}, false},
+		{sessaoAtual{Perfil: "consulta", PerfilCadastrado: "gestor"}, false},
+		{sessaoAtual{Perfil: "gestor", PerfilCadastrado: "consulta"}, false},
+	}
+	for _, c := range casos {
+		if permitido(&c.s, regra) != c.ok {
+			t.Errorf("%+v: esperado %v", c.s, c.ok)
+		}
+	}
+}
+
 func TestRequisicaoLocal(t *testing.T) {
 	r := httptest.NewRequest("GET", "http://localhost:8080/", nil)
 	if !requisicaoLocal(r) {
