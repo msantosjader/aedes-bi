@@ -136,6 +136,18 @@ func TestPessoasSegueOPerfilEmUso(t *testing.T) {
 	}
 }
 
+func TestNomesDeBairroParaQualquerPerfil(t *testing.T) {
+	if !permitido(&sessaoAtual{Perfil: "agente"}, regraRota("GET", "/geo/bairros_rotulos.json")) {
+		t.Error("agente sem nomes de bairro")
+	}
+	if permitido(nil, regraRota("GET", "/geo/bairros_rotulos.json")) {
+		t.Error("sem sessão não pode ler")
+	}
+	if permitido(&sessaoAtual{Perfil: "agente"}, regraRota("GET", "/geo/bairros.json")) {
+		t.Error("a exceção não pode abrir as outras camadas")
+	}
+}
+
 func TestRequisicaoLocal(t *testing.T) {
 	r := httptest.NewRequest("GET", "http://localhost:8080/", nil)
 	if !requisicaoLocal(r) {

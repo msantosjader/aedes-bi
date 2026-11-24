@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { api, num } from "./api";
 import { abrirGrupo, adicionarPontos, CATEGORIA, comDistanciaEdl, desenharAcao, mostrarModoRaio, mostrarPontos, pintarRaio, pontoEm, RAIO_ACAO_M, SITUACAO as SITUACAO_PONTO, type TipoPonto } from "./camadasPontos";
 import { adicionarDestaqueDistrito, atualizarDestaqueDistrito } from "./camadasDistrito";
+import { adicionarRotulosBairros, mostrarRotulosBairros } from "./rotulosBairros";
 import LegendaEdl from "./LegendaEdl";
 import { useVisual } from "./estado";
 import { ControleEnquadrar } from "./mapaBase";
@@ -152,6 +153,7 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
       m.addLayer({ id: "vig-bairros-l", type: "line", source: "bairros", layout: { visibility: "none" }, paint: { "line-color": ["case", ["boolean", ["feature-state", "s"], false], "#05234b", "#ffffff"], "line-width": ["case", ["boolean", ["feature-state", "s"], false], 3, 0.8] } });
       m.addLayer({ id: "vig-distritos-l", type: "line", source: "distritos", paint: { "line-color": ["case", ["boolean", ["feature-state", "s"], false], "#05234b", "#05234b"], "line-width": ["case", ["boolean", ["feature-state", "s"], false], 3.5, 1.3] } });
       adicionarDestaqueDistrito(m, "distritos");
+      adicionarRotulosBairros(m, "distritos-rotulo");
       adicionarPontos(m);
       for (const l of CAMADAS) {
         m.on("mouseenter", l, () => (m.getCanvas().style.cursor = "pointer"));
@@ -198,6 +200,7 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
     ver("vig-bairros", nivel === "bairro"); ver("vig-bairros-h", nivel === "bairro"); ver("vig-bairros-l", nivel === "bairro");
     const filtro: any = distrito ? ["==", ["get", "distrito_id"], distrito.id] : null;
     for (const l of ["vig-bairros", "vig-bairros-h", "vig-bairros-l"]) m.setFilter(l, filtro);
+    mostrarRotulosBairros(m, nivel === "bairro" ? "todos" : nivel === "hexagono" ? "zoom" : "nenhum", filtro);
     atualizarDestaqueDistrito(m, "vig-distritos", nivel !== "hexagono", nivel === "bairro" && distrito ? distrito.id : null);
     fecharPopup();
     const limites = nivel === "bairro" && distrito ? limitesDe(geo.current.bairros.filter((f) => f.properties.distrito_id === distrito.id)) : LIMITES;

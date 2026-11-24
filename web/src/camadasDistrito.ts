@@ -9,7 +9,7 @@ export function adicionarDestaqueDistrito(m: MLMap, fonte: string) {
   m.addLayer({ id: "bairros-contorno", type: "line", source: "bairros", layout: { visibility: "none", "line-join": "round" }, paint: { "line-color": COR_FORTE, "line-opacity": 0.3, "line-width": 0.7 } });
   m.addLayer({ id: "distrito-sel-casa", type: "line", source: fonte, filter: ["==", ["get", "id"], ""], layout: { "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 7 } });
   m.addLayer({ id: "distrito-sel", type: "line", source: fonte, filter: ["==", ["get", "id"], ""], layout: { "line-join": "round" }, paint: { "line-color": COR_FORTE, "line-width": 3.5 } });
-  m.addLayer({ id: "distritos-rotulo", type: "symbol", source: "distritos-rotulos", layout: { visibility: "none", "text-field": ["get", "nome"], "text-font": ["Noto Sans Bold"], "text-size": 14, "text-allow-overlap": true, "text-ignore-placement": true },
+  m.addLayer({ id: "distritos-rotulo", type: "symbol", source: "distritos-rotulos", layout: { visibility: "none", "text-field": ["get", "nome"], "text-font": ["Noto Sans Bold"], "text-size": 14, "text-allow-overlap": true, "text-ignore-placement": false },
     paint: { "text-color": COR_FORTE, "text-halo-color": "#ffffff", "text-halo-width": 2 } });
 }
 

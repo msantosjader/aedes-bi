@@ -5,6 +5,7 @@ import BotaoExpandir from "./BotaoExpandir";
 import { useExpandida, useVisual, type Visual } from "./estado";
 import SeletorVisual from "./SeletorVisual";
 import { AMOSTRA_MINIMA } from "./visual";
+import { adicionarRotulosBairros, mostrarRotulosBairros } from "./rotulosBairros";
 import Dica from "./Dica";
 
 type Tipo = "fechado" | "recusado" | "desocupado" | "ovt_extraviada" | "palheta_extraviada" | "ovt_seca" | "recuperada";
@@ -89,10 +90,9 @@ function MapaOcorrencias(props: PropsMapa) {
           "circle-radius": ["interpolate", ["linear"], ["get", "peso"], 0.08, 4.5, 0.25, 6.5, 0.5, 9.5, 1, 14],
           "circle-color": ["interpolate", ["linear"], ["get", "peso"], 0.08, "#f6c08f", 0.25, "#e0803a", 0.5, "#b4500f", 0.75, "#6b2607"],
           "circle-opacity": 0.86, "circle-stroke-color": ["case", ["boolean", ["feature-state", "s"], false], "#05234b", "#ffffff"], "circle-stroke-width": ["case", ["boolean", ["feature-state", "s"], false], 3, 0.8] } });
-        m.addSource("oc-bn", { type: "geojson", data: "/geo/bairros_rotulos.json?v=1" });
-        m.addLayer({ id: "oc-bairros-n", type: "symbol", source: "oc-bn", layout: { visibility: "none", "text-field": ["get", "nome"], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 11, 10, 14, 13, 16, 15], "text-max-width": 7, "text-padding": 2 }, paint: { "text-color": "#05234b", "text-halo-color": "#ffffff", "text-halo-width": 1.8 } });
+        adicionarRotulosBairros(m);
         m.addSource("oc-rotulos", { type: "geojson", data: "/geo/distritos_rotulos.json?v=1" });
-        m.addLayer({ id: "oc-rotulos", type: "symbol", source: "oc-rotulos", layout: { "text-field": ["get", "nome"], "text-font": ["Noto Sans Bold"], "text-size": 14, "text-allow-overlap": true, "text-ignore-placement": true }, paint: { "text-color": "#05234b", "text-halo-color": "#ffffff", "text-halo-width": 2 } });
+        m.addLayer({ id: "oc-rotulos", type: "symbol", source: "oc-rotulos", layout: { "text-field": ["get", "nome"], "text-font": ["Noto Sans Bold"], "text-size": 14, "text-allow-overlap": true, "text-ignore-placement": false }, paint: { "text-color": "#05234b", "text-halo-color": "#ffffff", "text-halo-width": 2 } });
         for (const l of ["o", "oc-distritos", "oc-bairros"]) { m.on("mouseenter", l, () => { m.getCanvas().style.cursor = "pointer"; }); m.on("mouseleave", l, () => { m.getCanvas().style.cursor = ""; }); }
         const dica = new ml.Popup({ closeButton: false, closeOnClick: false, offset: 10, className: "oc-dica", maxWidth: "260px" });
         m.on("mousemove", (e: any) => {
@@ -130,10 +130,10 @@ function MapaOcorrencias(props: PropsMapa) {
     const ver = (l: string, v: boolean) => m.setLayoutProperty(l, "visibility", v ? "visible" : "none");
     const nivel = visual === "hexagonos" ? null : visual === "distritos" && dsId === null ? "distrito" : "bairro";
     ver("oc-distritos", nivel === "distrito"); ver("oc-bairros", nivel === "bairro"); ver("o", visual === "hexagonos" || bairroId !== null);
-    ver("oc-bairros-l", nivel === "bairro" || bairroId !== null); ver("oc-bairros-n", nivel === "bairro" || bairroId !== null); ver("o-ok", bairroId !== null);
+    ver("oc-bairros-l", nivel === "bairro" || bairroId !== null); ver("o-ok", bairroId !== null);
     const so: any = ["==", ["to-number", ["get", "id"]], bairroId ?? -1], doDs: any = ["==", ["get", "distrito_id"], dsId ?? -1];
     const filtro = visual === "distritos" && dsId !== null ? doDs : visual === "bairros" ? null : so;
-    m.setFilter("oc-bairros", filtro); m.setFilter("oc-bairros-l", filtro); m.setFilter("oc-bairros-n", filtro); m.setFilter("o-ok", ["==", ["get", "bairro_id"], bairroId ?? -1]);
+    m.setFilter("oc-bairros", filtro); m.setFilter("oc-bairros-l", filtro); mostrarRotulosBairros(m, nivel === "bairro" || bairroId !== null ? "todos" : visual === "hexagonos" ? "zoom" : "nenhum", nivel === "bairro" || bairroId !== null ? filtro : null); m.setFilter("o-ok", ["==", ["get", "bairro_id"], bairroId ?? -1]);
     const rotulo = String(dsId ?? "");
     m.setLayoutProperty("oc-rotulos", "text-size", dsId === null ? 14 : ["case", ["==", ["to-string", ["get", "id"]], rotulo], 17, 12]);
     m.setPaintProperty("oc-rotulos", "text-color", dsId === null ? "#05234b" : ["case", ["==", ["to-string", ["get", "id"]], rotulo], "#05234b", "#4a5f7a"]);

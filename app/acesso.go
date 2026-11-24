@@ -143,6 +143,8 @@ func regraRota(metodo, caminho string) []string {
 		return []string{"sistema_real"}
 	case caminho == "/geo/ovitrampas.json" || caminho == "/geo/edls.json" || strings.HasPrefix(caminho, "/api/v1/ovitrampas/ponto/"):
 		return []string{"pontos"}
+	case caminho == "/geo/bairros_rotulos.json" && leitura:
+		return []string{"autenticado"} // Nomes públicos, usados também no app de campo.
 	case strings.HasPrefix(caminho, "/geo/") || strings.HasPrefix(caminho, "/tiles/"):
 		if leitura {
 			return []string{"paineis"}

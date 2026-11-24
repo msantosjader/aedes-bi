@@ -1,6 +1,7 @@
 // Mapa real do app de campo. É carregado só ao abrir a aba, para não pesar a primeira carga.
 import type { Map as MLMap } from "maplibre-gl";
 import { imagemEdl, TIPOS_EDL } from "../categoriasEdl";
+import { adicionarRotulosBairros, mostrarRotulosBairros } from "../rotulosBairros";
 
 export type PontoMapa = { tipo: "ovt" | "edl"; id: number; lat: number; lon: number; rotulo: string; categoria?: string; estado: "" | "salvo" | "env" };
 export type DadosMapa = { contorno: any; pontos: PontoMapa[]; eu: [number, number] | null };
@@ -41,6 +42,7 @@ export async function criarMapa(el: HTMLElement, inicial: DadosMapa, onPonto: (t
   m.addLayer({ id: "ovt", type: "circle", source: "pontos", filter: ["==", ["get", "tipo"], "ovt"], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 5, 16, 9], "circle-color": ["match", ["get", "estado"], "salvo", COR.salvo, "env", COR.env, COR[""]], "circle-stroke-color": "#05234b", "circle-stroke-width": 2.2 } });
   m.addLayer({ id: "edl", type: "symbol", source: "pontos", filter: ["==", ["get", "tipo"], "edl"], layout: { "icon-image": ["concat", "edl-", ["get", "categoria"], "-", ["get", "estado"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 12, 0.4, 16, 0.62], "icon-allow-overlap": true } });
   m.addLayer({ id: "rotulos", type: "symbol", source: "pontos", minzoom: 15.2, layout: { "text-field": ["get", "rotulo"], "text-font": ["Noto Sans Bold"], "text-size": 11, "text-offset": [0, 1.35], "text-anchor": "top" }, paint: { "text-color": "#05234b", "text-halo-color": "#fff", "text-halo-width": 1.6 } });
+  adicionarRotulosBairros(m, "ovt"); mostrarRotulosBairros(m, "zoom");
   m.addLayer({ id: "eu-h", type: "circle", source: "eu", paint: { "circle-radius": 17, "circle-color": "#0558b8", "circle-opacity": 0.18 } });
   m.addLayer({ id: "eu", type: "circle", source: "eu", paint: { "circle-radius": 7, "circle-color": "#0558b8", "circle-stroke-color": "#fff", "circle-stroke-width": 3 } });
   const pintarEu = () => (m.getSource("eu") as any).setData({ type: "FeatureCollection", features: dados.eu ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [dados.eu[1], dados.eu[0]] } }] : [] });
