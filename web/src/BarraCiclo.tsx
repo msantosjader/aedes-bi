@@ -17,10 +17,12 @@ export function useCicloAbertoDemo() {
 
 /** Único seletor de ciclo da página. Fica fixo no topo durante a rolagem. */
 export default function BarraCiclo({ ciclo, ciclos, onMudar }: { ciclo: CicloAtual; ciclos: CicloLista[]; onMudar: (id: number) => void }) {
+  // As datas são do calendário. Só a coleta ainda por vir é chamada de prevista.
+  const passada = !!ciclo.coleta && ciclo.coleta < new Date().toLocaleDateString("sv-SE");
   const aberto = useCicloAbertoDemo();
   const i = ciclos.findIndex((c) => c.id === ciclo.id), anterior = ciclos[i - 1], proximo = ciclos[i + 1], ultimo = ciclos[ciclos.length - 1];
   return <div class="barra-ciclo" role="group" aria-label="Ciclo em análise">
-    <p class="barra-ciclo-info"><b>Ciclo em análise</b>{ciclo.instalacao && ciclo.coleta && <span>Instalação em {dataBR(ciclo.instalacao)}, coleta prevista em {dataBR(ciclo.coleta)}</span>}</p>
+    <p class="barra-ciclo-info"><b>Ciclo em análise</b>{ciclo.instalacao && ciclo.coleta && <span title="Datas do calendário do ciclo">Calendário: instalação em {dataBR(ciclo.instalacao)}, coleta {passada ? "em" : "prevista em"} {dataBR(ciclo.coleta)}</span>}</p>
     <div class="barra-ciclo-acoes">
       <div class="vig-ciclo">
         <button type="button" disabled={!anterior} aria-label="Ciclo anterior" onClick={() => onMudar(anterior.id)}>‹</button>
