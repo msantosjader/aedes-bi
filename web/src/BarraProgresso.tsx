@@ -14,7 +14,7 @@ export const GRUPOS_PROGRESSO: { id: string; nome: string; fases: string[] }[] =
 ];
 
 const pct = (v: number, total: number) => (total ? (v * 100) / total : 0);
-const fx1 = (v: number) => num(v, 1);
+const fx1 = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /**
  * Progresso do ciclo numa barra só. A barra inteira são as palhetas previstas,
@@ -29,14 +29,14 @@ export default function BarraProgresso({ lista, titulo, compacta = false, fase =
   const contadas = grupos[0].v;
   const resumo = `${num(contadas, 0)} de ${num(total, 0)} palhetas contadas, ${fx1(pct(contadas, total))}%. ${grupos.slice(1).map((g) => `${g.nome}: ${num(g.v, 0)}`).join(". ")}.`;
   const escolher = onFase ? (f: string) => onFase(fase === f ? "" : f) : undefined;
-  return <div class={`progresso${compacta ? " compacta" : ""}`}>
-    <p class="progresso-manchete">{titulo && <span>{titulo} · </span>}<b>{num(contadas, 0)}</b> de {num(total, 0)} palhetas contadas <strong>{fx1(pct(contadas, total))}%</strong></p>
-    <div class="progresso-barra" role="img" aria-label={resumo}>
+  return <div class={`cprog${compacta ? " compacta" : ""}`}>
+    <p class="cprog-manchete">{titulo && <span>{titulo} · </span>}<b>{num(contadas, 0)}</b> de {num(total, 0)} palhetas contadas <strong>{fx1(pct(contadas, total))}%</strong></p>
+    <div class="cprog-barra" role="img" aria-label={resumo}>
       {grupos.flatMap((g) => g.fases.map((f) => <i key={f} class={fase && fase !== f ? "apagada" : ""} style={{ width: `${pct(de(f), total)}%`, background: COR[f] }} title={`${NOME[f]}: ${num(de(f), 0)} (${fx1(pct(de(f), total))}%)`} />))}
     </div>
-    {!compacta && <ul class="progresso-legenda">
+    {!compacta && <ul class="cprog-legenda">
       {grupos.map((g) => <li key={g.id} class={g.id}>
-        <span class="progresso-grupo"><b>{g.nome}</b> {num(g.v, 0)} <small>{fx1(pct(g.v, total))}%</small></span>
+        <span class="cprog-grupo"><b>{g.nome}</b> {num(g.v, 0)} <small>{fx1(pct(g.v, total))}%</small></span>
         {g.fases.length > 0 && <ul>{g.fases.map((f) => <li key={f}>{escolher
           ? <button type="button" aria-pressed={fase === f} class={fase === f ? "ativo" : ""} onClick={() => escolher(f)}><i style={{ background: COR[f] }} />{NOME[f]} <b>{num(de(f), 0)}</b></button>
           : <span><i style={{ background: COR[f] }} />{NOME[f]} <b>{num(de(f), 0)}</b></span>}</li>)}</ul>}
