@@ -11,7 +11,7 @@ type Evento = { id: string; palheta_id?: number; edl_ponto_id?: number; tipo: "v
 type Bairro = { id: number; nome: string; ds: string; armadilhas: number; na_rota?: number };
 
 const SIT: [string, string][] = [["visitado", "Visitado"], ["fechado", "Fechado"], ["recusado", "Recusado"], ["ovt_seca", "OVT seca"], ["ovt_extraviada", "OVT extraviada"], ["palheta_extraviada", "Palheta extraviada"]];
-const NOME: Record<string, string> = { ...Object.fromEntries(SIT), recuperada: "Recuperada", sem_acesso: "Sem acesso", lida: "Lida" };
+const NOME: Record<string, string> = { ...Object.fromEntries(SIT), recuperada: "Recuperada", sem_acesso: "Sem acesso", lida: "Contada" };
 const legendaTipos = `<p class="leg tipos">${TIPOS_EDL.map((t) => `<span>${svgEdl(t)}${t.nome}</span>`).join("")}</p>`;
 const RES_EDL: [string, string][] = [["realizada", "Realizada"], ["fechado", "Fechado"], ["recusado", "Recusado"], ["nao_localizada", "Não localizada"]];
 const CAT = NOME_EDL;
@@ -170,8 +170,8 @@ const dataCurta = (s: string) => { const [a, m, d] = s.slice(0, 10).split("-"); 
 function blocoHistorico(p: Palheta) {
   if (!p.historico.length) return '<p class="sub">Sem contagens anteriores.</p>';
   const l = [...p.historico].reverse(), max = Math.max(1, ...l.map((h) => Number(h.ovos ?? 0)));
-  const desc = l.map((h) => `ciclo ${h.ciclo} de ${h.ano}${h.lida_em ? `, lida em ${br(h.lida_em)}` : ""}: ${h.ovos ?? "sem contagem"}${h.recuperada ? ", recuperada" : ""}`).join("; ");
-  const grafico = `<div class="hist-graf" role="img" aria-label="Ovos por leitura. ${esc(desc)}">${l.map((h) => `<div class="${h.recuperada ? "rec" : ""}" title="Ciclo ${h.ciclo}/${h.ano}"><b>${h.ovos ?? "—"}</b><span><i style="height:${h.ovos === null || h.ovos === undefined ? 0 : Math.max(2, (Number(h.ovos) * 100) / max)}%"></i></span><small>${h.lida_em ? dataCurta(h.lida_em) : `Ciclo ${h.ciclo}/${String(h.ano).slice(2)}`}</small><em>${h.recuperada ? "Recup." : ""}</em></div>`).join("")}</div><p class="leg hist-leg"><span><i></i>Lida</span><span><i class="rec"></i>Recuperada, fora dos índices</span></p>`;
+  const desc = l.map((h) => `ciclo ${h.ciclo} de ${h.ano}${h.lida_em ? `, contada em ${br(h.lida_em)}` : ""}: ${h.ovos ?? "sem contagem"}${h.recuperada ? ", recuperada" : ""}`).join("; ");
+  const grafico = `<div class="hist-graf" role="img" aria-label="Ovos por contagem. ${esc(desc)}">${l.map((h) => `<div class="${h.recuperada ? "rec" : ""}" title="Ciclo ${h.ciclo}/${h.ano}"><b>${h.ovos ?? "—"}</b><span><i style="height:${h.ovos === null || h.ovos === undefined ? 0 : Math.max(2, (Number(h.ovos) * 100) / max)}%"></i></span><small>${h.lida_em ? dataCurta(h.lida_em) : `Ciclo ${h.ciclo}/${String(h.ano).slice(2)}`}</small><em>${h.recuperada ? "Recup." : ""}</em></div>`).join("")}</div><p class="leg hist-leg"><span><i></i>Contada</span><span><i class="rec"></i>Recuperada, fora dos índices</span></p>`;
   return `<details class="hist-box"><summary>Últimas contagens (${l.length})</summary><div>${grafico}</div></details>`;
 }
 let filtrosAbertos = (() => { try { return localStorage.getItem("aedes.campo.filtros") === "1"; } catch { return false; } })();

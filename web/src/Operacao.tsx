@@ -10,7 +10,7 @@ import { AjudaLink } from "./Dica";
 const fx1 = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const dia = (v: number | null | undefined) => (v === null || v === undefined ? "—" : Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 }));
 const perda = (v: FluxoOvt) => (v.palhetas ? ((v.palhetas - v.examinadas) * 100) / v.palhetas : 0);
-const COLUNAS = [["d_coleta_apoio", "Coleta → apoio"], ["d_apoio_laboratorio", "Apoio → lab."], ["d_laboratorio_leitura", "Lab. → leitura"], ["d_leitura_digitacao", "Leitura → digit."], ["d_digitacao_envio", "Digit. → envio"]] as const;
+const COLUNAS = [["d_coleta_apoio", "Coleta → apoio"], ["d_apoio_laboratorio", "Apoio → lab."], ["d_laboratorio_leitura", "Lab. → contagem"], ["d_leitura_digitacao", "Contagem → digit."], ["d_digitacao_envio", "Digit. → envio"]] as const;
 
 function Etapas({ m }: { m: FluxoOvt }) {
   const lenta = etapaMaisLenta(m), maximo = Math.max(...ETAPAS.map(([k]) => Number(m[k] ?? 0)), 1);
@@ -32,7 +32,7 @@ function TabelaDistritos({ r }: { r: ResumoOperacao }) {
     return <td class={`n${x !== null && m > 0 && Number(x) === m && unico ? " max" : ""}`} style={x !== null && m > 0 ? { background: `color-mix(in srgb, var(--destaque) ${Math.round((Number(x) * 32) / m)}%, transparent)` } : undefined}>{dia(x)}</td>;
   };
   return <section class="cartao op-tabela" aria-label="Tempo por distrito">
-    <h2>{linhas[0]?.v[campo] != null ? `${lideres.join(" e ")} ${lideres.length > 1 ? "levam" : "leva"} mais tempo: ${dia(linhas[0].v[campo])} dias até ${campo === "d_coleta_envio" ? "o envio" : "a leitura"}` : "Tempo por distrito"}</h2>
+    <h2>{linhas[0]?.v[campo] != null ? `${lideres.join(" e ")} ${lideres.length > 1 ? "levam" : "leva"} mais tempo: ${dia(linhas[0].v[campo])} dias até ${campo === "d_coleta_envio" ? "o envio" : "a contagem"}` : "Tempo por distrito"}</h2>
     <small>Mediana em dias, ordenada pelo total. Quanto mais escura a célula, maior a espera naquela etapa</small>
     <div class="rolavel" tabIndex={0} role="region" aria-label="Tabela de tempos por distrito"><table><caption class="sr-only">Mediana de dias por etapa e distrito</caption>
       <thead><tr><th scope="col">Distrito Sanitário</th>{COLUNAS.map(([k, n]) => <th key={k} scope="col" class="n">{n}</th>)}<th scope="col" class="n">Total</th><th scope="col" class="n" title="9 em cada 10 palhetas chegam até este prazo">P90</th></tr></thead>
@@ -57,13 +57,13 @@ function SerieTempo({ r }: { r: ResumoOperacao }) {
   if (s.length < 2) return <section class="cartao op-serie"><h2>Evolução do tempo</h2><p class="vazio">As datas de fluxo existem só a partir de 2026.</p></section>;
   const u = s.length - 1, L1 = s[u].d_coleta_leitura;
   const primeiro = s.find((p) => p.d_coleta_leitura !== null)!;
-  const mensagem = L1 !== null && primeiro.d_coleta_leitura !== null ? `A leitura passou de ${dia(primeiro.d_coleta_leitura)} para ${dia(L1)} dias após a coleta em ${s[u].ano}` : "Tempo por ciclo";
+  const mensagem = L1 !== null && primeiro.d_coleta_leitura !== null ? `A contagem passou de ${dia(primeiro.d_coleta_leitura)} para ${dia(L1)} dias após a coleta em ${s[u].ano}` : "Tempo por ciclo";
   const v = (k: "d_coleta_leitura" | "d_coleta_envio") => s.map((p) => (p[k] === null ? null : Number(p[k])));
   return <section class="cartao op-serie" aria-label="Evolução do tempo">
     <h2>{mensagem}</h2><small>Mediana em dias, por ciclo. O envio ao distrito só tem registro a partir do ciclo 8</small>
     <GraficoLinhas descricao={`${mensagem}.`} altura={240} formato={(x) => `${dia(x)} d`} pontos={s.map((p) => ({ id: p.ciclo_id, rotulo: `Ciclo ${p.ciclo} de ${p.ano}`, marca: String(p.ciclo) }))}
-      series={[{ nome: "Leitura", classe: "principal", valores: v("d_coleta_leitura") }, { nome: "Envio", classe: "referencia", valores: v("d_coleta_envio") }]} />
-    <details class="tabela-alt"><summary>Ver dados em tabela</summary><div class="rolavel" tabIndex={0} role="region" aria-label="Tempo por ciclo"><table><caption class="sr-only">Dias da coleta à leitura e ao envio por ciclo</caption><thead><tr><th scope="col">Ciclo</th><th scope="col" class="n">Até a leitura</th><th scope="col" class="n">Até o envio</th></tr></thead><tbody>{[...s].reverse().map((p) => <tr key={p.ciclo_id}><td>{p.ciclo}/{p.ano}</td><td class="n">{dia(p.d_coleta_leitura)}</td><td class="n">{dia(p.d_coleta_envio)}</td></tr>)}</tbody></table></div></details>
+      series={[{ nome: "Contagem", classe: "principal", valores: v("d_coleta_leitura") }, { nome: "Envio", classe: "referencia", valores: v("d_coleta_envio") }]} />
+    <details class="tabela-alt"><summary>Ver dados em tabela</summary><div class="rolavel" tabIndex={0} role="region" aria-label="Tempo por ciclo"><table><caption class="sr-only">Dias da coleta à contagem e ao envio por ciclo</caption><thead><tr><th scope="col">Ciclo</th><th scope="col" class="n">Até a leitura</th><th scope="col" class="n">Até o envio</th></tr></thead><tbody>{[...s].reverse().map((p) => <tr key={p.ciclo_id}><td>{p.ciclo}/{p.ano}</td><td class="n">{dia(p.d_coleta_leitura)}</td><td class="n">{dia(p.d_coleta_envio)}</td></tr>)}</tbody></table></div></details>
   </section>;
 }
 
@@ -75,7 +75,7 @@ function Leituras() {
   useEffect(() => { let vivo = true; api<LeituraCiclo[]>("/api/v1/operacao/leituras").then((x) => { if (vivo) setS(x); }).catch(() => { if (vivo) setS([]); }); return () => { vivo = false; }; }, []);
   if (!s.length) return null;
   const max = Math.max(...s.map((x) => x.palhetas));
-  return <section class="cartao op-leituras" aria-label="Leituras válidas e ausentes">
+  return <section class="cartao op-leituras" aria-label="Contagens válidas e ausentes">
     <h2>{tituloLeituras(s)}</h2><small>Palhetas por ciclo, últimos {s.length} ciclos. Perda de amostra não indica queda de infestação</small>
     <ul class="legenda-classes em-linha">{PARTES.map(([k, n, c]) => <li key={k}><i style={{ background: c }} />{n}</li>)}</ul>
     <div class="op-colunas" role="img" aria-label={tituloLeituras(s)}>{s.map((x) => <div key={x.ciclo_id} title={`Ciclo ${x.ciclo} de ${x.ano}: ${PARTES.map(([k, n]) => `${n} ${num(x[k] as number, 0)}`).join(", ")}`}><span style={{ height: `${(x.palhetas * 100) / max}%` }}>{[...PARTES].reverse().map(([k, , c]) => Number(x[k]) > 0 && <i key={k} style={{ flexGrow: Number(x[k]), background: c }} />)}</span><small>{x.ciclo}</small></div>)}</div>
@@ -113,16 +113,16 @@ export default function Operacao() {
       </header>
       {pendencias.map((p) => <p class="op-alerta" role="status" key={p}><i aria-hidden="true">!</i><span>{p}</span></p>)}
       <div class="kpi-grade">
-        <Kpi principal rotulo={usaEnvio ? "Da coleta ao envio ao distrito" : "Da coleta à leitura"} valor={usaEnvio ? m.d_coleta_envio : m.d_coleta_leitura} casas={1} unidade="dias, mediana" anterior={previo ? (usaEnvio ? previo.d_coleta_envio : previo.d_coleta_leitura) : null} comparacao="contra o ciclo anterior" subirE="pior" emPontos={2} unidadeDiferenca="dias" nota={(usaEnvio ? m.p90_coleta_envio : m.p90_coleta_leitura) === null ? undefined : `9 em cada 10 palhetas: até ${dia(usaEnvio ? m.p90_coleta_envio : m.p90_coleta_leitura)} dias`} serie={r.serie.map((p) => (p[usaEnvio ? "d_coleta_envio" : "d_coleta_leitura"] === null ? null : Number(p[usaEnvio ? "d_coleta_envio" : "d_coleta_leitura"])))} />
+        <Kpi principal rotulo={usaEnvio ? "Da coleta ao envio ao distrito" : "Da coleta à contagem"} valor={usaEnvio ? m.d_coleta_envio : m.d_coleta_leitura} casas={1} unidade="dias, mediana" anterior={previo ? (usaEnvio ? previo.d_coleta_envio : previo.d_coleta_leitura) : null} comparacao="contra o ciclo anterior" subirE="pior" emPontos={2} unidadeDiferenca="dias" nota={(usaEnvio ? m.p90_coleta_envio : m.p90_coleta_leitura) === null ? undefined : `9 em cada 10 palhetas: até ${dia(usaEnvio ? m.p90_coleta_envio : m.p90_coleta_leitura)} dias`} serie={r.serie.map((p) => (p[usaEnvio ? "d_coleta_envio" : "d_coleta_leitura"] === null ? null : Number(p[usaEnvio ? "d_coleta_envio" : "d_coleta_leitura"])))} />
         <Kpi rotulo="Palhetas examinadas" valor={m.examinadas} casas={0} unidade={`de ${num(m.palhetas, 0)}`} nota={`${fx1((m.examinadas * 100) / m.palhetas)}% das previstas`} />
         <Kpi rotulo="Palhetas perdidas" valor={perdidas} casas={0} nota={`${num(m.sem_acesso, 0)} sem acesso · ${num(m.extraviadas, 0)} extraviadas · ${num(m.recuperadas, 0)} recuperadas`} />
-        <Kpi rotulo="Ciclos sem leitura no sistema" valor={r.sem_dados.length} casas={0} nota={r.sem_dados.length ? `Desde a coleta de ${dataBR(r.sem_dados[0].coleta)}` : "Em dia"} />
+        <Kpi rotulo="Ciclos sem contagem no sistema" valor={r.sem_dados.length} casas={0} nota={r.sem_dados.length ? `Desde a coleta de ${dataBR(r.sem_dados[0].coleta)}` : "Em dia"} />
       </div>
-      {temFluxo ? <div class="op-corpo"><Etapas m={m} /><TabelaDistritos r={r} /></div> : <p class="aviso-cobertura">Este ciclo não tem datas de apoio, laboratório, leitura ou envio. Por isso, só as perdas podem ser analisadas.</p>}
+      {temFluxo ? <div class="op-corpo"><Etapas m={m} /><TabelaDistritos r={r} /></div> : <p class="aviso-cobertura">Este ciclo não tem datas de apoio, laboratório, contagem ou envio. Por isso, só as perdas podem ser analisadas.</p>}
       <div class="op-duas"><Perdas r={r} /><SerieTempo r={r} /></div>
       <Leituras />
       <section class="cartao" aria-label="O que fazer"><h2>O que fazer com isso</h2><ul class="vig-lista">
-        {r.sem_dados.length > 0 && <li><b>Primeiro:</b> obter e importar as planilhas dos ciclos sem leitura. Sem elas, os painéis mostram uma situação antiga.</li>}
+        {r.sem_dados.length > 0 && <li><b>Primeiro:</b> obter e importar as planilhas dos ciclos sem contagem. Sem elas, os painéis mostram uma situação antiga.</li>}
         {temFluxo && etapaMaisLenta(m) && <li><b>Fluxo:</b> verificar com os distritos mais lentos a etapa “{etapaMaisLenta(m)!.nome.toLowerCase()}”.</li>}
         <li><b>Perdas:</b> revisar sem acesso e extravio no distrito com mais perdas antes de comparar seu IDO com os demais.</li>
         <li><b>Acompanhar:</b> tempo até o envio e percentual de perdas no ciclo seguinte. Não há meta oficial, então a referência é o próprio histórico.</li>

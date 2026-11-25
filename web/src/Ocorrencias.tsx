@@ -229,6 +229,6 @@ export default function Ocorrencias({ cicloId }: { cicloId: number }) {
         </button></li>)}</ol>
       </section>}
     </div>
-    <p class="fonte">Fonte: planilhas da GEVACZ. Ocorrência é a palheta sem leitura válida no ciclo pelos motivos marcados. Repetição indica dificuldade de coleta, não maior infestação. {pode("exportar") ? "Uso interno: contém endereços." : "Número do imóvel oculto e posição aproximada."}</p>
+    <p class="fonte">Fonte: planilhas da GEVACZ. Ocorrência é a palheta sem contagem válida no ciclo pelos motivos marcados. Repetição indica dificuldade de coleta, não maior infestação. {pode("exportar") ? "Uso interno: contém endereços." : "Número do imóvel oculto e posição aproximada."}</p>
   </>;
 }

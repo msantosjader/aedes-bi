@@ -113,7 +113,7 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
   function abrirPonto(m: MLMap, f: any) {
     const p = f.properties, c = f.geometry.coordinates as [number, number];
     const linhas: [string, string][] = f.source === "ovt" || f.source === "ovt-raio"
-      ? [["strong", `Ovitrampa ${p.id}`], ["div", p.situacao ? SITUACAO_PONTO[p.situacao] ?? p.situacao : "Sem leitura"], ["small", `${p.bairro} · ${p.distrito}`], ...(p.ciclo ? [["small", `Último ciclo: ${p.ciclo} de ${p.ano}`] as [string, string]] : []), ...(p.d_edl != null ? [["small", `EDL mais próxima: ${num(p.d_edl, 0)} m`] as [string, string]] : [])]
+      ? [["strong", `Ovitrampa ${p.id}`], ["div", p.situacao ? SITUACAO_PONTO[p.situacao] ?? p.situacao : "Sem contagem"], ["small", `${p.bairro} · ${p.distrito}`], ...(p.ciclo ? [["small", `Último ciclo: ${p.ciclo} de ${p.ano}`] as [string, string]] : []), ...(p.d_edl != null ? [["small", `EDL mais próxima: ${num(p.d_edl, 0)} m`] as [string, string]] : [])]
       : [["strong", "Estação disseminadora"], ["div", CATEGORIA[p.categoria] ?? p.categoria], ["small", `${p.bairro ?? "Bairro não identificado"} · ${p.distrito}`], ...(p.quantidade != null ? [["small", `${num(p.quantidade, 0)} EDLs de referência`] as [string, string]] : [])];
     if (pontosAtual.current.acao && raioAtual.current === undefined) linhas.push(["small", `Raio de ação: ${num(raioAcaoAtual.current, 0)} m`]);
     abrirPopup(m, c, linhas);
@@ -177,7 +177,7 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
         }
         const v = valoresAtual.current[String(f.id)], ind = INDICADORES[indicadorAtual.current], valor = v?.[indicadorAtual.current];
         const nome = f.layer.id === "vig-grade" ? nomeHexagono(id) : String(p.nome);
-        abrirPopup(m, e.lngLat, [["strong", nome], ["div", valor == null ? "Sem armadilha ou sem leitura" : `${ind.nome} ${num(valor)}${ind.sufixo}`], ...(v ? [["small", `n = ${num(v.n, 0)} examinadas · ${SITUACAO[v.situacao] ?? ""}`] as [string, string]] : [])]);
+        abrirPopup(m, e.lngLat, [["strong", nome], ["div", valor == null ? "Sem armadilha ou sem contagem" : `${ind.nome} ${num(valor)}${ind.sufixo}`], ...(v ? [["small", `n = ${num(v.n, 0)} examinadas · ${SITUACAO[v.situacao] ?? ""}`] as [string, string]] : [])]);
         selecionar.current?.({ nivel: f.layer.id === "vig-grade" ? "hexagono" : "bairro", id, nome });
       });
       setPronto(true);

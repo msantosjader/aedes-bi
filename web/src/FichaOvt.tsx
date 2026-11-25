@@ -5,7 +5,7 @@ type CicloOvt = { id: number; ano: number; ciclo: number; data_coleta: string | 
 type Ficha = { codigo: string; ativa: boolean; endereco: string | null; numero: string | null; quarteirao: string | null; bairro: string; distrito: string; ciclos: CicloOvt[] };
 
 const ESTADO: Record<string, string> = {
-  lida: "Lida", recuperada_com_contagem: "Recuperada, com contagem", recuperada_sem_contagem: "Recuperada, sem contagem",
+  lida: "Contada", recuperada_com_contagem: "Recuperada, com contagem", recuperada_sem_contagem: "Recuperada, sem contagem",
   sem_acesso: "Sem acesso", extraviada: "Extraviada", sem_informacao: "Sem informação", sem_palheta: "Sem palheta",
 };
 const JANELA = 12;
@@ -65,9 +65,9 @@ export default function FichaOvt({ codigo, cicloId, rotuloVoltar, onFechar }: { 
     {(endereco || f.quarteirao) && <small>{endereco}{endereco && f.quarteirao ? " · " : ""}{f.quarteirao ? `QT ${f.quarteirao}` : ""}</small>}
     {!f.ativa && <p class="aviso-cobertura">Esta OVT está inativa no cadastro.</p>}
     <dl class="ficha-resumo">
-      <div><dt>Média por leitura</dt><dd>{r.media === null ? "—" : `${fx(r.media)} ovos`}</dd></div>
-      <div><dt>Positiva</dt><dd>{r.positivas} de {r.lidas} leituras</dd></div>
-      <div><dt>Última leitura</dt><dd>{r.ultima ? `${num(r.ultima.ovos, 0)} ovos (${nomeCiclo(r.ultima)})` : "—"}</dd></div>
+      <div><dt>Média por contagem</dt><dd>{r.media === null ? "—" : `${fx(r.media)} ovos`}</dd></div>
+      <div><dt>Positiva</dt><dd>{r.positivas} de {r.lidas} contagens</dd></div>
+      <div><dt>Última contagem</dt><dd>{r.ultima ? `${num(r.ultima.ovos, 0)} ovos (${nomeCiclo(r.ultima)})` : "—"}</dd></div>
       <div><dt>Acima do bairro</dt><dd>{r.comparaveis ? `${r.acima} de ${r.comparaveis} ciclos` : "—"}</dd></div>
     </dl>
     <h3>Ovos nos últimos {r.ultimos.length} ciclos</h3>
@@ -80,7 +80,7 @@ export default function FichaOvt({ codigo, cicloId, rotuloVoltar, onFechar }: { 
     </div>
     <div class="ficha-numeros" aria-hidden="true">{r.ultimos.map((c) => <span key={c.id}>{c.ciclo}</span>)}</div>
     <div class="ficha-anos" aria-hidden="true">{[...new Set(r.ultimos.map((c) => c.ano))].map((a) => <span key={a} style={{ flexGrow: r.ultimos.filter((c) => c.ano === a).length }}>{a}</span>)}</div>
-    <ul class="ficha-legenda"><li><i class="lida" />Lida</li><li><i class="rec" />Recuperada</li><li><i class="sem" />Sem leitura</li><li><i class="media" />Média do bairro</li></ul>
+    <ul class="ficha-legenda"><li><i class="lida" />Contada</li><li><i class="rec" />Recuperada</li><li><i class="sem" />Sem contagem</li><li><i class="media" />Média do bairro</li></ul>
     {(r.recuperadas + r.semAcesso + r.extraviadas > 0) && <small>{[r.recuperadas ? `${r.recuperadas} ${r.recuperadas === 1 ? "recuperada" : "recuperadas"}` : "", r.semAcesso ? `${r.semAcesso} sem acesso` : "", r.extraviadas ? `${r.extraviadas} ${r.extraviadas === 1 ? "extraviada" : "extraviadas"}` : ""].filter(Boolean).join(" · ")}. Recuperadas ficam fora da média.</small>}
     <details class="tabela-alt"><summary>Ver todos os {f.ciclos.length} ciclos</summary><div class="rolavel" tabIndex={0} role="region" aria-label={`Ciclos de ${f.codigo}`}><table><caption class="sr-only">Histórico de {f.codigo} por ciclo</caption>
       <thead><tr><th scope="col">Ciclo</th><th scope="col">Coleta</th><th scope="col">Situação</th><th scope="col" class="n">Ovos</th><th scope="col" class="n">Bairro</th></tr></thead>

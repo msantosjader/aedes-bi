@@ -133,7 +133,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
     const linha = (tag: string, texto: string) => { const x = document.createElement(tag); x.textContent = texto; el.append(x); };
     if (f.source === "ovt") {
       linha("strong", `Ovitrampa ${p.id}`);
-      linha("div", p.situacao ? SITUACAO[p.situacao] ?? p.situacao : "Sem leitura");
+      linha("div", p.situacao ? SITUACAO[p.situacao] ?? p.situacao : "Sem contagem");
       linha("small", `${p.bairro} · ${p.distrito}`);
       if (p.ciclo) linha("small", `Último ciclo: ${p.ciclo} de ${p.ano}`);
     } else {
