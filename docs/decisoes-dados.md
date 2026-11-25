@@ -157,6 +157,7 @@ O mapa mostra **um único indicador**, a tendência a estocar água, em uma jane
 - O detalhe da área reproduz o calendário mensal da Compesa e informa há quantos dias a área está com ou sem água na data selecionada. Quando a sequência alcança um dia sem calendário, o painel diz "pelo menos".
 - A área só entra se tiver calendário em pelo menos 70% dos dias da janela.
 - Sequências são interrompidas por dias sem calendário conhecido.
+- A manchete do mapa mostra a **porcentagem dos imóveis** (economias) em áreas Intermitentes ou Críticas, e a contagem de áreas fica como apoio. Pouca água fica fora da soma porque recebe água todo dia. Em 25/11/2026 (7 dias), a contagem antiga dava 195 de 286 áreas, mas as áreas com água contínua são grandes, e o número de imóveis com dias sem água é 20,3%.
 - Os limites e a relação com criadouros são **hipóteses**. Devem ser validados com o índice das ovitrampas antes de virar indicador de risco.
 
 ## D14. Período único de 7, 15 ou 30 dias

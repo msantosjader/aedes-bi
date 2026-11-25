@@ -27,7 +27,7 @@ function Prioridades({ r }: { r: ResumoEdl }) {
     <ol tabIndex={0} aria-label="Bairros prioritários">{r.prioridades.map((p) => <li key={p.id} class={Number(p.ovt_perto) * 2 >= Number(p.ovt) ? "com-edl" : "sem-edl"}>
       <b>{p.nome}</b>
       <span class="dir"><b>{num(p.ovt_perto, 0)} de {num(p.ovt, 0)}</b><small>ovitrampas no raio · {num(p.edls, 0)} EDLs no bairro</small></span>
-      <small>{p.distrito} · {p.situacao === "sustentada" ? "▲▲ Elevação sustentada" : "▲ Alta neste ciclo"}</small>
+      <small>{p.distrito} · {p.situacao === "sustentada" ? "▲▲ Alta há 2 ciclos" : "▲ Alta neste ciclo"}</small>
     </li>)}</ol>
   </section>;
 }
@@ -84,6 +84,7 @@ function Proximidade({ raio }: { raio: number }) {
 
 /** Painel tático: onde a estratégia está, onde falta e o que ainda não se pode afirmar. */
 export default function Edls() {
+  const [aba, setAba] = useState<"cobertura" | "rede">("cobertura");
   const [r, setR] = useState<ResumoEdl | null>(null);
   const [erro, setErro] = useState("");
   const [raio, setRaio] = useRaioProximidade();
@@ -114,13 +115,15 @@ export default function Edls() {
         <p class="vig-sobre">Estações disseminadoras de larvicida em Recife · cadastro de 2026</p>
         <h1>{tituloEdl(r)}<AjudaLink /></h1><p class="vig-sub">{subtituloEdl(r)}</p>
       </div></header>
-      {avisos.map((a) => <p class="op-alerta" role="status" key={a}><i aria-hidden="true">!</i><span>{a}</span></p>)}
+      {avisos.map((a) => <p class="op-alerta" role="status" key={a}><i aria-hidden="true">!</i><span>{a}{a.includes("não têm posição") && pode("sistema_real") && <> <a href="#cadastro-edl/sem-posicao">Abrir os pontos sem posição →</a></>}</span></p>)}
+      <nav class="ovt-visoes" aria-label="Visões de EDLs">{([["cobertura", "Cobertura"], ["rede", "Rede"]] as const).map(([k, n]) => <button type="button" key={k} class={aba === k ? "ativa" : ""} aria-pressed={aba === k} onClick={() => setAba(k)}>{n}</button>)}</nav>
       <div class="kpi-grade">
         <Kpi principal rotulo="EDLs cadastradas" valor={r.edls} casas={0} n={r.pontos} nome_n="pontos" nota={`${fx(r.edls / r.area_km2)} por km² em Recife`} />
         <Kpi rotulo={`Ovitrampas a até ${num(r.raio, 0)} m de um ponto`} valor={pct(r.ovt_perto, r.ovt)} unidade="%" n={r.ovt} nome_n="ovitrampas" />
         <Kpi rotulo="Ovitrampas de bairros prioritários no raio" valor={pct(pertoPri, ovtPri)} unidade="%" n={ovtPri} nome_n="ovitrampas" nota={`${r.prioridades.length} bairros prioritários`} />
         <Kpi rotulo="Pontos com manutenção registrada" valor={registrados} casas={0} unidade={`de ${num(r.pontos, 0)}`} nota={r.manutencao.prazo_dias === null ? "Registrada quando a visita ocorre" : `${num(r.manutencao.atrasada ?? 0, 0)} acima do prazo de ${r.manutencao.prazo_dias} dias`} />
       </div>
+      {aba === "cobertura" ? <>
       <div class="vig-corpo">
         <div class="edl-mapa-coluna">
           <section class="cartao edl-raio" aria-label="Raio de proximidade">
@@ -133,7 +136,7 @@ export default function Edls() {
         <Prioridades r={r} />
       </div>
       <Proximidade raio={raioPedido} />
-      <div class="edl-tres"><Distritos r={r} /><div class="edl-lateral"><Expansao /><Categorias r={r} /></div></div>
+      </> : <div class="edl-tres"><Distritos r={r} /><div class="edl-lateral"><Expansao /><Categorias r={r} /></div></div>}
       <section class="cartao" aria-label="O que fazer"><h2>O que fazer com isso</h2><ul class="vig-lista">
         {pior && <li><b>Avaliar:</b> o alcance das EDLs em {pior.nome}, onde {num(pior.ovt_perto, 0)} de {num(pior.ovt, 0)} ovitrampas estão no raio de {num(r.raio, 0)} m.</li>}
         {r.manutencao.sem_registro > 0 && <li><b>Registrar:</b> as visitas de manutenção. Sem elas, não se sabe se a estação segue ativa.</li>}

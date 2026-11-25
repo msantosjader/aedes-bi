@@ -9,10 +9,10 @@ const base = () => ({
 });
 const com = (f) => { const r = base(); f(r); return r; };
 
-assert.equal(titulo(base()), "O IDO caiu 15,1% no ciclo 12 de 2026, mas 3 bairros seguem em elevação sustentada.");
-assert.equal(titulo(com((r) => { r.municipio.variacao_pct = 20; })), "O IDO subiu 20,0% no ciclo 12 de 2026, e 3 bairros seguem em elevação sustentada.");
-assert.equal(titulo(com((r) => { r.municipio.variacao_pct = 4; r.contagem.sustentada = 0; })), "O IDO ficou próximo do ciclo anterior no ciclo 12 de 2026, sem bairro em elevação sustentada.");
-assert.equal(titulo(com((r) => { r.contagem.sustentada = 1; })), "O IDO caiu 15,1% no ciclo 12 de 2026, mas 1 bairro segue em elevação sustentada.");
+assert.equal(titulo(base()), "O IDO caiu 15,1% no ciclo 12 de 2026, mas 3 bairros estão acima da própria média há 2 ciclos.");
+assert.equal(titulo(com((r) => { r.municipio.variacao_pct = 20; })), "O IDO subiu 20,0% no ciclo 12 de 2026, e 3 bairros estão acima da própria média há 2 ciclos.");
+assert.equal(titulo(com((r) => { r.municipio.variacao_pct = 4; r.contagem.sustentada = 0; })), "O IDO ficou próximo do ciclo anterior no ciclo 12 de 2026, sem bairro acima da própria média há 2 ciclos.");
+assert.equal(titulo(com((r) => { r.contagem.sustentada = 1; })), "O IDO caiu 15,1% no ciclo 12 de 2026, mas 1 bairro está acima da própria média há 2 ciclos.");
 assert.match(titulo(com((r) => { r.municipio.variacao_pct = null; })), /^O IDO foi de 189,7/);
 assert.match(titulo(com((r) => { r.municipio.ido = null; })), /não tem palhetas/);
 assert.equal(subtitulo(base()), "Cajueiro, Fundão e Encruzilhada são a prioridade de inspeção neste ciclo. Outros 12 bairros subiram neste ciclo e pedem acompanhamento.");
@@ -39,7 +39,7 @@ assert.match(tituloCalor("ido", "IDO", q, [{ nome: "A", valores: [10], n: [10] }
 assert.match(tituloCalor("ido", "IDO", q, [{ nome: "A", valores: [400], n: [10] }, { nome: "B", valores: [400], n: [10] }]), /A e B empatam com 1 ciclo/);
 assert.equal(tituloCalor("cobertura", "Cobertura", [70, 80, 90, 97], [{ nome: "A", valores: [60, 95], n: [5, 5] }]), "A ficou abaixo de 80% de cobertura em 1 de 2 ciclos.");
 assert.equal(tituloCalor("ipo", "IPO", [70, 80, 90, 97], [{ nome: "A", valores: [85, 100], n: [5, 5] }]), "A ficou abaixo de 90% de IPO em 1 de 2 ciclos.");
-assert.equal(avisoCoberturaDistrito("DS IV", 4, 12), "Só 4 dos 12 bairros do DS IV têm leitura neste ciclo. O valor do distrito representa apenas esses bairros.");
+assert.equal(avisoCoberturaDistrito("DS IV", 4, 12), "Só 4 dos 12 bairros do DS IV têm contagem neste ciclo. O valor do distrito representa apenas esses bairros.");
 assert.equal(avisoCoberturaDistrito("DS I", 11, 11), null);
 assert.match(avisoCoberturaDistrito("DS X", 0, 3), /Nenhum dos 3/);
 assert.equal(tituloLeituras([{ ano: 2026, ciclo: 1, palhetas: 100, examinadas: 90 }, { ano: 2026, ciclo: 2, palhetas: 100, examinadas: 80 }]), "O ciclo 2 de 2026 teve a maior perda de amostra: 20,0% das palhetas ficaram fora do cálculo.");

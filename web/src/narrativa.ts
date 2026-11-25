@@ -33,9 +33,9 @@ export function titulo(r: ResumoVigilancia) {
     : p <= -LIMITE ? `O IDO caiu ${n1(-p)}% ${quando}`
     : `O IDO ficou próximo do ciclo anterior ${quando}`;
   if (semHistorico(r)) return `${parte}, ainda sem histórico para classificar os bairros.`;
-  if (!s) return `${parte}, sem bairro em elevação sustentada.`;
-  const verbo = s === 1 ? "segue" : "seguem";
-  return `${parte}, ${p !== null && p <= -LIMITE ? "mas" : "e"} ${bairros(s)} ${verbo} em elevação sustentada.`;
+  if (!s) return `${parte}, sem bairro acima da própria média há 2 ciclos.`;
+  const verbo = s === 1 ? "está" : "estão";
+  return `${parte}, ${p !== null && p <= -LIMITE ? "mas" : "e"} ${bairros(s)} ${verbo} acima da própria média há 2 ciclos.`;
 }
 
 export function subtitulo(r: ResumoVigilancia) {
@@ -56,11 +56,11 @@ export function ressalvas(r: ResumoVigilancia, hoje: string) {
       .filter(([v]) => Number(v) > 0).map(([v, t]) => `${inteiro(Number(v))} ${t}`);
     saida.push(`${inteiro(fora)} de ${inteiro(m.palhetas)} palhetas ficaram fora do cálculo: ${lista(partes)}.`);
   }
-  if (r.cobertura_anterior !== null && Number(r.cobertura_anterior) - Number(m.cobertura) >= 3) saida.push(`A cobertura caiu de ${n1(Number(r.cobertura_anterior))}% para ${n1(Number(m.cobertura))}%. Parte da queda do IDO pode refletir quais armadilhas foram lidas.`);
+  if (r.cobertura_anterior !== null && Number(r.cobertura_anterior) - Number(m.cobertura) >= 3) saida.push(`A cobertura caiu de ${n1(Number(r.cobertura_anterior))}% para ${n1(Number(m.cobertura))}%. Parte da queda do IDO pode refletir quais armadilhas foram contadas.`);
   if (r.contagem.amostra_baixa) saida.push(`${bairros(r.contagem.amostra_baixa)} ${r.contagem.amostra_baixa === 1 ? "não foi classificado" : "não foram classificados"}, por ter menos de 10 palhetas ou histórico curto.`);
   if (r.contagem.sem_armadilha) saida.push(`${bairros(r.contagem.sem_armadilha)} não ${r.contagem.sem_armadilha === 1 ? "tem" : "têm"} ovitrampa. Ausência de dado não significa ausência de mosquito.`);
   const dias = Math.round((Date.parse(`${hoje}T00:00:00Z`) - Date.parse(`${r.ciclo.coleta.slice(0, 10)}T00:00:00Z`)) / 86400000);
-  if (r.ciclo.id === r.ultimo_ciclo && dias > 45) saida.push(`Este é o último ciclo com leituras. A coleta prevista foi em ${dataBR(r.ciclo.coleta)}, há ${inteiro(dias)} dias.`);
+  if (r.ciclo.id === r.ultimo_ciclo && dias > 45) saida.push(`Este é o último ciclo com contagens. A coleta prevista foi em ${dataBR(r.ciclo.coleta)}, há ${inteiro(dias)} dias.`);
   return saida;
 }
 
@@ -86,7 +86,7 @@ export function tituloCalor(ind: "ido" | "idv" | "ipo" | "cobertura", nomeInd: s
 /** Bairro sem leitura não entra na média do distrito, então o recorte precisa ficar visível. */
 export function avisoCoberturaDistrito(nome: string, comLeitura: number, total: number) {
   if (!total || comLeitura >= total) return null;
-  return comLeitura ? `Só ${inteiro(comLeitura)} dos ${inteiro(total)} bairros do ${nome} têm leitura neste ciclo. O valor do distrito representa apenas esses bairros.` : `Nenhum dos ${inteiro(total)} bairros do ${nome} tem leitura neste ciclo.`;
+  return comLeitura ? `Só ${inteiro(comLeitura)} dos ${inteiro(total)} bairros do ${nome} têm contagem neste ciclo. O valor do distrito representa apenas esses bairros.` : `Nenhum dos ${inteiro(total)} bairros do ${nome} tem contagem neste ciclo.`;
 }
 
 export type UnidadeOvt = { id: string; nome: string; valor: number | null; n: number };
@@ -116,8 +116,8 @@ export type ResumoOperacao = {
   sem_dados: { id: number; ano: number; numero: number; coleta: string }[];
 };
 export const ETAPAS = [
-  ["d_coleta_apoio", "Coleta até o apoio"], ["d_apoio_laboratorio", "Apoio até o laboratório"], ["d_laboratorio_leitura", "Laboratório até a leitura"],
-  ["d_leitura_digitacao", "Leitura até a digitação"], ["d_digitacao_envio", "Digitação até o envio ao distrito"],
+  ["d_coleta_apoio", "Coleta até o apoio"], ["d_apoio_laboratorio", "Apoio até o laboratório"], ["d_laboratorio_leitura", "Laboratório até a contagem"],
+  ["d_leitura_digitacao", "Contagem até a digitação"], ["d_digitacao_envio", "Digitação até o envio ao distrito"],
 ] as const;
 
 const dias = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} ${v === 1 ? "dia" : "dias"}`;
@@ -136,7 +136,7 @@ export function tituloOperacao(r: ResumoOperacao) {
   const fluxoTotal = (m.d_coleta_envio ?? m.d_coleta_leitura) as number;
   const e = etapaMaisLenta(m);
   if (e) return `${e.nome} é o maior gargalo do ${c}: mediana de ${dias(e.v)} em um fluxo de ${dias(fluxoTotal)}.`;
-  return `O ${c} levou ${dias(fluxoTotal)} da coleta ${m.d_coleta_envio !== null ? "ao envio ao distrito" : "à leitura"}, em mediana.`;
+  return `O ${c} levou ${dias(fluxoTotal)} da coleta ${m.d_coleta_envio !== null ? "ao envio ao distrito" : "à contagem"}, em mediana.`;
 }
 
 export function subtituloOperacao(r: ResumoOperacao) {
@@ -159,7 +159,7 @@ export function pendenciasOperacao(r: ResumoOperacao) {
   const m = r.municipio, saida: string[] = [];
   if (r.sem_dados.length) {
     const a = r.sem_dados[0], b = r.sem_dados[r.sem_dados.length - 1];
-    saida.push(r.sem_dados.length === 1 ? `O ciclo ${a.numero} de ${a.ano} já passou da coleta prevista e não tem leituras no sistema.` : `${r.sem_dados.length} ciclos já passaram da coleta prevista e não têm leituras no sistema: do ciclo ${a.numero} ao ${b.numero} de ${b.ano}.`);
+    saida.push(r.sem_dados.length === 1 ? `O ciclo ${a.numero} de ${a.ano} já passou da coleta prevista e não tem contagens no sistema.` : `${r.sem_dados.length} ciclos já passaram da coleta prevista e não têm contagens no sistema: do ciclo ${a.numero} ao ${b.numero} de ${b.ano}.`);
   }
   if (m.envio === 0 && m.leitura > 0) saida.push("Este ciclo não tem data de envio ao distrito. Isso indica falta de registro, e não que o envio não ocorreu.");
   if (m.fora_de_ordem) saida.push(`${inteiro(m.fora_de_ordem)} palhetas têm datas fora de ordem e ficam fora do intervalo afetado.`);
@@ -231,6 +231,6 @@ export function subtituloEdl(r: ResumoEdl) {
 export function avisosEdl(r: ResumoEdl) {
   const saida: string[] = [];
   if (r.manutencao.sem_registro === r.pontos) saida.push("Nenhuma visita de manutenção foi registrada nos dados oficiais. O painel ainda não pode dizer quando cada local foi visitado.");
-  if (r.sem_posicao) saida.push(`${inteiro(r.sem_posicao)} pontos não têm posição e ficam fora do mapa e da distância às ovitrampas.`);
+  if (r.sem_posicao) saida.push(`${inteiro(r.sem_posicao)} pontos não têm posição e ficam fora do mapa e da distância às ovitrampas. Corrija no Cadastro.`);
   return saida;
 }

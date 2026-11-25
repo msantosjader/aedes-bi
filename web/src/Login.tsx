@@ -3,7 +3,7 @@ import { entrarComCodigo, entrarComToken, escolherPerfil, pedirAcesso, type Sess
 
 const DESCRICAO: Record<string, string> = {
   administrador: "Vê todas as áreas, inclusive a administração.",
-  gestor: "Abre e fecha ciclos, confere leituras e define prazos.",
+  gestor: "Abre e fecha ciclos, confere contagens e define prazos.",
   analista: "Acompanha toda a cidade e digita as fichas em papel.",
   supervisor: "Acompanha o campo e resolve pendências.",
   apoio: "Digita fichas e recebe palhetas no ponto de apoio.",

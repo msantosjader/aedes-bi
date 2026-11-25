@@ -159,7 +159,7 @@ function MapaOcorrencias(props: PropsMapa) {
 export default function Ocorrencias({ cicloId }: { cicloId: number }) {
   const { visual } = useVisual();
   const [expandida] = useExpandida();
-  const [janela, setJanela] = useState<6 | 12 | 24>(12), [minimo, setMinimo] = useState(3), [tipos, setTipos] = useState<Tipo[]>(TODOS_TIPOS), [ordem, setOrdem] = useState<"total" | Tipo>("total");
+  const [janela, setJanela] = useState<6 | 12 | 24>(6), [minimo, setMinimo] = useState(3), [tipos, setTipos] = useState<Tipo[]>(TODOS_TIPOS), [ordem, setOrdem] = useState<"total" | Tipo>("total");
   const [ds, setDs] = useState(""), [bairro, setBairro] = useState(""), [sel, setSel] = useState<number | null>(null), [limite, setLimite] = useState(PASSO_LISTA);
   const [d, setD] = useState<RespostaOcorrencias | null>(null), [erro, setErro] = useState("");
   const geral = () => { setDs(""); setBairro(""); setSel(null); };
@@ -211,7 +211,7 @@ export default function Ocorrencias({ cicloId }: { cicloId: number }) {
         {contexto}
         <div class="oc-lista-cab"><h2>{ordemAtiva === "total" ? "Mais reincidentes primeiro" : `Mais casos de ${minusculo(NOME[ordemAtiva])} primeiro`}</h2><label class="op-filtro">Ordenar por<select value={ordemAtiva} onChange={(e) => setOrdem((e.target as HTMLSelectElement).value as "total" | Tipo)}><option value="total">Total de ocorrências</option>{TIPOS.filter((t) => tipos.includes(t[0]) && d.por_tipo[t[0]]).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label></div>
         {d.ciclos.length > 0 && <p class="oc-eixo" aria-label={`Cada quadrado é um ciclo. Da esquerda para a direita, do ciclo ${d.ciclos[0].numero} de ${d.ciclos[0].ano} ao ciclo ${d.ciclos[d.ciclos.length - 1].numero} de ${d.ciclos[d.ciclos.length - 1].ano}, o mais recente.`}><span>Ciclo {d.ciclos[0].numero}/{String(d.ciclos[0].ano).slice(2)}<small>mais antigo</small></span><i aria-hidden="true" /><span class="fim">Ciclo {d.ciclos[d.ciclos.length - 1].numero}/{String(d.ciclos[d.ciclos.length - 1].ano).slice(2)}<small>mais recente</small></span></p>}
-        <p class="oc-legenda">{TIPOS.filter((t) => tipos.includes(t[0]) && d.por_tipo[t[0]]).map(([k, n, c]) => <span key={k}><i style={{ background: c }} />{n}</span>)}</p>
+        <p class="oc-legenda">{TIPOS.filter((t) => tipos.includes(t[0]) && d.por_tipo[t[0]]).map(([k, n, c]) => <span key={k}><i style={{ background: c }} />{n}</span>)}<span><i class="oc-sem-ocorrencia" />Sem ocorrência</span></p>
         {!pontos.length ? <p class="vazio oc-sem">{bairro ? `${bairro} não tem OVT com ${minimo} ou mais ocorrências.` : "Nenhuma OVT com esses filtros."}</p> : <ol>{pontos.slice(0, Math.max(limite, sel === null ? 0 : pontos.findIndex((p) => p.id === sel) + 1)).map((p) => { const h = new Map(p.historico.map((x) => [x.ciclo_id, x.tipo])); return <li key={p.id} id={`oc-${p.id}`} class={sel === p.id ? "selecionado" : ""}><button type="button" aria-pressed={sel === p.id} onClick={() => focarPonto(p.id)}>
           <span class="oc-nome"><b>{p.codigo}</b><small>{endereco(p)}</small><small>{p.bairro ?? "Sem bairro"} · {p.ds ?? "—"}{p.quarteirao ? ` · QT ${p.quarteirao}` : ""}</small><small class="oc-detalhe">{detalhe(p)}</small></span>
           <strong aria-label={`${p.total} ocorrências: ${detalhe(p).replace(/ · /g, ", ")}`}>{p.total}</strong>
@@ -229,6 +229,6 @@ export default function Ocorrencias({ cicloId }: { cicloId: number }) {
         </button></li>)}</ol>
       </section>}
     </div>
-    <p class="fonte">Fonte: planilhas da GEVACZ. Ocorrência é a palheta sem leitura válida no ciclo pelos motivos marcados. Repetição indica dificuldade de coleta, não maior infestação. {pode("exportar") ? "Uso interno: contém endereços." : "Número do imóvel oculto e posição aproximada."}</p>
+    <p class="fonte">Fonte: planilhas da GEVACZ. Ocorrência é a palheta sem contagem válida no ciclo pelos motivos marcados. Repetição indica dificuldade de coleta, não maior infestação. {pode("exportar") ? "Uso interno: contém endereços." : "Número do imóvel oculto e posição aproximada."}</p>
   </>;
 }

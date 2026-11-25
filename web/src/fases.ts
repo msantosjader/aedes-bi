@@ -1,0 +1,4 @@
+/** Fases da palheta no ciclo aberto: chave, nome e cor. */
+export const FASES: [string, string, string][] = [["a_visitar", "A visitar", "#c4ccd6"], ["visitada", "Visitada", "#8fc1ee"], ["apoio", "No ponto de apoio", "#3f8fd6"], ["laboratorio", "No laboratório", "#125a9e"], ["lida", "Contada", "#0d8a65"], ["fechado", "Fechado", "#f0a468"], ["recusado", "Recusado", "#d9701f"], ["ovt_seca", "OVT seca", "#b9a13a"], ["ovt_extraviada", "OVT extraviada", "#b13f0c"], ["palheta_extraviada", "Palheta extraviada", "#7a2b08"], ["recuperada", "Recuperada, para contagem", "#6d4bb0"], ["substituida", "Substituída, sem contagem", "#a99bd0"]];
+/** Fases em que a palheta não terá contagem neste ciclo. */
+export const PERDAS = ["fechado", "recusado", "ovt_seca", "ovt_extraviada", "palheta_extraviada", "recuperada", "substituida"];

@@ -5,7 +5,6 @@ import { api, enviar, num } from "./api";
 import BarraCiclo from "./BarraCiclo";
 import { useCiclo, useExpandida, useRaioProximidade, useVisual } from "./estado";
 import ComparacaoRecuperadas from "./ComparacaoRecuperadas";
-import ContextoJanelas from "./ContextoJanelas";
 import GuiaIndicadores from "./GuiaIndicadores";
 import GraficoLinhas from "./GraficoLinhas";
 import { carregarNomesHexagono, nomeHexagono } from "./hexagonos";
@@ -157,7 +156,7 @@ export default function Ovitrampas() {
   useEffect(() => { let vivo = true; api<{ ovt_incluir_recuperadas: boolean; editavel: boolean }>("/api/v1/configuracoes").then((x) => { if (vivo) { setRecuperadas(x.ovt_incluir_recuperadas); setPodeSalvar(x.editavel && pode("config")); } }).catch(() => {}); return () => { vivo = false; }; }, []);
   const mudarRecuperadas = (v: boolean) => { setRecuperadas(v); setErroPreferencia(""); if (podeSalvar) enviar("/api/v1/configuracoes/ovt-recuperadas", "PUT", { incluir: v }).catch(() => setErroPreferencia("Não foi possível salvar esta preferência.")); };
   const [cenario, setCenario] = useState<PontoSerie[]>([]);
-  const [visao, setVisao] = useState<"indicadores" | "ocorrencias">("indicadores"), [temDemo, setTemDemo] = useState(false);
+  const [visao, setVisao] = useState<"mapa" | "ranking" | "porciclo" | "ocorrencias">("mapa"), [temDemo, setTemDemo] = useState(false);
   useEffect(() => { let vivo = true; fetch("/api/v1/demo/estado").then((x) => { if (vivo) setTemDemo(x.ok); }).catch(() => { if (vivo) setTemDemo(false); }); return () => { vivo = false; }; }, []);
   useEffect(() => { if (!recuperadas) return; let vivo = true; api<PontoSerie[]>("/api/v1/ovitrampas/serie?recuperadas=1").then((x) => { if (vivo) setCenario(x); }).catch(() => { if (vivo) setCenario([]); }); return () => { vivo = false; }; }, [recuperadas]);
   const { visual, distrito: distritoAberto, setDistrito } = useVisual();
@@ -179,7 +178,6 @@ export default function Ovitrampas() {
   const escolher = (u: UnidadeSelecionada) => { setOvt(null); setSel(u); if (u.nivel === "distrito" && visual === "distritos") setDistrito({ id: u.id, nome: u.nome }); };
   const limparSel = () => setSel(distrito ? { nivel: "distrito", id: distrito.id, nome: distrito.nome } : RECIFE);
   const voltarDetalhe = () => { if (sel.nivel === "distrito") { setSel(RECIFE); setDistrito(null); } else limparSel(); };
-  const verNoMapa = () => document.querySelector(".ovt-corpo")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   return (
     <>
     <BarraCiclo ciclo={r.ciclo} ciclos={r.ciclos} onMudar={setCicloId} />
@@ -187,17 +185,18 @@ export default function Ovitrampas() {
       <header class="vig-topo ovt-topo">
         <div><p class="vig-sobre">Recife · {num(noCenario ? Number(noCenario.n) : r.municipio.examinadas, 0)} de {num(r.municipio.palhetas, 0)} palhetas examinadas{noCenario && Number(r.municipio.recuperadas_com_contagem) > 0 ? ` (${num(r.municipio.recuperadas_com_contagem, 0)} recuperadas)` : ""}</p><h1>Ovitrampas por território<AjudaLink /></h1>
         </div>
-        {visao === "indicadores" && <div class="ovt-controles">
+        {visao !== "ocorrencias" && <div class="ovt-controles">
           <div class="janelas" role="group" aria-label="Indicador">{LISTA.map((k) => <button key={k} class={k === indicador ? "ativo" : ""} aria-pressed={k === indicador} title={INDICADORES[k].explica} onClick={() => setIndicador(k)}>{INDICADORES[k].nome}</button>)}</div><Dica termo={indicador} />
-          <div class="ovt-rec-grupo" role="group" aria-label="Palhetas recuperadas"><label class="check-recuperadas"><input type="checkbox" checked={recuperadas} onChange={(e) => mudarRecuperadas((e.target as HTMLInputElement).checked)} />Incluir recuperadas</label><Dica termo="recuperada" />
-          <button type="button" class="ovt-comparar" title="Comparar os ciclos com e sem palhetas recuperadas" aria-label="Comparar ciclos com e sem recuperadas" onClick={() => setComparando(true)}>Comparar ciclos</button></div>
+          <details class="ovt-opcoes"><summary>Opções</summary><div class="ovt-rec-grupo" role="group" aria-label="Palhetas recuperadas"><label class="check-recuperadas"><input type="checkbox" checked={recuperadas} onChange={(e) => mudarRecuperadas((e.target as HTMLInputElement).checked)} />Incluir recuperadas</label><Dica termo="recuperada" />
+          <button type="button" class="ovt-comparar" title="Comparar os ciclos com e sem palhetas recuperadas" aria-label="Comparar ciclos com e sem recuperadas" onClick={() => setComparando(true)}>Comparar ciclos</button></div></details>
         </div>}
       </header>
-      {temDemo && pode("ocorrencias") && <nav class="ovt-visoes" aria-label="Visões de ovitrampas">{([["indicadores", "Indicadores"], ["ocorrencias", "Ocorrências"]] as const).map(([k, n]) => <button type="button" key={k} class={visao === k ? "ativa" : ""} aria-pressed={visao === k} onClick={() => setVisao(k)}>{n}</button>)}</nav>}
-      {temDemo && pode("ocorrencias") && visao === "ocorrencias" ? <Ocorrencias cicloId={r.ciclo.id} /> : <>
-      <GuiaIndicadores ciclo={r.ciclo} recuperadasContadas={noCenario ? Number(r.municipio.recuperadas_com_contagem) : null} m={noCenario ? { palhetas: Number(noCenario.palhetas), examinadas: Number(noCenario.n), positivas: Number(noCenario.positivas), ovos: Number(noCenario.ovos), ipo: noCenario.ipo, ido: noCenario.ido, idv: noCenario.idv, cobertura: Number(noCenario.cobertura) } : r.municipio} />
-      {erroPreferencia && <p class="alerta" role="alert">{erroPreferencia}</p>}
+      <nav class="ovt-visoes" aria-label="Visões de ovitrampas">{([["mapa", "Mapa"], ["ranking", "Ranking"], ["porciclo", "Por ciclo"], ...(temDemo && pode("ocorrencias") ? [["ocorrencias", "Ocorrências"]] : [])] as [typeof visao, string][]).map(([k, n]) => <button type="button" key={k} class={visao === k ? "ativa" : ""} aria-pressed={visao === k} onClick={() => setVisao(k)}>{n}</button>)}</nav>
       {comparando && <ComparacaoRecuperadas unidade={sel} indicador={indicador} cicloId={r.ciclo.id} onFechar={() => setComparando(false)} />}
+      {erroPreferencia && <p class="alerta" role="alert">{erroPreferencia}</p>}
+      {visao === "ocorrencias" ? <Ocorrencias cicloId={r.ciclo.id} /> : visao === "ranking" ? <Ranking recuperadas={recuperadas} indicador={indicador} ciclo={r.ciclo} nivel={nivelRanking} distrito={distrito} recife={recife} sel={sel} onEscolher={(u) => { escolher(u); setVisao("mapa"); }} />
+      : visao === "porciclo" ? <MapaCalor recuperadas={recuperadas} indicador={indicador} cicloId={r.ciclo.id} distrito={distrito} naMalha={visual === "hexagonos"} /> : <>
+      <GuiaIndicadores ciclo={r.ciclo} recuperadasContadas={noCenario ? Number(r.municipio.recuperadas_com_contagem) : null} m={noCenario ? { palhetas: Number(noCenario.palhetas), examinadas: Number(noCenario.n), positivas: Number(noCenario.positivas), ovos: Number(noCenario.ovos), ipo: noCenario.ipo, ido: noCenario.ido, idv: noCenario.idv, cobertura: Number(noCenario.cobertura) } : r.municipio} />
       {indicador === "ipo" && <p class="aviso-cobertura">O IPO é oficial, mas está saturado em Recife: 84% das unidades têm 100%. Para priorizar territórios, use o IDO.</p>}
       <div class={`vig-corpo ovt-corpo${expandida ? " expandida" : ""}`}>
         <MapaOvt recuperadas={recuperadas} raioAcao={raioAcao} comPontos={pode("pontos")} cicloId={r.ciclo.id} indicador={indicador} titulo={`${ind.nome}: ${ind.explica}`} foco={sel.nivel === "bairro" || sel.nivel === "hexagono" ? { id: sel.id, nivel: sel.nivel } : null} onLimparFoco={limparSel} onSelecionar={escolher} pontoFoco={ovt} onPonto={setOvt} comExpandir />
@@ -206,14 +205,11 @@ export default function Ovitrampas() {
           {ovt ? <FichaOvt key={ovt} codigo={ovt} cicloId={r.ciclo.id} rotuloVoltar={sel.nome} onFechar={() => setOvt(null)} /> : <div class="ovt-detalhe">
             {sel.nivel !== "municipio" && <button type="button" class="vig-voltar" onClick={voltarDetalhe}>‹ {distrito && sel.nivel !== "distrito" ? `Voltar para ${distrito.nome}` : "Voltar para Recife"}</button>}
             <SerieUnidade recuperadas={recuperadas} unidade={sel} indicador={indicador} cicloId={r.ciclo.id} />
-            <ContextoJanelas instalacao={r.ciclo.instalacao} coleta={r.ciclo.coleta} unidade={sel} />
           </div>}
         </div>
       </div>
-      <Ranking recuperadas={recuperadas} indicador={indicador} ciclo={r.ciclo} nivel={nivelRanking} distrito={distrito} recife={recife} sel={sel} onEscolher={(u) => { escolher(u); verNoMapa(); }} />
-      <MapaCalor recuperadas={recuperadas} indicador={indicador} cicloId={r.ciclo.id} distrito={distrito} naMalha={visual === "hexagonos"} />
-      <p class="fonte">Fonte: planilhas da GEVACZ · ciclo na versão {r.ciclo.versao} · cada nível recalcula o indicador a partir das palhetas, sem média de médias. Palhetas recuperadas ficam fora do cálculo.</p>
       </>}
+      <p class="fonte">Fonte: planilhas da GEVACZ · ciclo na versão {r.ciclo.versao} · cada nível recalcula o indicador a partir das palhetas, sem média de médias. Palhetas recuperadas ficam fora do cálculo.</p>
     </div>
     </>
   );

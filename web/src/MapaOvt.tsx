@@ -19,7 +19,7 @@ export type ValorOvt = { ido: number | null; idv: number | null; ipo: number | n
 export type ValoresOvt = Record<string, ValorOvt>;
 export type UnidadeSelecionada = { nivel: "municipio" | NivelOvt; id: number; nome: string };
 
-export const SITUACAO: Record<string, string> = { sustentada: "Elevação sustentada", atencao: "Alta neste ciclo", dentro_do_padrao: "Dentro do padrão", amostra_baixa: "Amostra baixa", sem_base: "Histórico curto" };
+export const SITUACAO: Record<string, string> = { sustentada: "Alta há 2 ciclos", atencao: "Alta neste ciclo", dentro_do_padrao: "Dentro do padrão", amostra_baixa: "Amostra baixa", sem_base: "Histórico curto" };
 const LIMITES: [[number, number], [number, number]] = [[-35.0167, -8.1551], [-34.859, -7.9292]];
 const CONSULTA = "municipios=2611606";
 const CAMADAS = ["vig-grade", "vig-distritos", "vig-bairros"];
@@ -113,7 +113,7 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
   function abrirPonto(m: MLMap, f: any) {
     const p = f.properties, c = f.geometry.coordinates as [number, number];
     const linhas: [string, string][] = f.source === "ovt" || f.source === "ovt-raio"
-      ? [["strong", `Ovitrampa ${p.id}`], ["div", p.situacao ? SITUACAO_PONTO[p.situacao] ?? p.situacao : "Sem leitura"], ["small", `${p.bairro} · ${p.distrito}`], ...(p.ciclo ? [["small", `Último ciclo: ${p.ciclo} de ${p.ano}`] as [string, string]] : []), ...(p.d_edl != null ? [["small", `EDL mais próxima: ${num(p.d_edl, 0)} m`] as [string, string]] : [])]
+      ? [["strong", `Ovitrampa ${p.id}`], ["div", p.situacao ? SITUACAO_PONTO[p.situacao] ?? p.situacao : "Sem contagem"], ["small", `${p.bairro} · ${p.distrito}`], ...(p.ciclo ? [["small", `Último ciclo: ${p.ciclo} de ${p.ano}`] as [string, string]] : []), ...(p.d_edl != null ? [["small", `EDL mais próxima: ${num(p.d_edl, 0)} m`] as [string, string]] : [])]
       : [["strong", "Estação disseminadora"], ["div", CATEGORIA[p.categoria] ?? p.categoria], ["small", `${p.bairro ?? "Bairro não identificado"} · ${p.distrito}`], ...(p.quantidade != null ? [["small", `${num(p.quantidade, 0)} EDLs de referência`] as [string, string]] : [])];
     if (pontosAtual.current.acao && raioAtual.current === undefined) linhas.push(["small", `Raio de ação: ${num(raioAcaoAtual.current, 0)} m`]);
     abrirPopup(m, c, linhas);
@@ -177,7 +177,7 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
         }
         const v = valoresAtual.current[String(f.id)], ind = INDICADORES[indicadorAtual.current], valor = v?.[indicadorAtual.current];
         const nome = f.layer.id === "vig-grade" ? nomeHexagono(id) : String(p.nome);
-        abrirPopup(m, e.lngLat, [["strong", nome], ["div", valor == null ? "Sem armadilha ou sem leitura" : `${ind.nome} ${num(valor)}${ind.sufixo}`], ...(v ? [["small", `n = ${num(v.n, 0)} examinadas · ${SITUACAO[v.situacao] ?? ""}`] as [string, string]] : [])]);
+        abrirPopup(m, e.lngLat, [["strong", nome], ["div", valor == null ? "Sem armadilha ou sem contagem" : `${ind.nome} ${num(valor)}${ind.sufixo}`], ...(v ? [["small", `n = ${num(v.n, 0)} examinadas · ${SITUACAO[v.situacao] ?? ""}`] as [string, string]] : [])]);
         selecionar.current?.({ nivel: f.layer.id === "vig-grade" ? "hexagono" : "bairro", id, nome });
       });
       setPronto(true);
@@ -306,7 +306,7 @@ export default function MapaOvt({ recuperadas = false, categoriaEdl = null, raio
       <div ref={alvo} class="mapa" role="application" aria-label={`Mapa de ${ind.nome}. Os valores estão no ranking e nas tabelas desta página.`} />
       {foco ? <button type="button" class="mapa-voltar" onClick={() => { fecharPopup(); onLimparFoco?.(); }}><span aria-hidden="true">‹</span> {distrito ? `Voltar para ${distrito.nome}` : "Todo o Recife"}</button> : distrito && <button type="button" class="mapa-voltar" aria-label="Voltar para todos os distritos" onClick={() => { onLimparFoco?.(); setDistrito(null); }}><span aria-hidden="true">‹</span> Todos os distritos <b>· {distrito.nome}</b></button>}
       {comExpandir && <BotaoExpandir />}
-      <div class="vig-legenda"><b>{ind.nome}</b><ul class="legenda-classes">{[...rotulosEscala(ind.escala, ind.sufixo)].reverse().map((c) => <li key={c.nome}><i style={{ background: c.cor }} />{c.nome}</li>)}{externo ? <li><i class="sem-dado" />{externo.rotuloHachura}</li> : <><li><i style={{ background: COR_SEM_DADO }} />sem armadilha ou leitura</li>{nivel !== "distrito" && <li><i class="sem-dado" />menos de {AMOSTRA_MINIMA} palhetas</li>}</>}</ul>{raio !== undefined && pontos.ovt && pontos.edl && <span class="forma-legenda"><span><i class="forma-ovt" />ovitrampa até {num(raio, 0)} m</span><span><i class="forma-ovt vazada" />ovitrampa mais distante</span></span>}{comPontos && pontos.edl && <LegendaEdl />}<small>Quebras naturais, classes fixas</small></div>
+      <div class="vig-legenda"><b>{ind.nome}</b><ul class="legenda-classes">{[...rotulosEscala(ind.escala, ind.sufixo)].reverse().map((c) => <li key={c.nome}><i style={{ background: c.cor }} />{c.nome}</li>)}{externo ? <li><i class="sem-dado" />{externo.rotuloHachura}</li> : <><li><i style={{ background: COR_SEM_DADO }} />sem armadilha ou contagem</li>{nivel !== "distrito" && <li><i class="sem-dado" />menos de {AMOSTRA_MINIMA} palhetas</li>}</>}</ul>{raio !== undefined && pontos.ovt && pontos.edl && <span class="forma-legenda"><span><i class="forma-ovt" />ovitrampa até {num(raio, 0)} m</span><span><i class="forma-ovt vazada" />ovitrampa mais distante</span></span>}{comPontos && pontos.edl && <LegendaEdl />}<small>Quebras naturais, classes fixas</small></div>
     </div>
   </section>;
 }
