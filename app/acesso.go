@@ -255,6 +255,8 @@ func permiteEvento(s *sessaoAtual, tipo, etapa string) bool {
 		return permitido(s, []string{"laboratorio"})
 	case "devolucao", "conferencia":
 		return permitido(s, []string{"conferencia"})
+	case "endereco":
+		return permitido(s, []string{"pendencias"})
 	}
 	return false
 }

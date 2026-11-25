@@ -104,6 +104,10 @@ func validarEvento(e eventoDemo, agora time.Time) error {
 			return err
 		}
 	case "conferencia":
+	case "endereco":
+		if d, _ := e.Dados["decisao"].(string); d != "atualizado" && d != "descartado" {
+			return errors.New("decisão sobre o endereço inválida")
+		}
 	case "devolucao":
 		m, _ := e.Dados["motivo"].(string)
 		if strings.TrimSpace(m) == "" {
@@ -157,6 +161,7 @@ func (a *App) demoEstado(w http.ResponseWriter, r *http.Request) {
 	           count(p.id) FILTER (WHERE p.ovos IS NOT NULL) lidas,
 	           count(p.id) FILTER (WHERE p.completa) completas,
 	           count(p.id) FILTER (WHERE p.conflito) conflitos,
+	           count(p.id) FILTER (WHERE p.endereco_novo IS NOT NULL AND NOT EXISTS (SELECT 1 FROM demo.evento ee WHERE ee.palheta_id = p.id AND ee.tipo = 'endereco' AND ee.ocorrido_em >= p.visita_em)) enderecos,
 	           count(p.id) FILTER (WHERE p.devolucao IS NOT NULL) devolvidas,
 	           count(p.id) FILTER (WHERE p.ovos >= (SELECT v FROM lim) AND p.devolucao IS NULL AND vc.palheta_id IS NULL) atipicas_sem_conferir,
 	           COALESCE((SELECT row_to_json(t) FROM (SELECT * FROM demo.resultado s WHERE s.ciclo_id = c.id ORDER BY versao DESC LIMIT 1) t),
@@ -494,7 +499,8 @@ func (a *App) demoPalhetas(w http.ResponseWriter, r *http.Request) {
 		erro(w, 400, "ciclo inválido")
 		return
 	}
-	a.lista(w, r, `SELECT p.*, c.conferida_em, c.conferida_por, vr.agente_id agente_rota_id, vr.agente agente_rota FROM demo.v_palheta p LEFT JOIN demo.v_conferencia c ON c.palheta_id = p.id
+	a.lista(w, r, `SELECT p.*, c.conferida_em, c.conferida_por,
+	  EXISTS (SELECT 1 FROM demo.evento ee WHERE ee.palheta_id = p.id AND ee.tipo = 'endereco' AND ee.ocorrido_em >= p.visita_em) endereco_resolvido, vr.agente_id agente_rota_id, vr.agente agente_rota FROM demo.v_palheta p LEFT JOIN demo.v_conferencia c ON c.palheta_id = p.id
 	  LEFT JOIN demo.armadilha ar ON ar.codigo = p.codigo LEFT JOIN demo.v_rota vr ON vr.armadilha_id = ar.id WHERE p.ciclo_id = $1 AND `+filtroDS("p.ds", 2)+` ORDER BY p.ds, p.bairro, p.ordem`, id, limiteDistritos(sessaoDe(r)))
 }
 

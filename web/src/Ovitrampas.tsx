@@ -5,7 +5,6 @@ import { api, enviar, num } from "./api";
 import BarraCiclo from "./BarraCiclo";
 import { useCiclo, useExpandida, useRaioProximidade, useVisual } from "./estado";
 import ComparacaoRecuperadas from "./ComparacaoRecuperadas";
-import ContextoJanelas from "./ContextoJanelas";
 import GuiaIndicadores from "./GuiaIndicadores";
 import GraficoLinhas from "./GraficoLinhas";
 import { carregarNomesHexagono, nomeHexagono } from "./hexagonos";
@@ -206,7 +205,6 @@ export default function Ovitrampas() {
           {ovt ? <FichaOvt key={ovt} codigo={ovt} cicloId={r.ciclo.id} rotuloVoltar={sel.nome} onFechar={() => setOvt(null)} /> : <div class="ovt-detalhe">
             {sel.nivel !== "municipio" && <button type="button" class="vig-voltar" onClick={voltarDetalhe}>‹ {distrito && sel.nivel !== "distrito" ? `Voltar para ${distrito.nome}` : "Voltar para Recife"}</button>}
             <SerieUnidade recuperadas={recuperadas} unidade={sel} indicador={indicador} cicloId={r.ciclo.id} />
-            <ContextoJanelas instalacao={r.ciclo.instalacao} coleta={r.ciclo.coleta} unidade={sel} />
           </div>}
         </div>
       </div>

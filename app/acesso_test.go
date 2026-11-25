@@ -211,7 +211,7 @@ func TestPermiteEvento(t *testing.T) {
 	if permiteEvento(&sessaoAtual{Perfil: "laboratorio"}, "visita", "") || !permiteEvento(&sessaoAtual{Perfil: "laboratorio"}, "leitura", "") {
 		t.Error("laboratório")
 	}
-	if permiteEvento(&sessaoAtual{Perfil: "supervisor"}, "leitura", "") || !permiteEvento(&sessaoAtual{Perfil: "gestor"}, "etapa", "apoio") || permiteEvento(&sessaoAtual{Perfil: "agente"}, "etapa", "apoio") || !permiteEvento(&sessaoAtual{Perfil: "gestor"}, "conferencia", "") || permiteEvento(&sessaoAtual{Perfil: "laboratorio"}, "conferencia", "") {
+	if permiteEvento(&sessaoAtual{Perfil: "supervisor"}, "leitura", "") || !permiteEvento(&sessaoAtual{Perfil: "gestor"}, "etapa", "apoio") || permiteEvento(&sessaoAtual{Perfil: "agente"}, "etapa", "apoio") || !permiteEvento(&sessaoAtual{Perfil: "gestor"}, "conferencia", "") || permiteEvento(&sessaoAtual{Perfil: "laboratorio"}, "conferencia", "") || !permiteEvento(&sessaoAtual{Perfil: "supervisor"}, "endereco", "") || permiteEvento(&sessaoAtual{Perfil: "agente"}, "endereco", "") {
 		t.Error("digitação de contagem")
 	}
 	if !permiteEvento(&sessaoAtual{Perfil: "analista"}, "visita", "") || permiteEvento(&sessaoAtual{Perfil: "analista"}, "leitura", "") || !permiteEvento(&sessaoAtual{Perfil: "analista"}, "edl_visita", "") {

@@ -130,8 +130,10 @@ function gerenciar(p: Ponto): Form {
 function Cadastro({ tipo }: { tipo: Tipo }) {
   const [dados, setDados] = useState<Resposta>();
   const [recarregar, setRecarregar] = useState(0);
-  const [busca, setBusca] = useState("");
-  const [situacao, setSituacao] = useState("");
+  // Pendências abrem o cadastro já filtrado pela OVT: #cadastro-ovt/CODIGO.
+  const pedido = decodeURIComponent(location.hash.split("/")[1] ?? "");
+  const [busca, setBusca] = useState(pedido === "sem-posicao" ? "" : pedido);
+  const [situacao, setSituacao] = useState(pedido === "sem-posicao" ? "sem_posicao" : "");
   const [form, setForm] = useState<Form | null>(null);
   const [erro, setErro] = useState("");
   const [erroSalvar, setErroSalvar] = useState("");
@@ -183,7 +185,7 @@ function Cadastro({ tipo }: { tipo: Tipo }) {
 
   const lista = useMemo(() => {
     const chave = normalizar(busca.trim());
-    return (dados?.pontos ?? []).filter((p) => (!situacao || p.ativa === (situacao === "ativa")) &&
+    return (dados?.pontos ?? []).filter((p) => (!situacao || (situacao === "sem_posicao" ? p.lat === null || p.lon === null : p.ativa === (situacao === "ativa"))) &&
       normalizar([p.codigo, p.nome, p.endereco, p.bairro, p.distrito].join(" ")).includes(chave));
   }, [dados, busca, situacao]);
 
@@ -321,7 +323,7 @@ function Cadastro({ tipo }: { tipo: Tipo }) {
         <div class="op-campos cadastro-filtros">
           <label>Buscar<input type="search" placeholder="Código, endereço ou bairro" value={busca} onInput={(e) => { setBusca(e.currentTarget.value); }} /></label>
           <label>Situação<select value={situacao} onChange={(e) => { setSituacao(e.currentTarget.value); }}>
-            <option value="">Todas</option><option value="ativa">Ativos</option><option value="inativa">Inativos</option>
+            <option value="">Todas</option><option value="ativa">Ativos</option><option value="inativa">Inativos</option><option value="sem_posicao">Sem posição</option>
           </select></label>
           <button type="button" disabled={salvando} onClick={() => abrir(NOVO)}>{edl ? "Novo ponto de EDL" : "Nova ovitrampa"}</button>
         </div>

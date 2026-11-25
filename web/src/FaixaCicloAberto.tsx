@@ -3,7 +3,7 @@ import { pode } from "./acesso";
 import { dataBR, num } from "./api";
 import BarraProgresso from "./BarraProgresso";
 
-type CicloDemo = { id: number; ano: number; numero: number; coleta: string; status: string; conflitos: number; atipicas_sem_conferir: number };
+type CicloDemo = { id: number; ano: number; numero: number; coleta: string; status: string; conflitos: number; enderecos?: number; atipicas_sem_conferir: number };
 
 /** Resumo do ciclo em andamento no topo do Início. Some quando não há operação ou ciclo aberto. */
 export default function FaixaCicloAberto() {
@@ -22,7 +22,7 @@ export default function FaixaCicloAberto() {
     return () => { vivo = false; };
   }, []);
   if (!c || !lista) return null;
-  const pendencias = c.conflitos + recuperar, conferir = pode("conferencia", "conferencia_ver") ? c.atipicas_sem_conferir : 0;
+  const pendencias = c.conflitos + (c.enderecos ?? 0) + recuperar, conferir = pode("conferencia", "conferencia_ver") ? c.atipicas_sem_conferir : 0;
   const coletaPassou = c.coleta < new Date().toISOString().slice(0, 10);
   return <section class="cartao inicio-faixa" aria-label={`Ciclo ${c.numero} de ${c.ano} em andamento`}>
     <div class="inicio-faixa-cab"><h2>Ciclo {c.numero} de {c.ano} em andamento</h2><a href="#painel">Ver painel do ciclo →</a></div>

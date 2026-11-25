@@ -115,7 +115,7 @@ export default function Edls() {
         <p class="vig-sobre">Estações disseminadoras de larvicida em Recife · cadastro de 2026</p>
         <h1>{tituloEdl(r)}<AjudaLink /></h1><p class="vig-sub">{subtituloEdl(r)}</p>
       </div></header>
-      {avisos.map((a) => <p class="op-alerta" role="status" key={a}><i aria-hidden="true">!</i><span>{a}</span></p>)}
+      {avisos.map((a) => <p class="op-alerta" role="status" key={a}><i aria-hidden="true">!</i><span>{a}{a.includes("não têm posição") && pode("sistema_real") && <> <a href="#cadastro-edl/sem-posicao">Abrir os pontos sem posição →</a></>}</span></p>)}
       <nav class="ovt-visoes" aria-label="Visões de EDLs">{([["cobertura", "Cobertura"], ["rede", "Rede"]] as const).map(([k, n]) => <button type="button" key={k} class={aba === k ? "ativa" : ""} aria-pressed={aba === k} onClick={() => setAba(k)}>{n}</button>)}</nav>
       <div class="kpi-grade">
         <Kpi principal rotulo="EDLs cadastradas" valor={r.edls} casas={0} n={r.pontos} nome_n="pontos" nota={`${fx(r.edls / r.area_km2)} por km² em Recife`} />

@@ -112,14 +112,14 @@ function useContadores(temDemo: boolean, aba: string): Contadores {
     const carregar = async () => {
       const ler = <T,>(url: string) => fetch(url).then((r) => (r.ok ? (r.json() as Promise<T>) : null)).catch(() => null);
       const [estado, rec, acessos] = await Promise.all([
-        temDemo && pode("pendencias", "pendencias_ver", "conferencia", "conferencia_ver") ? ler<{ ciclos: { status: string; conflitos: number; atipicas_sem_conferir: number }[] }>("/api/v1/demo/estado") : null,
+        temDemo && pode("pendencias", "pendencias_ver", "conferencia", "conferencia_ver") ? ler<{ ciclos: { status: string; conflitos: number; enderecos?: number; atipicas_sem_conferir: number }[] }>("/api/v1/demo/estado") : null,
         temDemo && pode("pendencias", "pendencias_ver") ? ler<{ pendentes: unknown[] }>("/api/v1/demo/recuperacoes") : null,
         pode("sistema_real") ? ler<{ situacao: string }[]>("/api/v1/acessos") : null,
       ]);
       if (!vivo) return;
       const aberto = estado?.ciclos.find((x) => x.status === "aberto");
       setC({
-        pendencias: pode("pendencias", "pendencias_ver") ? (aberto?.conflitos ?? 0) + (rec?.pendentes.length ?? 0) : 0,
+        pendencias: pode("pendencias", "pendencias_ver") ? (aberto?.conflitos ?? 0) + (aberto?.enderecos ?? 0) + (rec?.pendentes.length ?? 0) : 0,
         conferencia: pode("conferencia", "conferencia_ver") ? aberto?.atipicas_sem_conferir ?? 0 : 0,
         acessos: acessos?.filter((x) => x.situacao === "pendente").length ?? 0,
       });
