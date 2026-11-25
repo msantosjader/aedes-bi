@@ -159,7 +159,7 @@ function MapaOcorrencias(props: PropsMapa) {
 export default function Ocorrencias({ cicloId }: { cicloId: number }) {
   const { visual } = useVisual();
   const [expandida] = useExpandida();
-  const [janela, setJanela] = useState<6 | 12 | 24>(12), [minimo, setMinimo] = useState(3), [tipos, setTipos] = useState<Tipo[]>(TODOS_TIPOS), [ordem, setOrdem] = useState<"total" | Tipo>("total");
+  const [janela, setJanela] = useState<6 | 12 | 24>(6), [minimo, setMinimo] = useState(3), [tipos, setTipos] = useState<Tipo[]>(TODOS_TIPOS), [ordem, setOrdem] = useState<"total" | Tipo>("total");
   const [ds, setDs] = useState(""), [bairro, setBairro] = useState(""), [sel, setSel] = useState<number | null>(null), [limite, setLimite] = useState(PASSO_LISTA);
   const [d, setD] = useState<RespostaOcorrencias | null>(null), [erro, setErro] = useState("");
   const geral = () => { setDs(""); setBairro(""); setSel(null); };

@@ -778,7 +778,8 @@ func (a *App) responderRota(w http.ResponseWriter, r *http.Request, id, bairro i
 	           round(p.lat::numeric, 6) lat, round(p.lon::numeric, 6) lon, p.confianca, p.situacao,
 	           (SELECT vr.agente_id = $3::bigint FROM demo.v_rota vr JOIN demo.armadilha ar ON ar.id = vr.armadilha_id WHERE ar.codigo = p.codigo) na_rota, c.numero ciclo_origem, c.ano ano_origem,
 	           COALESCE((SELECT json_agg(h ORDER BY h.ano DESC, h.ciclo DESC) FROM (
-	             SELECT g.ano, g.ciclo, g.n_ovos ovos, g.situacao, g.recuperada, g.examinada, l.lida_em FROM gold.ovt_palheta_ciclo g
+	             SELECT g.ano, g.ciclo, g.n_ovos ovos, g.situacao, g.recuperada, g.examinada, l.lida_em,
+			               CASE WHEN g.situacao = 'sem_acesso' THEN (SELECT x.resultado FROM vig.visita x WHERE x.palheta_id = g.palheta_id AND x.resultado IN ('fechado', 'recusado', 'desocupado') ORDER BY x.sequencia DESC, x.id DESC LIMIT 1) END motivo FROM gold.ovt_palheta_ciclo g
 	             LEFT JOIN vig.leitura l ON l.palheta_id = g.palheta_id AND l.vigente
 	             WHERE g.armadilha_id = p.vig_armadilha_id ORDER BY g.ano DESC, g.ciclo DESC LIMIT 6) h), '[]') historico
 	    FROM demo.v_palheta p JOIN demo.ciclo c ON c.id = p.ciclo_id
@@ -789,7 +790,8 @@ func (a *App) responderRota(w http.ResponseWriter, r *http.Request, id, bairro i
 	           round(p.lat::numeric, 6) lat, round(p.lon::numeric, 6) lon, p.confianca, p.situacao,
 	           (SELECT vr.agente_id = $3::bigint FROM demo.v_rota vr JOIN demo.armadilha ar ON ar.id = vr.armadilha_id WHERE ar.codigo = p.codigo) na_rota,
 	           COALESCE((SELECT json_agg(h ORDER BY h.ano DESC, h.ciclo DESC) FROM (
-	             SELECT g.ano, g.ciclo, g.n_ovos ovos, g.situacao, g.recuperada, g.examinada, l.lida_em FROM gold.ovt_palheta_ciclo g
+	             SELECT g.ano, g.ciclo, g.n_ovos ovos, g.situacao, g.recuperada, g.examinada, l.lida_em,
+			               CASE WHEN g.situacao = 'sem_acesso' THEN (SELECT x.resultado FROM vig.visita x WHERE x.palheta_id = g.palheta_id AND x.resultado IN ('fechado', 'recusado', 'desocupado') ORDER BY x.sequencia DESC, x.id DESC LIMIT 1) END motivo FROM gold.ovt_palheta_ciclo g
 	             LEFT JOIN vig.leitura l ON l.palheta_id = g.palheta_id AND l.vigente
 	             WHERE g.armadilha_id = p.vig_armadilha_id ORDER BY g.ano DESC, g.ciclo DESC LIMIT 6) h), '[]') historico
 	    FROM demo.v_palheta p WHERE p.ciclo_id = $1 AND `+palhetas+`) t), '[]'))::text`, id, bairro, pessoaOuZero(sessaoDe(r)))

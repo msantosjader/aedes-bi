@@ -7,7 +7,7 @@ import (
 
 func TestLerConsultaOcorrencias(t *testing.T) {
 	c, err := lerConsultaOcorrencias(url.Values{})
-	if err != nil || c.janela != 12 || c.minimo != 3 || len(c.tipos) != 7 || c.ciclo != nil {
+	if err != nil || c.janela != 6 || c.minimo != 3 || len(c.tipos) != 7 || c.ciclo != nil {
 		t.Fatalf("padrão = %+v, %v", c, err)
 	}
 	c, err = lerConsultaOcorrencias(url.Values{"ciclo": {"60"}, "janela": {"6"}, "minimo": {"6"}, "tipos": {"ovt_extraviada,ovt_extraviada"}})

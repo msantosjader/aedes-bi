@@ -109,7 +109,7 @@ export default function PainelCiclo({ lista, titulo, atualizacao = 0 }: { lista:
   const edlsMapa = useMemo(() => (verEdls ? edlsTerritorio : []), [verEdls, edlsTerritorio]);
   const edlsVisitadas = edlsTerritorio.filter((x) => x.ultima_visita).length;
   const [reincidentes, setReincidentes] = useState<Set<string>>(new Set()), [soReincidentes, setSoReincidentes] = useState(false);
-  useEffect(() => { if (!pode("ocorrencias")) return; let vivo = true; chamar<{ pontos: { codigo: string }[] }>("/ocorrencias?janela=12&minimo=3").then((x) => { if (vivo) setReincidentes(new Set(x.pontos.map((p) => p.codigo))); }).catch(() => { if (vivo) setReincidentes(new Set()); }); return () => { vivo = false; }; }, []);
+  useEffect(() => { if (!pode("ocorrencias")) return; let vivo = true; chamar<{ pontos: { codigo: string }[] }>("/ocorrencias?janela=6&minimo=3").then((x) => { if (vivo) setReincidentes(new Set(x.pontos.map((p) => p.codigo))); }).catch(() => { if (vivo) setReincidentes(new Set()); }); return () => { vivo = false; }; }, []);
   const noTerritorio = useMemo(() => lista.filter((p) => (!ds || p.ds === ds) && (!bairro || p.bairro === bairro)), [lista, ds, bairro]);
   const filtrada = useMemo(() => noTerritorio.filter((p) => (!fase || p.fase === fase) && (!soReincidentes || reincidentes.has(p.codigo))), [noTerritorio, fase, soReincidentes, reincidentes]);
   const reinc = useMemo(() => noTerritorio.filter((p) => reincidentes.has(p.codigo)), [noTerritorio, reincidentes]);
@@ -133,7 +133,7 @@ export default function PainelCiclo({ lista, titulo, atualizacao = 0 }: { lista:
       <BarraProgresso lista={noTerritorio} fase={fase} onFase={setFase} />
       {fase && <div class="op-chips" role="group" aria-label="Filtros"><button type="button" onClick={() => setFase("")}>Mostrar todas as fases ({num(total, 0)})</button></div>}
       {reinc.length > 0 && <div class="op-reinc">
-        <div class="op-reinc-cab"><div><h3>Reincidentes<Dica termo="reincidente" /></h3><small>OVTs com 3 ou mais ocorrências nos últimos 12 ciclos. Costumam falhar de novo, então vale visitá-las cedo e combinar o acesso</small></div>
+        <div class="op-reinc-cab"><div><h3>Reincidentes<Dica termo="reincidente" /></h3><small>OVTs com 3 ou mais ocorrências nos últimos 6 ciclos. Costumam falhar de novo, então vale visitá-las cedo e combinar o acesso</small></div>
           <button type="button" class={`op-reincidentes${soReincidentes ? " ativo" : ""}`} aria-pressed={soReincidentes} onClick={() => setSoReincidentes((x) => !x)}>{soReincidentes ? "Mostrar todas no mapa e na tabela" : `Ver só as ${num(reinc.length, 0)} no mapa e na tabela`}</button></div>
         <BarraProgresso lista={reinc} compacta />
         <p class="op-reinc-resumo"><b>{num(reinc.filter((p) => p.fase !== "a_visitar").length, 0)}</b> já visitadas · <b>{num(reinc.filter((p) => PERDAS.includes(p.fase)).length, 0)}</b> sem contagem de novo neste ciclo · <b>{num(reinc.filter((p) => p.fase === "a_visitar").length, 0)}</b> ainda a visitar</p>

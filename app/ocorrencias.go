@@ -19,9 +19,9 @@ type consultaOcorrencias struct {
 	tipos  []string
 }
 
-// lerConsultaOcorrencias aplica o padrão de 3 ou mais ocorrências em 12 ciclos, com todos os tipos.
+// lerConsultaOcorrencias aplica o padrão de 3 ou mais ocorrências em 6 ciclos, com todos os tipos (V63).
 func lerConsultaOcorrencias(q url.Values) (consultaOcorrencias, error) {
-	c := consultaOcorrencias{janela: 12, minimo: 3, tipos: tiposOcorrencia}
+	c := consultaOcorrencias{janela: 6, minimo: 3, tipos: tiposOcorrencia}
 	if s := q.Get("ciclo"); s != "" {
 		v, err := strconv.Atoi(s)
 		if err != nil || v <= 0 {
