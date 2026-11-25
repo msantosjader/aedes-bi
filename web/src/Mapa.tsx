@@ -487,11 +487,12 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
     return `${d > 0 ? "▲ +" : d < 0 ? "▼ −" : "= "}${num(Math.abs(d))} ${un} em 7 dias`;
   };
   const niveis = camada === "abastecimento" ? resp?.resumo ?? [] : [];
-  const emRisco = niveis.filter((n) => n.nivel >= 2);
+  // Tendência a estocar: dias sem água (Intermitente e Crítico). Pouca água ainda recebe água todo dia.
+  const emRisco = niveis.filter((n) => n.nivel >= 3);
   const criticas = niveis.find((n) => n.nivel === 4)?.areas ?? 0;
   const periodoAbast = `nos últimos ${periodo} dias`;
   const manchete = camada === "abastecimento"
-    ? { valor: resp?.areas ? `${num(emRisco.reduce((t, n) => t + n.areas, 0), 0)} de ${num(resp.areas, 0)}` : "—", rotulo: "áreas com tendência a estocar água", apoio: resp?.areas ? `${num(emRisco.reduce((t, n) => t + Number(n.pct), 0))}% das unidades atendidas · ${num(criticas, 0)} com 3+ dias seguidos sem água · ${periodoAbast}` : "sem calendário publicado neste período" }
+    ? { valor: resp?.areas ? `${num(emRisco.reduce((t, n) => t + Number(n.pct), 0))}%` : "—", rotulo: "dos imóveis com dias sem água programada", apoio: resp?.areas ? `${num(emRisco.reduce((t, n) => t + n.areas, 0), 0)} de ${num(resp.areas, 0)} áreas · ${num(criticas, 0)} com 3+ dias seguidos sem água · ${periodoAbast}` : "sem calendário publicado neste período" }
     : camada === "chuva"
       ? { valor: chuvaPeriodo == null ? "—" : `${num(chuvaPeriodo)} mm`, rotulo: `de chuva acumulada em ${periodo} dias`, apoio: dia ? intervalo(dia, periodo) : "" }
       : { valor: tempPeriodo == null ? "—" : `${num(tempPeriodo)} °C`, rotulo: `de média em ${periodo} dias`, apoio: dia ? intervalo(dia, periodo) : "" };
