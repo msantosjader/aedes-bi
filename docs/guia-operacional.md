@@ -42,7 +42,7 @@ Em Administração → Importar, escolha o território, as fontes e o período. 
 |---|---|
 | Chuva | Blocos anuais entram na fila APAC, do mais recente para o mais antigo. Após cada coleta estadual, QC e superfície recalculam o histórico disponível dos municípios do bloco. |
 | Clima | Histórico Open-Meteo até ontem, em blocos anuais, seguido da previsão de 16 dias. Cada coleta chama a publicação de clima. |
-| Compesa | Atualiza áreas e enfileira calendário por ano com margem de 14 dias e limite de 21 dias à frente, além do relatório mensal por ano. A publicação calcula as horas diárias no motor configurado e atualiza a conferência das áreas do lote completo. |
+| Compesa | Atualiza áreas e enfileira calendário por ano com margem de 14 dias e limite de 21 dias à frente, A publicação calcula as horas diárias no motor configurado. O relatório mensal foi descartado em 25/11/2026 (D03). |
 | InfoDengue | Histórico enfileirado por município, doença e ano, com publicação por município após cada bloco. Na abrangência estadual, atualiza a referência de municípios de PE. |
 
 O período escolhido controla as coletas, com as exceções de previsão e margens acima. Confira mensagens e contagens por etapa. Coletas sem linhas podem terminar com aviso. Uma coleta InfoDengue pode registrar falhas parciais por município no resultado do adaptador.
@@ -75,7 +75,7 @@ O mapa usa períodos programados de abastecimento e serviços obtidos da Compesa
 
 A classificação em contínuo, regular, pouca água, intermitente ou crítico resume a janela de 7, 15 ou 30 dias encerrada na data escolhida. Ela exige cobertura de pelo menos 70% dos dias. Se a data selecionada não tem calendário publicado, a área aparece em lilás e não entra nas classes do resumo. A faixa lilás no slider indica datas em que pelo menos uma área tem calendário não publicado. A tendência a estocar água é uma hipótese que ainda precisa ser validada com ovitrampas.
 
-O relatório mensal é usado para conferência. Diferença superior a uma hora em qualquer dia comparado marca a área e o mês como contraditórios. A coleta programada consulta de 45 dias antes até 21 dias depois da data atual, duas vezes ao dia.
+O relatório mensal da Compesa não é mais coletado (D03). A coleta programada consulta de 45 dias antes até 21 dias depois da data atual, duas vezes ao dia.
 
 ## InfoDengue
 
@@ -98,9 +98,9 @@ Na Administração, Importar inicia e acompanha cargas, Dados oferece acesso às
 
 ## Qualidade operacional
 
-A rodada única começa às 10h30 e tenta APAC, clima, calendário e relatório Compesa e InfoDengue, isolando falhas por tarefa. As filas de histórico só avançam depois das tentativas diárias e não rodam em paralelo com a rodada. A verificação de qualidade permanece às 11h e registra resultados em ops.qualidade_resultado. Atualidade passa a alerta depois dos seguintes limites em horas: APAC API 3, APAC diário 30, calendário Compesa 14, relatório Compesa 30, clima observado 30, previsão 30 e InfoDengue 30. Sem sucesso registrado ou com idade superior ao dobro do limite, o resultado é falha.
+A rodada única começa às 10h30 e tenta APAC, clima, calendário Compesa e InfoDengue, isolando falhas por tarefa. As filas de histórico só avançam depois das tentativas diárias e não rodam em paralelo com a rodada. A verificação de qualidade permanece às 11h e registra resultados em ops.qualidade_resultado. Atualidade passa a alerta depois dos seguintes limites em horas: APAC API 3, APAC diário 30, calendário Compesa 14, relatório Compesa 30, clima observado 30, previsão 30 e InfoDengue 30. Sem sucesso registrado ou com idade superior ao dobro do limite, o resultado é falha.
 
-As demais verificações contam chuva fora de 0–500 mm, temperatura mínima abaixo de 10 °C, máxima acima de 45 °C ou mínima superior à máxima, horas de água fora de 0–24, dias sem todos os hexágonos, pontos climáticos sem área ou peso, divergências com relatório, estações com alerta de viés e importações presas. Até um alerta de viés é aceito pela regra atual. O detector de importações presas também altera o status daquelas cujo flow run já terminou. Os limites estão em [../pipelines/aedes/qualidade.py](../pipelines/aedes/qualidade.py).
+As demais verificações contam chuva fora de 0–500 mm, temperatura mínima abaixo de 10 °C, máxima acima de 45 °C ou mínima superior à máxima, horas de água fora de 0–24, dias sem todos os hexágonos, pontos climáticos sem área ou peso, estações com alerta de viés e importações presas. Até um alerta de viés é aceito pela regra atual. O detector de importações presas também altera o status daquelas cujo flow run já terminou. Os limites estão em [../pipelines/aedes/qualidade.py](../pipelines/aedes/qualidade.py).
 
 ## Do Prefect ao mapa
 
@@ -122,7 +122,7 @@ O caminho específico de cada fonte é o seguinte:
 | APAC API | Coleta leituras recentes de estações a cada hora e grava em Silver. Esse fluxo, isoladamente, não recalcula QC ou superfície. | As séries e a superfície diária dependem do fluxo diário e de suas etapas de QC e superfície. |
 | APAC diário | Coleta os últimos 62 dias, executa QC e depois superfície. | A API consulta a superfície Gold para chuva interpolada. Quando ela falta, o mapa usa o clima Open-Meteo. |
 | Open-Meteo | Coleta histórico recente ou previsão e chama a etapa de clima diário. | A API consulta clima Gold e associa cada ponto aos hexágonos para chuva e temperatura. |
-| Compesa | Coleta calendário ou relatório. O calendário atualiza abastecimento Gold no motor configurado e a conferência. | A API calcula os resumos por área e a aplicação colore as geometrias. O relatório serve à conferência. |
+| Compesa | Coleta o calendário, que atualiza abastecimento Gold no motor configurado. | A API calcula os resumos por área e a aplicação colore as geometrias. |
 | InfoDengue | Coleta as últimas 12 semanas de cada doença e publica o consolidado após cada coleta. | A API consulta arboviroses Gold para incidência, séries e ranking. |
 
 A publicação torna os dados disponíveis à API. O navegador atualiza a visualização ao consultar novamente a data ou o período. Algumas respostas usam cache, e uma tela aberta pode exigir nova consulta ou atualização para refletir uma execução recém-concluída.
@@ -136,7 +136,6 @@ Os horários usam America/Recife e dependem do Prefect e dos workers estarem ati
 | APAC API | minuto 05 de cada hora |
 | APAC diário, QC e superfície | diariamente às 08h15 |
 | Rodada única | diariamente às 10h30; inclui calendário Compesa |
-| Relatório Compesa | incluído na rodada única, janela padrão de três meses |
 | Qualidade | diariamente às 11h |
 | Clima Open-Meteo (observado e previsão) | diariamente às 09h |
 | Fila do histórico de clima | a cada hora, no minuto 40, depois da execução diária |
@@ -266,7 +265,7 @@ A página **Ajuda** fica no menu, e o **?** ao lado do título abre o guia da te
 
 Em Administração, Importar, cada fonte tem **Ver o que já foi processado**, com etapa, período, situação, linhas e horário de cada bloco. Na tabela da importação, **Coletadas** soma as linhas dos blocos concluídos. **Novas** aparece vazia em etapas de fila, porque a coleta não informa quantas linhas eram inéditas.
 
-Os painéis usam só o **calendário** da Compesa. Os 15 blocos históricos do relatório mensal da importação #15 foram cancelados em 22/11/2026. Não use “Tentar novamente” na fila da Compesa sem necessidade, porque ele reativa blocos cancelados. A rotina diária do relatório não mudou.
+Os painéis usam só o **calendário** da Compesa. Os 15 blocos históricos do relatório mensal da importação #15 foram cancelados em 22/11/2026. Não use “Tentar novamente” na fila da Compesa sem necessidade, porque ele reativa blocos cancelados. Desde 25/11/2026 o relatório também saiu da rotina diária, e blocos antigos dele são encerrados sem coleta.
 
 A Compesa publica só quando todos os blocos da mesma etapa terminam, para o painel não mostrar uma área parcial. Desde 22/11/2026 a fila roda **4 blocos por hora**, nos minutos 10, 25, 40 e 55, um de cada vez. Na importação #15, cada bloco levou cerca de 3 segundos. Se uma coleta falhar depois das novas tentativas, a fila **para sozinha**, para não insistir contra o WAF. A tela mostra “Pausada” e o motivo, e o botão **Retomar** libera a fila.
 

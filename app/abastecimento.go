@@ -56,7 +56,5 @@ func (a *App) abastecimentoJanela(w http.ResponseWriter, r *http.Request) {
 	      WHERE z.municipio_ibge = ANY($3::text[]) AND (z.area_id IN (SELECT id FROM t) OR z.area_id IN (SELECT area_id FROM p))), '[]'),
 	    'detalhe', COALESCE((SELECT json_object_agg(id, json_build_object('h', h, 'dias_sem', dias_sem, 'dias', dias, 'seq_sem', seq_sem, 'seq_com', seq_com, 'nivel', nivel)) FROM t), '{}'),
 	    'pendentes', COALESCE((SELECT json_object_agg(area_id, ultimo_horas) FROM p), '{}'),
-	    'conferencia', COALESCE((SELECT json_object_agg(k.area_id, k.resultado) FROM gold.abastecimento_conferencia_mes k
-	      WHERE k.ano = extract(year FROM $1::date)::int AND k.mes = extract(month FROM $1::date)::int), '{}'),
 	    'resumo', COALESCE((SELECT json_agg(n ORDER BY nivel) FROM n), '[]'))::text`, ate, dias, ids)
 }

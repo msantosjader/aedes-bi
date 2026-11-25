@@ -43,7 +43,6 @@ def planejar(fontes: list[str], ini: date, fim: date, abrangencia: str = "munici
         limite = hoje() + timedelta(days=21)
         fim_c = limite if fim >= hoje() else min(fim + timedelta(days=14), limite)
         etapas += [("compesa", f"Calendário Compesa {a.year}", a, b) for a, b in reversed(list(_anos(ini - timedelta(days=14), fim_c)))]
-        etapas += [("compesa", f"Relatório mensal Compesa {a.year}", a, b) for a, b in reversed(list(_anos(ini, fim)))]
     if "infodengue" in fontes:
         etapas += [("infodengue", f"InfoDengue: {d} {a.year}", a, b)
                    for a, b in reversed(list(_anos(ini, fim))) for d in infodengue.DOENCAS]
@@ -84,7 +83,7 @@ def _rodar(iid: int, eid: int, fonte: str, desc: str, a: date, b: date, prog, mu
         return openmeteo.publicar_clima(openmeteo.coletar_previsao(municipios), municipios)
     if fonte == "compesa":
         if desc.startswith("Relatório"):
-            return fila_compesa.enfileirar(iid, eid, a, b, municipios, 'relatorio')
+            return {'linhas': 0, 'gravadas': 0, 'aviso': 'Relatório mensal Compesa descartado; os painéis usam o calendário'}
         if desc.startswith("Áreas"):
             with fila_compesa.exclusao_diaria():
                 return compesa.atualizar_areas(prog, municipios)

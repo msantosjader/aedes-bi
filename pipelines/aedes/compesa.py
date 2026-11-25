@@ -22,7 +22,7 @@ from .comum import USER_AGENT, agora, conectar, ingestao, parametros_fonte
 
 URL = "https://geo.compesa.com.br:6443/arcgis/rest/services/Calendario/Calendario/MapServer"
 URL_IBGE = "https://servicodados.ibge.gov.br/api/v3/malhas/municipios/2611606?formato=application/vnd.geo%2Bjson&qualidade=maxima"
-AREAS, SERVICOS, PERIODOS, RELATORIO = 0, 2, 5, 7
+AREAS, SERVICOS, PERIODOS = 0, 2, 5
 FRAC_MIN = 0.05
 MUNICIPIO_PADRAO = "2611606"
 PAUSA_S = 0.25
@@ -264,61 +264,6 @@ def coletar_calendario(inicio: date, fim: date, progresso: Progresso | None = No
         return {"linhas": ing.lidas, "gravadas": gravados, "periodos": len(per), "servicos": len(srv)}
 
 
-def coletar_relatorio(inicio: date, fim: date, progresso: Progresso | None = None,
-                      municipios: tuple[str, ...] | None = None, areas: tuple[str, ...] | None = None,
-                      publicar: bool = True) -> dict:
-    """Relatório mensal por área. Grava uma nova versão só quando o conteúdo do mês mudou."""
-    ids = _ids_area_proprias(municipios or ()) if areas is not None else _ids_area(municipios)
-    if areas is not None:
-        ids = sorted(set(ids) & set(areas))
-    if not ids and areas is None:
-        atualizar_areas(municipios=municipios)
-        ids = _ids_area(municipios)
-    if not ids:
-        return {"linhas": 0, "gravadas": 0}
-    m0, m1 = inicio.year * 100 + inicio.month, fim.year * 100 + fim.month
-    with ingestao("compesa_relatorio", "compesa-relatorio", inicio, fim) as ing:
-        feicoes = []
-        with httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=180) as h:
-            for i in range(0, len(ids), 100):
-                lista = ",".join("'" + str(v).replace("'", "''") + "'" for v in ids[i:i + 100])
-                base = len(feicoes)
-                feicoes += _feicoes(h, RELATORIO, where=f"ID_AREA IN ({lista}) AND ANO >= {inicio.year} AND ANO <= {fim.year}",
-                                    progresso=(lambda n, b=base: progresso(b + n)) if progresso else None)
-        ing.bronze(f"relatorio_{m0}_{m1}.json", json.dumps(feicoes, ensure_ascii=False).encode())
-        por_mes: dict[tuple, dict] = {}
-        for f in feicoes:
-            a = f["attributes"]
-            if a.get("ID_AREA") not in ids or a.get("ANO") is None or a.get("MES") is None:
-                continue
-            if not m0 <= int(a["ANO"]) * 100 + int(a["MES"]) <= m1:
-                continue
-            k = (a["ID_AREA"], int(a["ANO"]), int(a["MES"]))
-            if k not in por_mes or (a.get("OBJECTID") or 0) > (por_mes[k].get("OBJECTID") or 0):
-                por_mes[k] = a
-        ing.lidas = len(por_mes)
-        t = agora()
-        with conectar() as c, c.cursor() as cur:
-            atual = {(r[0], r[1], r[2]): r[3] for r in cur.execute("SELECT area_id, ano, mes, hash FROM silver.v_abastecimento_relatorio")}
-            novas = []
-            for k, a in por_mes.items():
-                estavel = {x: y for x, y in a.items() if x != "OBJECTID"}
-                h_ = hashlib.sha256(json.dumps(estavel, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
-                if atual.get(k) != h_:
-                    novas.append((*k, t, h_, a.get("DIAS_COM_AGUA"), a.get("DIAS_SEM_AGUA"), a.get("HORAS_COM_AGUA"),
-                                  a.get("HORAS_SEM_AGUA"), a.get("DESABASTE_POR_INTERVEN"), a.get("REGIME_DIAS_COM_AGUA"),
-                                  a.get("REGIME_HORAS_NO_DIAS_COM_AGUA"), Jsonb(a), ing.id))
-            cur.executemany(
-                """INSERT INTO silver.abastecimento_relatorio_versao (area_id, ano, mes, capturado_em, hash, dias_com_agua, dias_sem_agua,
-                     horas_com_agua, horas_sem_agua, horas_interrupcao, regime_dias, regime_horas, dados, ingestao_id)
-                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""", novas)
-        if publicar:
-            publicar_areas('relatorio', inicio, fim, ids)
-        ing.gravadas = len(novas)
-        ing.ultimo_dado = max((date(k[1], k[2], 1) for k in por_mes), default=None)
-        return {"linhas": ing.lidas, "gravadas": ing.gravadas}
-
-
 def publicar_areas(tipo: str, inicio: date, fim: date, areas: list[str]) -> None:
     with conectar() as c:
         if tipo == 'calendario':
@@ -328,4 +273,3 @@ def publicar_areas(tipo: str, inicio: date, fim: date, areas: list[str]) -> None
             if municipios:
                 from . import motores
                 motores.executar_etapa("abastecimento_gold", municipios=municipios, inicio=inicio, fim=fim, areas=areas)
-        c.execute("SELECT gold.atualizar_conferencia(%s)", (areas,))

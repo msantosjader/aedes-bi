@@ -47,7 +47,7 @@ def pausar(motivo: str):
 
 
 def enfileirar(importacao_id, etapa_id, inicio, fim, municipios, tipo):
-    if tipo not in ('calendario', 'relatorio'):
+    if tipo != 'calendario':
         raise ValueError('tipo Compesa inválido')
     municipios = tuple(sorted(set(municipios)))
     if not municipios:
@@ -96,10 +96,14 @@ def _processar():
         fila_carga.iniciar(c, FONTE, bloco[0])
         etapa, tipo, areas, fase = c.execute('SELECT etapa_id, tipo, areas, fase FROM ops.fila_carga WHERE id=%s AND fonte=%s', (bloco[0], FONTE)).fetchone()
     bid, municipios, inicio, fim, _, tentativas = bloco
+    if tipo == 'relatorio':
+        # O relatório mensal foi descartado (D03). Blocos antigos são encerrados sem coleta.
+        with conectar() as c:
+            fila_carga.concluir(c, FONTE, bid, 0)
+        return {'status': 'descartado', 'blocos': 1, 'linhas': 0}
     try:
         if fase == 'coleta':
-            coletor = compesa.coletar_calendario if tipo == 'calendario' else compesa.coletar_relatorio
-            r = coletor(inicio, fim, municipios=tuple(municipios), areas=tuple(areas), publicar=False)
+            r = compesa.coletar_calendario(inicio, fim, municipios=tuple(municipios), areas=tuple(areas), publicar=False)
             with conectar() as c:
                 c.execute("UPDATE ops.fila_carga SET fase='processamento', linhas=%s WHERE id=%s AND fonte=%s", (r.get('linhas', 0), bid, FONTE))
         with conectar() as c:

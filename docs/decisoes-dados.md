@@ -47,9 +47,9 @@ A superfície é uma estimativa. Ela não representa medição por bairro e pode
 | Conteúdo | Períodos com água e serviços programados | Resumo mensal por área: dias e horas com e sem água |
 | Granularidade | Início e fim de cada período | Um registro por área e mês, com regime por dia |
 | Quando existe | Antes e durante o mês | Só depois que o mês fecha |
-| Uso no Aedes BI | **Fonte do mapa** | **Conferência** do calendário |
+| Uso no Aedes BI | **Fonte do mapa** | **Descartado** em 25/11/2026 |
 
-Em outubro de 2026, os dois coincidiram em 7.125 de 7.125 dias-área comparados. Uma diferença acima de 1 h em qualquer dia marca o mês da área como "contradiz o relatório". Essa conferência fica fora do painel analítico e permanece em `gold.abastecimento_conferencia_mes` para análise posterior.
+Em outubro de 2026, os dois coincidiram em 7.125 de 7.125 dias-área comparados. Em 25/11/2026 o relatório foi **descartado**: o calendário é atualizado todo dia e é a fonte do painel, enquanto o relatório só existe depois que o mês fecha e gerava divergências sem uso. A coleta diária, a importação histórica, a conferência e a regra de qualidade "Áreas-mês em que calendário e relatório divergem" foram removidas. As tabelas `silver.abastecimento_relatorio_versao` e `gold.abastecimento_conferencia_mes` ficam no banco, sem atualização, com o que já foi coletado.
 
 Ambos descrevem o abastecimento **programado**. Nenhum mede a água que chegou à torneira.
 
