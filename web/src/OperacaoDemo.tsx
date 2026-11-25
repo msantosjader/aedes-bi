@@ -8,10 +8,36 @@ import Rotas from "./Rotas";
 import { NOME_EDL } from "./categoriasEdl";
 import { SimboloEdl } from "./LegendaEdl";
 import Dica, { AjudaLink } from "./Dica";
+import BarraProgresso from "./BarraProgresso";
+import { lazy, Suspense } from "preact/compat";
 
-type Ciclo = { id: number; ano: number; numero: number; instalacao: string; coleta: string; status: "historico" | "planejado" | "aberto" | "fechado" | "descartado"; versao: number; observacao: string | null; aberto_em: string | null; fechado_em: string | null; vig_ciclo_id: number | null; palhetas: number; visitadas: number; lidas: number; completas: number; conflitos: number; devolvidas: number; atipicas_sem_conferir: number; resultado: { examinadas: number; positivas: number; ovos: number; ipo: number | null; ido: number | null; idv: number | null } | null };
+const Fluxo = lazy(() => import("./Operacao"));
+
+/** Ciclos encerrados, do mais recente ao mais antigo, e a análise de tempo e perdas. */
+function Historico({ ciclos }: { ciclos: Ciclo[] }) {
+  const encerrados = ciclos.filter((c) => (c.status === "fechado" || c.status === "historico") && c.resultado).sort((a, b) => b.ano - a.ano || b.numero - a.numero);
+  const [todos, setTodos] = useState(false);
+  const linhas = todos ? encerrados : encerrados.slice(0, 12);
+  const pct = (v: number, t: number) => (t ? (v * 100) / t : 0);
+  return <>
+    <section class="cartao"><div class="op-cab"><div><h2>{num(encerrados.length, 0)} ciclos encerrados</h2><small>Contadas são as palhetas examinadas. Sem contagem reúne fechado, recusado, seca, extravio e recuperadas, que ficam fora dos índices</small></div></div>
+      {!encerrados.length ? <p class="vazio">Nenhum ciclo encerrado ainda.</p> : <div class="rolavel" tabIndex={0} role="region" aria-label="Ciclos encerrados"><table class="hist-ciclos"><caption class="sr-only">Resultado dos ciclos encerrados</caption>
+        <thead><tr><th scope="col">Ciclo</th><th scope="col">Coleta</th><th scope="col" class="n">Palhetas</th><th scope="col">Contadas</th><th scope="col" class="n">Sem contagem</th><th scope="col" class="n">IPO</th><th scope="col" class="n">IDO</th><th scope="col">Origem</th></tr></thead>
+        <tbody>{linhas.map((c) => { const r = c.resultado!, cont = pct(r.examinadas, r.palhetas ?? c.palhetas); return <tr key={c.id}>
+          <th scope="row">{c.numero}/{c.ano}</th><td>{dataBR(c.coleta)}</td><td class="n">{num(r.palhetas ?? c.palhetas, 0)}</td>
+          <td><span class="hist-barra"><i style={{ width: `${cont}%` }} /></span>{num(r.examinadas, 0)} <small>{num(cont, 1)}%</small></td>
+          <td class="n">{num(100 - cont, 1)}%</td><td class="n">{r.ipo === null ? "—" : `${num(r.ipo, 1)}%`}</td><td class="n">{r.ido === null ? "—" : num(r.ido, 1)}</td>
+          <td>{c.status === "historico" ? "Planilha GEVACZ" : "Sistema"}</td></tr>; })}</tbody></table></div>}
+      {encerrados.length > 12 && <button type="button" class="botao" onClick={() => setTodos((x) => !x)}>{todos ? "Mostrar só os 12 mais recentes" : `Mostrar todos os ${num(encerrados.length, 0)}`}</button>}
+    </section>
+    <h2 class="hist-secao">Tempo e perdas por ciclo</h2>
+    <Suspense fallback={<p class="vazio">Carregando…</p>}><Fluxo embutido /></Suspense>
+  </>;
+}
+
+type Ciclo = { id: number; ano: number; numero: number; instalacao: string; coleta: string; status: "historico" | "planejado" | "aberto" | "fechado" | "descartado"; versao: number; observacao: string | null; aberto_em: string | null; fechado_em: string | null; vig_ciclo_id: number | null; palhetas: number; visitadas: number; lidas: number; completas: number; conflitos: number; devolvidas: number; atipicas_sem_conferir: number; resultado: { palhetas?: number; examinadas: number; positivas: number; ovos: number; ipo: number | null; ido: number | null; idv: number | null } | null };
 type Palheta = { id: number; codigo: string; ds: string; bairro: string; ordem: number; quarteirao: string | null; logradouro: string | null; numero: string | null; tipo_imovel: string | null; situacao: string | null; ovos: number | null; devolucao: string | null; conflito: boolean; completa: boolean; endereco_novo: string | null; ciclo_origem?: number; ano_origem?: number; conferida_em?: string | null; conferida_por?: string | null } & PalhetaFase;
-export type TelaOperacao = "painel" | "rotas" | "digitar" | "apoio" | "recebimento" | "ciclos" | "laboratorio" | "conferencia" | "pendencias" | "manutencao";
+export type TelaOperacao = "painel" | "rotas" | "digitar" | "apoio" | "recebimento" | "ciclos" | "historico" | "laboratorio" | "conferencia" | "pendencias" | "manutencao";
 
 export const SITUACAO: Record<string, string> = { visitado: "Visitado", fechado: "Fechado", recusado: "Recusado", ovt_seca: "OVT seca", ovt_extraviada: "OVT extraviada", palheta_extraviada: "Palheta extraviada", recuperada: "Palheta recuperada" };
 const isoDe = (s: string) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s); if (!m) return null; const d = new Date(Date.UTC(+m[3], +m[2] - 1, +m[1])); return d.getUTCDate() === +m[1] && d.getUTCMonth() === +m[2] - 1 ? `${m[3]}-${m[2]}-${m[1]}` : null; };
@@ -85,7 +111,7 @@ function LinhaCiclo({ c, temAberto, agir, onEditar }: { c: Ciclo; temAberto: boo
     </div></td></tr>;
 }
 
-function Ciclos({ ciclos, onMudou, setErro, onImprimir }: { ciclos: Ciclo[]; onMudou: () => void; setErro: (s: string) => void; onImprimir: () => void }) {
+function Ciclos({ ciclos, palhetas, onMudou, setErro, onImprimir }: { ciclos: Ciclo[]; palhetas: Palheta[]; onMudou: () => void; setErro: (s: string) => void; onImprimir: () => void }) {
   const [motivo, setMotivo] = useState("");
   const aberto = ciclos.find((c) => c.status === "aberto");
   const anos = [...new Set(ciclos.map((c) => c.ano))].sort((a, b) => b - a);
@@ -100,8 +126,8 @@ function Ciclos({ ciclos, onMudou, setErro, onImprimir }: { ciclos: Ciclo[]; onM
   const faltam = aberto ? aberto.palhetas - aberto.completas : 0, semConferir = aberto?.atipicas_sem_conferir ?? 0;
   return <>
     {aberto ? <section class="cartao op-acao"><div><h2>Ciclo {aberto.numero} de {aberto.ano} aberto</h2><small>Início planejado em {dataBR(aberto.instalacao)}, fim planejado em {dataBR(aberto.coleta)}{aberto.aberto_em ? `. Aberto em ${dataBR(iso(aberto.aberto_em))}` : ""}. Versão {aberto.versao}</small></div>
-      <div class="op-etapas">{[["Visitadas", aberto.visitadas], ["Contadas", aberto.lidas], ["Completas", aberto.completas]].map(([n, v]) => <div key={n as string}><span>{n}</span><b>{num(v as number, 0)} de {num(aberto.palhetas, 0)}</b><i><u style={{ width: `${((v as number) * 100) / Math.max(aberto.palhetas, 1)}%` }} /></i></div>)}</div>
-      <div class="op-botoes"><a class="botao" href="/campo">Abrir app de campo</a><a class="botao" href="#painel">Painel</a><button type="button" class="botao" onClick={onImprimir}>Imprimir fichas</button>
+      <BarraProgresso lista={palhetas} compacta />
+      <div class="op-botoes"><a class="botao" href="/campo">Abrir app de campo</a><a class="botao" href="#painel">Ver andamento</a><button type="button" class="botao" onClick={onImprimir}>Imprimir fichas</button>
         {!faltam && !semConferir && <button type="button" class="primario" onClick={() => agir(() => chamar(`/ciclos/${aberto.id}/fechar`, {}))}>Fechar e processar</button>}</div>
       <form class="op-encerrar" onSubmit={(e) => e.preventDefault()}>
         {faltam > 0 && <p class="sub">Faltam {num(faltam, 0)} palhetas{aberto.conflitos ? `, ${aberto.conflitos} em conflito` : ""}. Se fechar assim, elas ficam fora dos índices.</p>}
@@ -341,13 +367,13 @@ function DialogoFichas({ lista, onFechar, onImprimir }: { lista: Palheta[]; onFe
   </form></dialog>;
 }
 
-const TITULOS: Record<TelaOperacao, string> = { painel: "Painel", rotas: "Rotas", digitar: "Apoio", apoio: "Apoio", recebimento: "Recebimento", ciclos: "Ciclos", laboratorio: "Laboratório", conferencia: "Conferência", pendencias: "Pendências", manutencao: "Manutenção EDL" };
+const TITULOS: Record<TelaOperacao, string> = { painel: "Painel do ciclo", rotas: "Painel do ciclo", historico: "Painel do ciclo", digitar: "Digitar fichas", apoio: "Recebimento", recebimento: "Recebimento", ciclos: "Painel do ciclo", laboratorio: "Laboratório", conferencia: "Laboratório", pendencias: "Painel do ciclo", manutencao: "Manutenção de EDLs" };
 
 /** Telas de trabalho da demonstração. Usam dados fictícios e não alimentam os painéis. */
 const INTERVALO_PAINEL = 30000;
-const ABAS_PAINEL: [TelaOperacao, string, string[]][] = [["painel", "Andamento", ["operacao_ver"]], ["pendencias", "Pendências", ["pendencias", "pendencias_ver"]], ["ciclos", "Ciclos", ["ciclos"]], ["rotas", "Rotas", ["rotas", "rotas_ver"]], ["manutencao", "Manutenção EDL", ["edl", "edl_ver"]]];
-const ABAS_APOIO: [TelaOperacao, string, string[]][] = [["digitar", "Digitar fichas", ["digitar"]], ["apoio", "Recebimento", ["apoio"]]];
-const ABAS_LAB: [TelaOperacao, string, string[]][] = [["recebimento", "Recebimento", ["laboratorio"]], ["laboratorio", "Contagem", ["laboratorio"]], ["conferencia", "Conferência", ["conferencia", "conferencia_ver"]]];
+const ABAS_PAINEL: [TelaOperacao, string, string[]][] = [["painel", "Andamento", ["operacao_ver"]], ["pendencias", "Pendências", ["pendencias", "pendencias_ver"]], ["rotas", "Rotas", ["rotas", "rotas_ver"]], ["ciclos", "Ciclos", ["ciclos"]], ["historico", "Histórico", ["operacao_ver", "ciclos", "paineis"]]];
+const ABAS_RECEBIMENTO: [TelaOperacao, string, string[]][] = [["apoio", "Ponto de apoio", ["apoio"]], ["recebimento", "Laboratório", ["laboratorio"]]];
+const ABAS_LAB: [TelaOperacao, string, string[]][] = [["laboratorio", "Contagem", ["laboratorio"]], ["conferencia", "Conferência", ["conferencia", "conferencia_ver"]]];
 
 export default function OperacaoDemo({ tela }: { tela: TelaOperacao }) {
   const [estado, setEstado] = useState<{ atipico: number; ciclos: Ciclo[] } | null>(null);
@@ -389,11 +415,11 @@ export default function OperacaoDemo({ tela }: { tela: TelaOperacao }) {
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", atualizar); };
   }, [tela]);
   const cicloAberto = estado?.ciclos.find((c) => c.status === "aberto"), aberto = !!cicloAberto;
-  const abasArea = ABAS_LAB.some((a) => a[0] === tela) ? ABAS_LAB : ABAS_APOIO.some((a) => a[0] === tela) ? ABAS_APOIO : ABAS_PAINEL.some((a) => a[0] === tela) ? ABAS_PAINEL : null;
+  const abasArea = [ABAS_LAB, ABAS_RECEBIMENTO, ABAS_PAINEL].find((l) => l.some((a) => a[0] === tela && pode(...a[2])) && l.filter((a) => pode(...a[2])).length > 1) ?? null;
   const conflitos = lista.filter((p) => p.conflito).length, qtdPendencias = conflitos + rec.pendentes.length;
   const soLeitura = (tela === "conferencia" && !pode("conferencia")) || (tela === "pendencias" && !pode("pendencias"));
   return <div class="pagina vigilancia operacao-demo">
-    <header><p class="vig-sobre">Operação do ciclo</p><h1>{ABAS_LAB.some((a) => a[0] === tela) ? "Laboratório" : ABAS_PAINEL.some((a) => a[0] === tela) ? "Painel" : TITULOS[tela]}<AjudaLink /></h1></header>
+    <header><p class="vig-sobre">Operação do ciclo</p><h1>{TITULOS[tela]}<AjudaLink /></h1></header>
     {abasArea && <nav class="clima-abas lab-abas" aria-label="Etapas da área">{abasArea.filter(([, , c]) => pode(...c)).map(([k, n]) => <a key={k} href={`#${k}`} class={tela === k ? "ativa" : ""} aria-current={tela === k ? "page" : undefined}>{n}{k === "pendencias" && qtdPendencias ? ` (${num(qtdPendencias, 0)})` : ""}</a>)}</nav>}
     {sessao()?.distritos_limitados && <p class="op-distrito" role="status">Você está vendo só <b>{sessao()!.distritos_limitados!.join(", ") || "nenhum distrito"}</b>.</p>}
     <p class="op-demo-aviso" role="note">{sessao()?.mascarado ? <><b>Demonstração.</b> Número do imóvel oculto e posição aproximada.</> : sessao()?.sem_login ? <><b>Uso local, sem login.</b> Mostra endereços reais.</> : <><b>Demonstração, conta administradora.</b> Mostra endereços reais.</>} Os registros ficam à parte e não alteram o cadastro, os indicadores oficiais nem os painéis.</p>
@@ -401,7 +427,7 @@ export default function OperacaoDemo({ tela }: { tela: TelaOperacao }) {
     {tela === "painel" && conflitos > 0 && pode("pendencias", "pendencias_ver") && <p class="op-alerta" role="status"><i aria-hidden="true">!</i><span>{num(conflitos, 0)} {conflitos === 1 ? "palheta tem registros divergentes" : "palhetas têm registros divergentes"}. <a href="#pendencias">Ver pendências</a></span></p>}
     {tela === "painel" && cicloAberto && atualizadoEm && <div class="op-atualizacao"><span class={semConexao ? "falha" : ""} role={semConexao ? "alert" : undefined}>{semConexao ? `Sem conexão. Mostrando os dados de ${atualizadoEm.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.` : `Atualizado às ${atualizadoEm.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} · atualiza a cada 30 segundos`}</span><button type="button" disabled={buscando} onClick={() => carregar(false)}>{buscando ? "Atualizando…" : "Atualizar agora"}</button></div>}
     <fieldset class="op-leitura" disabled={soLeitura}>{soLeitura && <p class="op-so-leitura" role="note">Seu perfil pode ver esta tela, mas não alterar.</p>}
-    {!estado ? <p class="vazio" role="status">Carregando…</p> : tela === "rotas" ? <Rotas /> : tela === "digitar" ? (cicloAberto ? <DigitarFichas lista={lista} pendentes={rec.pendentes} pessoas={pessoas} ciclo={cicloAberto} onMudou={mudou} setErro={setErro} /> : <p class="vazio">Abra um ciclo para digitar as fichas.</p>) : tela === "manutencao" ? <VisitasEdl pessoas={pessoas} setErro={setErro} /> : tela === "painel" ? (cicloAberto ? <PainelCiclo atualizacao={atualizadoEm?.getTime() ?? 0} lista={lista} titulo={`Ciclo ${cicloAberto.numero} de ${cicloAberto.ano}`} /> : <section class="cartao"><p class="vazio">Nenhum ciclo aberto. <a href="#ciclos">Abrir um ciclo</a></p></section>) : (tela === "recebimento" || tela === "apoio") ? (aberto ? <Recebimento key={tela} etapa={tela === "apoio" ? "apoio" : "laboratorio"} pessoas={pessoas} lista={[...lista, ...rec.recuperadas]} onMudou={mudou} setErro={setErro} /> : <section class="cartao"><p class="vazio">Nenhum ciclo aberto. <a href="#ciclos">Abrir um ciclo</a></p></section>) : tela === "ciclos" ? <Ciclos ciclos={estado.ciclos} onMudou={mudou} setErro={setErro} onImprimir={() => setDialogoFicha(true)} /> : !aberto ? <section class="cartao"><p class="vazio">Nenhum ciclo aberto. <a href="#ciclos">Abrir um ciclo</a></p></section> : tela === "laboratorio" ? <Laboratorio pessoas={pessoas} lista={[...lista, ...rec.recuperadas]} atipico={estado.atipico} onMudou={mudou} setErro={setErro} /> : tela === "conferencia" ? <Conferencia lista={lista} atipico={estado.atipico} onMudou={mudou} setErro={setErro} /> : <Pendencias lista={lista} anteriores={rec.pendentes} onMudou={mudou} setErro={setErro} />}
+    {!estado ? <p class="vazio" role="status">Carregando…</p> : tela === "rotas" ? <Rotas /> : tela === "digitar" ? (cicloAberto ? <DigitarFichas lista={lista} pendentes={rec.pendentes} pessoas={pessoas} ciclo={cicloAberto} onMudou={mudou} setErro={setErro} /> : <p class="vazio">Abra um ciclo para digitar as fichas.</p>) : tela === "manutencao" ? <VisitasEdl pessoas={pessoas} setErro={setErro} /> : tela === "painel" ? (cicloAberto ? <PainelCiclo atualizacao={atualizadoEm?.getTime() ?? 0} lista={lista} titulo={`Ciclo ${cicloAberto.numero} de ${cicloAberto.ano}`} /> : <section class="cartao"><p class="vazio">Nenhum ciclo aberto. <a href="#ciclos">Abrir um ciclo</a></p></section>) : (tela === "recebimento" || tela === "apoio") ? (aberto ? <Recebimento key={tela} etapa={tela === "apoio" ? "apoio" : "laboratorio"} pessoas={pessoas} lista={[...lista, ...rec.recuperadas]} onMudou={mudou} setErro={setErro} /> : <section class="cartao"><p class="vazio">Nenhum ciclo aberto. <a href="#ciclos">Abrir um ciclo</a></p></section>) : tela === "historico" ? <Historico ciclos={estado.ciclos} /> : tela === "ciclos" ? <Ciclos ciclos={estado.ciclos} palhetas={lista} onMudou={mudou} setErro={setErro} onImprimir={() => setDialogoFicha(true)} /> : !aberto ? <section class="cartao"><p class="vazio">Nenhum ciclo aberto. <a href="#ciclos">Abrir um ciclo</a></p></section> : tela === "laboratorio" ? <Laboratorio pessoas={pessoas} lista={[...lista, ...rec.recuperadas]} atipico={estado.atipico} onMudou={mudou} setErro={setErro} /> : tela === "conferencia" ? <Conferencia lista={lista} atipico={estado.atipico} onMudou={mudou} setErro={setErro} /> : <Pendencias lista={lista} anteriores={rec.pendentes} onMudou={mudou} setErro={setErro} />}
     </fieldset>
     {tela === "ciclos" && cicloAberto && dialogoFicha && <DialogoFichas lista={lista} onFechar={() => setDialogoFicha(false)} onImprimir={(b, x) => { setImpressao({ bairros: b, tipo: x }); setTimeout(() => print(), 60); }} />}
     {tela === "ciclos" && cicloAberto && impressao?.bairros.map((b) => <Fichas key={b} ciclo={cicloAberto} lista={lista} bairro={b} tipo={impressao.tipo} />)}

@@ -804,3 +804,19 @@ button.dica-botao { flex: none; display: inline-flex; width: 24px; min-width: 24
 .cad-secao input[type=radio], .cad-secao input[type=checkbox] { width: auto; flex: none; margin: 0; } .cad-secao .cadastro-mudanca label.check { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .cad-separado .link { margin-left: 6px; } .cad-separado q { font-weight: 600; } .cad-separado .link { padding: 0; border: 0; background: none; color: var(--destaque); text-decoration: underline; cursor: pointer; }
 .cad-sugestao { display: grid; gap: 6px; padding: 8px 10px; border: 1px dashed var(--borda); border-radius: 6px; font-size: 13px; } .cad-sugestao button { justify-self: start; padding: 6px 10px; font-size: 13px; }
+.menu-contador { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 10px; background: var(--perigo); color: var(--superficie); font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; }
+@media (min-width: 861px) { .recolhido .lateral nav a { position: relative; } .recolhido .menu-contador { position: absolute; top: 2px; right: 4px; min-width: 8px; height: 8px; padding: 0; font-size: 0; } }
+.progresso { display: grid; gap: 8px; margin: 10px 0 4px; }
+.progresso-manchete { margin: 0; font-size: 15px; } .progresso-manchete b { font-size: 22px; font-variant-numeric: tabular-nums; } .progresso-manchete strong { margin-left: 6px; font-size: 22px; color: var(--destaque-t); font-variant-numeric: tabular-nums; } .progresso-manchete span { color: var(--texto2); }
+.progresso-barra { display: flex; height: 18px; overflow: hidden; border-radius: 5px; background: color-mix(in srgb, var(--borda) 55%, transparent); }
+.progresso-barra i { display: block; height: 100%; min-width: 0; transition: width .3s, opacity .2s; } .progresso-barra i + i { box-shadow: inset 1px 0 0 var(--superficie); } .progresso-barra i.apagada { opacity: .25; }
+.progresso-legenda { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 2px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.progresso-legenda ul { display: grid; gap: 1px; margin: 4px 0 0; padding: 0; list-style: none; }
+.progresso-legenda ul button, .progresso-legenda ul span { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 26px; padding: 2px 6px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--texto); font: inherit; text-align: left; }
+.progresso-legenda ul button:hover { border-color: var(--borda); } .progresso-legenda ul button.ativo { border-color: var(--destaque); background: color-mix(in srgb, var(--destaque) 10%, transparent); }
+.progresso-legenda ul b { margin-left: auto; font-variant-numeric: tabular-nums; } .progresso-legenda i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
+.progresso-grupo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; padding: 0 6px; font-variant-numeric: tabular-nums; } .progresso-grupo small { color: var(--texto2); }
+.progresso.compacta .progresso-manchete b, .progresso.compacta .progresso-manchete strong { font-size: 17px; } .progresso.compacta .progresso-barra { height: 12px; }
+@media (max-width: 760px) { .progresso-legenda { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.hist-ciclos td small { color: var(--texto2); } .hist-barra { display: inline-block; width: 70px; height: 8px; margin-right: 8px; overflow: hidden; border-radius: 4px; vertical-align: middle; background: color-mix(in srgb, var(--borda) 60%, transparent); } .hist-barra i { display: block; height: 100%; background: #0d8a65; }
+.hist-secao { margin: 22px 0 4px; font-size: 18px; } .op-fluxo-embutido { display: grid; gap: 14px; } .op-fluxo-embutido .vig-titulo-h { margin: 2px 0; font-size: 20px; }

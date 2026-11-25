@@ -84,7 +84,8 @@ function Leituras() {
 }
 
 /** Painel operacional: o que falta, onde demora e onde se perde. */
-export default function Operacao() {
+/** Com `embutido`, aparece dentro do Histórico do Painel do ciclo, sem título de página. */
+export default function Operacao({ embutido = false }: { embutido?: boolean }) {
   const [cicloId, setCicloId] = useCiclo();
   const [r, setR] = useState<ResumoOperacao | null>(null);
   const [erro, setErro] = useState("");
@@ -103,11 +104,11 @@ export default function Operacao() {
   return (
     <>
     <BarraCiclo ciclo={r.ciclo} ciclos={r.ciclos} onMudar={setCicloId} />
-    <div class="pagina vigilancia">
+    <div class={embutido ? "op-fluxo-embutido" : "pagina vigilancia"}>
       <header class="vig-topo">
         <div>
-          <p class="vig-sobre">Fluxo em Recife</p>
-          <h1 aria-live="polite">{tituloOperacao(r)}<AjudaLink /></h1>
+          <p class="vig-sobre">Tempo e perdas em Recife</p>
+          {embutido ? <h3 class="vig-titulo-h" aria-live="polite">{tituloOperacao(r)}</h3> : <h1 aria-live="polite">{tituloOperacao(r)}<AjudaLink /></h1>}
           {temFluxo && <p class="vig-sub">{subtituloOperacao(r)}</p>}
         </div>
       </header>
