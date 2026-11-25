@@ -29,12 +29,6 @@ deployments:
     concurrency_limit: 1
     schedules: []
 
-  - name: mensal
-    entrypoint: aedes/flows.py:fluxo_compesa_relatorio
-    work_pool: *ingest
-    concurrency_limit: 1
-    schedules: []
-
   - name: recalculo
     entrypoint: aedes/flows.py:fluxo_qc_chuva
     work_pool: { name: aedes, work_queue_name: transform }

@@ -6,7 +6,7 @@ import uuid
 from .comum import conectar
 
 # fonte, idade máxima em horas
-ATUALIDADE = [("apac_api", 3), ("apac_xlsx", 30), ("compesa_calendario", 14), ("compesa_relatorio", 30),
+ATUALIDADE = [("apac_api", 3), ("apac_xlsx", 30), ("compesa_calendario", 14),
               ("openmeteo_obs", 30), ("openmeteo_previsao", 30), ("infodengue", 30)]
 
 # regra, dimensão, SQL que conta violações, limite de alerta, detalhe
@@ -17,7 +17,6 @@ CONTAGENS = [
     ("superficie_chuva_incompleta", "completude", """SELECT count(*) FROM (SELECT g.municipio_ibge, d.data FROM gold.chuva_celula_dia d JOIN ref.grade_chuva g ON g.id = d.celula_id
         GROUP BY 1, 2 HAVING count(*) <> (SELECT count(*) FROM ref.grade_chuva x WHERE x.municipio_ibge = g.municipio_ibge)) y""", 0, "Dias sem todos os hexágonos"),
     ("celulas_clima_sem_area", "completude", "SELECT count(*) FROM ref.ponto_clima WHERE area IS NULL OR peso IS NULL", 0, "Células do modelo sem área de influência"),
-    ("calendario_contradiz_relatorio", "consistencia", "SELECT count(*) FROM gold.abastecimento_conferencia_mes WHERE resultado = 'contradiz'", 0, "Áreas-mês em que calendário e relatório divergem"),
     ("estacoes_com_alerta_de_vies", "consistencia", "SELECT count(*) FROM gold.estacao_qc WHERE alerta_vies", 1, "Estações fora da faixa de viés"),
 ]
 

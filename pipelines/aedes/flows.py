@@ -1,7 +1,7 @@
 """Fluxos Prefect: atualização contínua e importação iniciada pelo web app."""
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 from prefect import flow, get_run_logger, task
 from prefect.runtime import flow_run as contexto
@@ -92,23 +92,6 @@ def fluxo_compesa() -> dict:
     return r
 
 
-@task(name="compesa-relatorio", retries=2, retry_delay_seconds=600)
-def t_compesa_relatorio(meses: int) -> dict:
-    fim = hoje()
-    ano, mes = fim.year, fim.month - meses
-    while mes < 1:
-        ano, mes = ano - 1, mes + 12
-    return compesa.coletar_relatorio(date(ano, mes, 1), fim)
-
-
-@flow(name="compesa-relatorio")
-def fluxo_compesa_relatorio(meses: int = 3) -> dict:
-    with fila_compesa.exclusao_diaria():
-        r = t_compesa_relatorio(meses)
-    get_run_logger().info("Relatório Compesa: %s", r)
-    return r
-
-
 @flow(name="fila-compesa")
 def fluxo_fila_compesa() -> dict:
     r = fila_compesa.processar()
@@ -165,7 +148,7 @@ def fluxo_diario_unico() -> dict:
         return r
 
     fontes = [('apac', fluxo_apac_diario), ('openmeteo', clima),
-              ('compesa-calendario', fluxo_compesa), ('compesa-relatorio', fluxo_compesa_relatorio),
+              ('compesa-calendario', fluxo_compesa),
               ('infodengue', fluxo_infodengue)]
     disparos = [('apac', fila_apac.disparar), ('openmeteo', fila_clima.disparar),
                 ('compesa', fila_compesa.disparar), ('infodengue', fila_infodengue.disparar)]

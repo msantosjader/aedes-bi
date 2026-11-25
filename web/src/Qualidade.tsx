@@ -11,7 +11,7 @@ const DIMENSOES: [string, string, string][] = [
 const ESTADO: Record<string, [string, string]> = { ok: ["✓ OK", "sucesso"], alerta: ["! Alerta", "concluida_com_erros"], falha: ["✕ Falha", "falha"] };
 const FONTES: Record<string, string> = {
   apac_api: "APAC: leituras de 24 h", apac_xlsx: "APAC: histórico diário", compesa_areas: "Compesa: áreas", compesa_calendario: "Compesa: calendário",
-  compesa_relatorio: "Compesa: relatório mensal", gold_chuva: "Superfície de chuva (Postgres)", spark_chuva: "Superfície de chuva (PySpark)", ibge_municipios: "IBGE: municípios",
+  gold_chuva: "Superfície de chuva (Postgres)", spark_chuva: "Superfície de chuva (PySpark)", ibge_municipios: "IBGE: municípios",
   infodengue: "InfoDengue", openmeteo_obs: "Open-Meteo: observado", openmeteo_previsao: "Open-Meteo: previsão",
 };
 
