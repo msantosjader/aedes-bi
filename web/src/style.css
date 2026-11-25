@@ -825,3 +825,8 @@ button.dica-botao { flex: none; display: inline-flex; width: 24px; min-width: 24
 .inicio-faixa-pend { margin: 0; color: var(--texto2); font-size: 13px; } .inicio-faixa .progresso { margin: 4px 0 2px; }
 .inicio .vig-topo { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px; } .inicio-mais { white-space: nowrap; font-weight: 600; }
 .inicio-limites summary { cursor: pointer; font-weight: 700; } .inicio-limites h3 { margin: 12px 0 4px; font-size: 15px; }
+.ovt-opcoes { position: relative; } .ovt-opcoes summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--borda); border-radius: 6px; background: var(--superficie); font-size: 13px; font-weight: 600; cursor: pointer; list-style: none; } .ovt-opcoes summary::-webkit-details-marker { display: none; } .ovt-opcoes summary::after { content: "▾"; margin-left: 6px; }
+.ovt-opcoes[open] .ovt-rec-grupo { position: absolute; z-index: 20; right: 0; top: calc(100% + 4px); display: grid; gap: 6px; padding: 8px; border: 1px solid var(--borda); border-radius: 8px; background: var(--superficie); box-shadow: 0 6px 18px rgb(0 0 0 / .14); }
+@media (max-width: 640px) { .ovt-opcoes[open] .ovt-rec-grupo { left: 0; right: auto; } }
+.admin-grupo { display: grid; gap: 8px; margin-top: 14px; } .admin-grupo > h2 { margin: 0; font-size: 17px; } .admin-grupo > h2 small { margin-left: 6px; color: var(--texto2); font-size: 13px; font-weight: 400; }
+.central .cartao h3 { margin: 0 0 4px; font-size: 16px; }
