@@ -19,7 +19,7 @@ export type ValorOvt = { ido: number | null; idv: number | null; ipo: number | n
 export type ValoresOvt = Record<string, ValorOvt>;
 export type UnidadeSelecionada = { nivel: "municipio" | NivelOvt; id: number; nome: string };
 
-export const SITUACAO: Record<string, string> = { sustentada: "Elevação sustentada", atencao: "Alta neste ciclo", dentro_do_padrao: "Dentro do padrão", amostra_baixa: "Amostra baixa", sem_base: "Histórico curto" };
+export const SITUACAO: Record<string, string> = { sustentada: "Alta há 2 ciclos", atencao: "Alta neste ciclo", dentro_do_padrao: "Dentro do padrão", amostra_baixa: "Amostra baixa", sem_base: "Histórico curto" };
 const LIMITES: [[number, number], [number, number]] = [[-35.0167, -8.1551], [-34.859, -7.9292]];
 const CONSULTA = "municipios=2611606";
 const CAMADAS = ["vig-grade", "vig-distritos", "vig-bairros"];

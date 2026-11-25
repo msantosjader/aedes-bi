@@ -33,9 +33,9 @@ export function titulo(r: ResumoVigilancia) {
     : p <= -LIMITE ? `O IDO caiu ${n1(-p)}% ${quando}`
     : `O IDO ficou próximo do ciclo anterior ${quando}`;
   if (semHistorico(r)) return `${parte}, ainda sem histórico para classificar os bairros.`;
-  if (!s) return `${parte}, sem bairro em elevação sustentada.`;
-  const verbo = s === 1 ? "segue" : "seguem";
-  return `${parte}, ${p !== null && p <= -LIMITE ? "mas" : "e"} ${bairros(s)} ${verbo} em elevação sustentada.`;
+  if (!s) return `${parte}, sem bairro acima da própria média há 2 ciclos.`;
+  const verbo = s === 1 ? "está" : "estão";
+  return `${parte}, ${p !== null && p <= -LIMITE ? "mas" : "e"} ${bairros(s)} ${verbo} acima da própria média há 2 ciclos.`;
 }
 
 export function subtitulo(r: ResumoVigilancia) {

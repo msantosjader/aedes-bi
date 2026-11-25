@@ -8,7 +8,7 @@ import Kpi from "./Kpi";
 import { ressalvas, subtitulo, titulo, type Prioridade, type ResumoEdl, type ResumoVigilancia } from "./narrativa";
 import MapaOvt, { SITUACAO } from "./MapaOvt";
 import { formatarVariacao } from "./visual";
-import { AjudaLink } from "./Dica";
+import Dica, { AjudaLink } from "./Dica";
 
 const fx = (v: number | string | null) => (v === null ? "—" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 
@@ -49,7 +49,7 @@ export default function VisaoGeral() {
         {erro && <p class="alerta" role="alert">{erro}</p>}
       <div class="kpi-grade tres">
         <Kpi dica="ido" principal rotulo={`IDO do ciclo ${r.ciclo.numero} de ${r.ciclo.ano}`} valor={m.ido === null ? null : Number(m.ido)} anterior={m.ido_anterior === null ? null : Number(m.ido_anterior)} comparacao="contra o ciclo anterior" subirE="pior" nota={m.variacao_ano_pct === null ? `Sem ciclo ${r.ciclo.numero} de ${r.ciclo.ano - 1} para comparar` : `${Number(m.variacao_ano_pct) > 0 ? "▲" : Number(m.variacao_ano_pct) < 0 ? "▼" : "="} ${formatarVariacao(Number(m.variacao_ano_pct))} contra o ciclo ${r.ciclo.numero} de ${r.ciclo.ano - 1}`} />
-        <Kpi rotulo="Bairros em elevação sustentada" valor={r.contagem.sustentada} casas={0} unidade={`de ${r.contagem.bairros - r.contagem.amostra_baixa} avaliados`} aviso={r.contagem.atencao ? `+ ${r.contagem.atencao} com alta neste ciclo` : undefined} />
+        <Kpi dica="elevacao" rotulo="Bairros acima da média há 2 ciclos" valor={r.contagem.sustentada} casas={0} unidade={`de ${r.contagem.bairros - r.contagem.amostra_baixa} avaliados`} aviso={r.contagem.atencao ? `+ ${r.contagem.atencao} com alta neste ciclo` : undefined} />
         <Kpi dica="cobertura" rotulo="Cobertura do ciclo" valor={Number(m.cobertura)} unidade="%" anterior={r.cobertura_anterior === null ? null : Number(r.cobertura_anterior)} comparacao="contra o ciclo anterior" subirE="melhor" emPontos={3} n={m.palhetas} nome_n="palhetas previstas" />
       </div>
         <a class="vig-guia-link" href="#ovitrampas" onClick={pedirGuiaIndicadores}>O que significam IDO e Cobertura →</a>
@@ -57,11 +57,11 @@ export default function VisaoGeral() {
         <MapaOvt cicloId={r.ciclo.id} raioAcao={raioAcao} titulo={`Onde o IDO está mais alto · ciclo ${r.ciclo.numero} de ${r.ciclo.ano}`} foco={foco} onLimparFoco={() => setFoco(null)} />
         <section class="cartao vig-prioridades" aria-label="Bairros prioritários">
           <h2>{r.prioridades.length ? "Onde agir primeiro" : "Nenhum bairro exige prioridade"}</h2>
-          <small>Comparado à média dos 6 ciclos anteriores de cada bairro</small>
-          {r.prioridades.length > 0 && <ol>{r.prioridades.map((p) => <li key={p.id} class={`${p.situacao}${foco?.id === p.id ? " selecionado" : ""}`}><button type="button" onClick={() => focar(p)} aria-label={`${p.nome}, ${p.distrito}. ${SITUACAO[p.situacao]}. IDO ${num(p.ido)}, ${formatarVariacao(Number(p.acima_media_pct), 0)} sobre a média recente. Mostrar no mapa.`}>
-            <span class="nome"><b>{p.nome}</b><small>{p.distrito} · n = {num(p.examinadas, 0)}</small></span>
+          <small>IDO do ciclo comparado à média dos 6 ciclos anteriores do próprio bairro. Entra quem fica 25% ou mais acima dessa média<Dica termo="elevacao" /></small>
+          {r.prioridades.length > 0 && <ol>{r.prioridades.map((p) => <li key={p.id} class={`${p.situacao}${foco?.id === p.id ? " selecionado" : ""}`}><button type="button" onClick={() => focar(p)} aria-label={`${p.nome}, ${p.distrito}. ${SITUACAO[p.situacao]}. IDO ${num(p.ido)}, média dos 6 ciclos anteriores ${num(p.media_6, 0)}, ${formatarVariacao(Number(p.acima_media_pct), 0)}. Mostrar no mapa.`}>
+            <span class="nome"><b>{p.nome}</b><small>{p.distrito} · {num(p.examinadas, 0)} palhetas</small></span>
             <span class="selo-situacao"><i aria-hidden="true">{p.situacao === "sustentada" ? "▲▲" : "▲"}</i> {SITUACAO[p.situacao]}</span>
-            <span class="numero"><b>{num(p.ido, 0)}</b><small>{formatarVariacao(Number(p.acima_media_pct), 0)} sobre {num(p.media_6, 0)}</small></span>
+            <span class="numero"><b><small>IDO </small>{num(p.ido, 0)}</b><small>média {num(p.media_6, 0)} · {formatarVariacao(Number(p.acima_media_pct), 0)}</small></span>
           </button></li>)}</ol>}
         </section>
       </div>

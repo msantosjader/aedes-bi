@@ -27,7 +27,7 @@ function Prioridades({ r }: { r: ResumoEdl }) {
     <ol tabIndex={0} aria-label="Bairros prioritários">{r.prioridades.map((p) => <li key={p.id} class={Number(p.ovt_perto) * 2 >= Number(p.ovt) ? "com-edl" : "sem-edl"}>
       <b>{p.nome}</b>
       <span class="dir"><b>{num(p.ovt_perto, 0)} de {num(p.ovt, 0)}</b><small>ovitrampas no raio · {num(p.edls, 0)} EDLs no bairro</small></span>
-      <small>{p.distrito} · {p.situacao === "sustentada" ? "▲▲ Elevação sustentada" : "▲ Alta neste ciclo"}</small>
+      <small>{p.distrito} · {p.situacao === "sustentada" ? "▲▲ Alta há 2 ciclos" : "▲ Alta neste ciclo"}</small>
     </li>)}</ol>
   </section>;
 }

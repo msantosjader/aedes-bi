@@ -5,6 +5,7 @@ export const TERMOS = {
   ipo: { nome: "IPO", texto: "Índice de Positividade de Ovitrampas. Porcentagem das armadilhas examinadas com ao menos um ovo: positivas ÷ examinadas × 100.", artigo: "ovitrampas" },
   ido: { nome: "IDO", texto: "Índice de Densidade de Ovos. Média de ovos nas armadilhas positivas: total de ovos ÷ positivas. Não é porcentagem.", artigo: "ovitrampas" },
   idv: { nome: "IDV", texto: "Índice de Densidade Vetorial. Média de ovos por armadilha examinada, com ou sem ovos: total de ovos ÷ examinadas.", artigo: "ovitrampas" },
+  elevacao: { nome: "Alta há 2 ciclos", texto: "O bairro teve IDO pelo menos 25% acima da média dos seus 6 ciclos anteriores neste ciclo e no anterior, com ao menos 10 palhetas examinadas. Só neste ciclo é \"alta neste ciclo\". Exemplo: IDO 324 contra média 202 é +60%. É critério do projeto, não meta oficial.", artigo: "visao" },
   cobertura: { nome: "Cobertura", texto: "Porcentagem das palhetas previstas no ciclo que foram examinadas. Cobertura baixa deixa os índices menos confiáveis.", artigo: "ovitrampas" },
   ciclo: { nome: "Ciclo", texto: "Período de instalação, exposição e coleta das palhetas. Início e fim são o planejado. Abrir e Fechar registram as datas reais.", artigo: "ciclos" },
   ovt: { nome: "OVT", texto: "Ovitrampa: armadilha com uma palheta onde o mosquito deposita ovos.", artigo: "campo-0" },

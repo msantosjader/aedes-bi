@@ -9,10 +9,10 @@ const base = () => ({
 });
 const com = (f) => { const r = base(); f(r); return r; };
 
-assert.equal(titulo(base()), "O IDO caiu 15,1% no ciclo 12 de 2026, mas 3 bairros seguem em elevação sustentada.");
-assert.equal(titulo(com((r) => { r.municipio.variacao_pct = 20; })), "O IDO subiu 20,0% no ciclo 12 de 2026, e 3 bairros seguem em elevação sustentada.");
-assert.equal(titulo(com((r) => { r.municipio.variacao_pct = 4; r.contagem.sustentada = 0; })), "O IDO ficou próximo do ciclo anterior no ciclo 12 de 2026, sem bairro em elevação sustentada.");
-assert.equal(titulo(com((r) => { r.contagem.sustentada = 1; })), "O IDO caiu 15,1% no ciclo 12 de 2026, mas 1 bairro segue em elevação sustentada.");
+assert.equal(titulo(base()), "O IDO caiu 15,1% no ciclo 12 de 2026, mas 3 bairros estão acima da própria média há 2 ciclos.");
+assert.equal(titulo(com((r) => { r.municipio.variacao_pct = 20; })), "O IDO subiu 20,0% no ciclo 12 de 2026, e 3 bairros estão acima da própria média há 2 ciclos.");
+assert.equal(titulo(com((r) => { r.municipio.variacao_pct = 4; r.contagem.sustentada = 0; })), "O IDO ficou próximo do ciclo anterior no ciclo 12 de 2026, sem bairro acima da própria média há 2 ciclos.");
+assert.equal(titulo(com((r) => { r.contagem.sustentada = 1; })), "O IDO caiu 15,1% no ciclo 12 de 2026, mas 1 bairro está acima da própria média há 2 ciclos.");
 assert.match(titulo(com((r) => { r.municipio.variacao_pct = null; })), /^O IDO foi de 189,7/);
 assert.match(titulo(com((r) => { r.municipio.ido = null; })), /não tem palhetas/);
 assert.equal(subtitulo(base()), "Cajueiro, Fundão e Encruzilhada são a prioridade de inspeção neste ciclo. Outros 12 bairros subiram neste ciclo e pedem acompanhamento.");
