@@ -238,7 +238,7 @@ function App({ s }: { s: Sessao }) {
             <a class="admin-voltar" href="#administracao"><span aria-hidden="true">‹</span> Administração</a>
             {ADMIN.filter(([k]) => podeTela(k)).map(([k, n]) => <a key={k} href={`#${k}`} class={k === aba ? "ativa" : ""} aria-current={k === aba ? "page" : undefined}>{n}</a>)}
           </nav>}
-          {secaoCadastro && <nav class="admin-abas" aria-label="Gerenciar cadastro">
+          {secaoCadastro && <nav class="admin-abas" aria-label="Cadastro">
             {CADASTROS.filter(([k]) => podeTela(k)).map(([k, n]) => <a key={k} href={`#${k}`} class={k === aba ? "ativa" : ""} aria-current={k === aba ? "page" : undefined}>{n}</a>)}
           </nav>}
           {comLinhaTempo && meta && min && max && <LinhaTempo min={min} hoje={infodengue ? max : meta.hoje} max={max}
