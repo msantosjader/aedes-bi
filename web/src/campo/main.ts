@@ -83,7 +83,8 @@ let rotuloPosicao = "Posição", pessoaAtual = 0, ehAgente = false;
 async function pedir<T>(url: string, init?: RequestInit): Promise<T> {
   const c = new AbortController(), t = setTimeout(() => c.abort(), ESPERA);
   try {
-    const r = await fetch(url, { ...init, signal: c.signal, cache: "no-store" });
+    // O cabeçalho faz o servidor tratar esta sessão como Agente.
+    const r = await fetch(url, { ...init, headers: { ...(init?.headers as Record<string, string>), "X-Aedes-App": "campo" }, signal: c.signal, cache: "no-store" });
     if (!r.ok) throw new Error(String(r.status));
     return await r.json();
   } finally { clearTimeout(t); }
@@ -411,7 +412,7 @@ function telaSemRota() {
   const botao = (t: string) => `<button class="sec" id="atualizar">${t}</button>`;
   if (estadoRota === "carregando") return '<p class="sub" role="status">Buscando o ciclo aberto…</p>';
   if (estadoRota === "sem_login") return '<p class="sub">Entre com seu e-mail @cesar.school para baixar a rota.</p><a class="pri lnk" href="/?voltar=/campo">Entrar</a>';
-  if (estadoRota === "sem_perfil") return '<p class="sub">Seu perfil atual não usa o app de campo.</p><a class="pri lnk" href="/?perfil=1&voltar=/campo">Trocar perfil</a>';
+  if (estadoRota === "sem_perfil") return '<p class="sub">Esta conta não tem acesso ao app de campo.</p>';
   if (estadoRota === "sem_sinal") return `<p class="sub" role="status">Sem internet. A rota será buscada quando o sinal voltar.</p>${botao("Tentar agora")}`;
   if (estadoRota === "falha") return `<p class="err" role="alert">Não foi possível falar com o servidor. Tentando de novo automaticamente.</p>${botao("Tentar agora")}`;
   if (estadoRota === "sem_ciclo") return `<p class="sub">Nenhum ciclo aberto no momento.</p>${botao("Verificar novamente")}`;
@@ -454,7 +455,7 @@ async function sincronizar() {
         else throw new Error("falha temporária");
       }
     }
-  } catch (e) { const m = (e as Error).message; avisoEnvio = m === "401" ? "Sua sessão expirou. Os registros continuam salvos. Entre novamente para enviar." : m === "403" ? "Seu perfil atual não envia registros de campo. Os registros continuam salvos." : navigator.onLine ? "O sinal oscilou. Os registros continuam salvos e o envio será repetido." : ""; }
+  } catch (e) { const m = (e as Error).message; avisoEnvio = m === "401" ? "Sua sessão expirou. Os registros continuam salvos. Entre novamente para enviar." : m === "403" ? "Esta conta não envia registros de campo. Os registros continuam salvos." : navigator.onLine ? "O sinal oscilou. Os registros continuam salvos e o envio será repetido." : ""; }
   enviando = false;
   fila = await lerFila();
   if (houveEnvio) await baixarRota();
@@ -506,6 +507,30 @@ if ("serviceWorker" in navigator) {
   document.addEventListener("click", () => setTimeout(() => { if (novaVersao && !document.querySelector("#f")) location.reload(); }, 0));
 }
 
+type Agente = { id: number; nome: string };
+const nomeAgente = (a: Agente) => a.nome.replace(" Exemplo", "");
+/** O envio usa o agente da sessão, então a troca espera a fila esvaziar e exige internet. */
+async function abrirAgentes(lista: Agente[]) {
+  const d = $("#agentes") as HTMLDialogElement;
+  fila = await lerFila();
+  const trava = fila.length ? `Envie os ${fila.length} registros guardados antes de trocar de agente.` : enviando ? "Aguarde o envio terminar." : !navigator.onLine ? "A troca de agente precisa de internet." : "";
+  d.innerHTML = `<h2 id="agentes-t">Atuar como qual agente?</h2><p class="sub" id="agentes-msg" role="status">${esc(trava || "Pessoas de exemplo da demonstração.")}</p>${lista.map((a) => `<button type="button" data-a="${a.id}" aria-pressed="${a.id === pessoaAtual}" ${trava ? "disabled" : ""}>${esc(nomeAgente(a))}</button>`).join("")}<button type="button" data-fechar>Fechar</button>`;
+  (d.querySelector("[data-fechar]") as HTMLElement).onclick = () => d.close();
+  d.querySelectorAll<HTMLButtonElement>("[data-a]").forEach((b) => { b.onclick = async () => {
+    if (Number(b.dataset.a) === pessoaAtual) { d.close(); return; }
+    // Uma ficha aberta seria perdida e ficaria com o agente errado.
+    if (document.querySelector("#f") && !confirm("Há uma ficha aberta e não salva. Trocar mesmo assim?")) return;
+    d.querySelectorAll<HTMLButtonElement>("[data-a]").forEach((x) => { x.disabled = true; });
+    try { await trocarAgente(Number(b.dataset.a)); location.reload(); }
+    catch { $("#agentes-msg").textContent = "Não foi possível trocar. Tente novamente."; d.querySelectorAll<HTMLButtonElement>("[data-a]").forEach((x) => { x.disabled = false; }); }
+  }; });
+  d.showModal();
+}
+async function trocarAgente(id: number) {
+  const r = await fetch("/api/v1/auth/perfil", { method: "PUT", headers: { "Content-Type": "application/json", "X-Aedes-App": "campo" }, body: JSON.stringify({ agente_id: id }) });
+  if (!r.ok) throw new Error(String(r.status));
+}
+
 (async () => {
   [rota, fila] = await Promise.all([lerRota(), lerFila()]);
   if (rota && rota.v !== 2) { await apagarRota(); rota = undefined; } // Rota de teste de versões anteriores.
@@ -514,10 +539,12 @@ if ("serviceWorker" in navigator) {
   pintarTema(); pintar();
   navigator.storage?.persist?.();
   try {
-    const x = await pedir<{ mascarado: boolean; sem_login: boolean; perfil: string; pessoa: { id: number; nome: string } | null }>("/api/v1/auth/sessao");
+    const x = await pedir<{ mascarado: boolean; sem_login: boolean; perfil: string; agentes: Agente[]; pessoa: Agente | null }>("/api/v1/auth/sessao");
     rotuloPosicao = x.mascarado ? "Posição aproximada" : "Local exato"; pessoaAtual = x.pessoa?.id ?? 0; ehAgente = x.perfil === "agente" && !!x.pessoa;
-    const l = document.querySelector("#perfil") as HTMLElement | null;
-    if (l && !x.sem_login) { l.hidden = false; if (x.pessoa) l.textContent = x.pessoa.nome.replace(" Exemplo", ""); }
+    if (!x.sem_login && x.agentes.length) {
+      const l = $("#perfil"), nome = x.pessoa ? nomeAgente(x.pessoa) : "Escolher agente";
+      l.hidden = false; l.textContent = nome; l.setAttribute("aria-label", `Agente: ${nome}. Trocar`); l.onclick = () => abrirAgentes(x.agentes);
+    }
     // Outra pessoa da demonstração não herda a rota guardada, salvo se houver registro a enviar.
     if (rota && (rota.pessoa ?? 0) !== pessoaAtual && !fila.length) { await apagarRota(); rota = undefined; pintar(); }
   } catch { /* Sem sinal: continua com a rota guardada. */ }

@@ -1,5 +1,4 @@
-export type PessoaDemo = { id: number; nome: string; perfil: string };
-export type Sessao = { distritos_limitados: string[] | null; pessoa: { id: number; nome: string } | null; personas: PessoaDemo[]; usuario_id: number; nome: string; email: string; perfil: string; perfis: { id: string; nome: string }[]; capacidades: string[]; admin_real: boolean; mascarado: boolean; sem_login: boolean };
+export type Sessao = { distritos_limitados: string[] | null; pessoa: { id: number; nome: string } | null; usuario_id: number; nome: string; email: string; perfil: string; capacidades: string[]; admin_real: boolean; alterna_visao: boolean; mascarado: boolean; sem_login: boolean };
 
 let atual: Sessao | null = null;
 
@@ -31,5 +30,6 @@ async function enviarAcesso(url: string, method: string, corpo?: unknown) {
 export const pedirAcesso = (email: string) => enviarAcesso("pedir", "POST", { email });
 export const entrarComToken = (token: string) => enviarAcesso("entrar", "POST", { token });
 export const entrarComCodigo = (email: string, codigo: string) => enviarAcesso("entrar", "POST", { email, codigo });
-export const escolherPerfil = (perfil: string, pessoa_id?: number) => enviarAcesso("perfil", "PUT", { perfil, ...(pessoa_id ? { pessoa_id } : {}) });
+/** Só a conta administradora alterna, e o servidor confere. */
+export const alternarVisao = (visao: "administrador" | "gestor") => enviarAcesso("perfil", "PUT", { visao });
 export const sair = () => enviarAcesso("sair", "POST");

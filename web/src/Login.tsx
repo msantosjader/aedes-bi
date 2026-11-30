@@ -1,16 +1,5 @@
 import { useState } from "preact/hooks";
-import { entrarComCodigo, entrarComToken, escolherPerfil, pedirAcesso, type Sessao } from "./acesso";
-
-const DESCRICAO: Record<string, string> = {
-  administrador: "Vê todas as áreas, inclusive a administração.",
-  gestor: "Abre e fecha ciclos, confere contagens e define prazos.",
-  analista: "Acompanha toda a cidade e digita as fichas em papel.",
-  supervisor: "Acompanha o campo e resolve pendências.",
-  apoio: "Digita fichas e recebe palhetas no ponto de apoio.",
-  laboratorio: "Recebe palhetas e registra as contagens.",
-  agente: "Usa o app de campo para registrar visitas.",
-  consulta: "Vê os painéis agregados.",
-};
+import { entrarComCodigo, entrarComToken, pedirAcesso } from "./acesso";
 
 const Marca = () => <div class="login-marca"><img src="/logo-simbolo.png" alt="" width="34" height="43" /><strong>Aedes <span>BI</span></strong></div>;
 
@@ -35,19 +24,5 @@ export function Login({ onEntrou }: { onEntrou: () => void }) {
       <button type="submit" class="primario" disabled={ocupado || codigo.length !== 6}>{ocupado ? "Entrando…" : "Entrar"}</button>
       <button type="button" onClick={() => { setEnviado(false); setCodigo(""); setErro(""); }}>Usar outro email</button>
     </form>}
-  </section></main>;
-}
-
-/** Na demonstração, a pessoa escolhe como quer ver o sistema. */
-export function EscolherPerfil({ s, onEscolheu }: { s: Sessao; onEscolheu: (perfil: string) => void }) {
-  const [erro, setErro] = useState(""), [ocupado, setOcupado] = useState(false), [perfil, setPerfil] = useState<string | null>(null);
-  const salvar = async (id: string, pessoa?: number) => { setErro(""); setOcupado(true); try { await escolherPerfil(id, pessoa); onEscolheu(id); } catch (e) { setErro((e as Error).message); setOcupado(false); } };
-  const clicar = (id: string) => { if (s.personas.filter((p) => p.perfil === id).length > 1) setPerfil(id); else salvar(id); };
-  const pessoas = s.personas.filter((p) => p.perfil === perfil), nome = s.perfis.find((p) => p.id === perfil)?.nome;
-  return <main class="login"><section class="login-cartao largo"><Marca />{perfil ? <><h1>Atuar como qual {nome}?</h1><p>Você vê o sistema como essa pessoa de exemplo.</p></> : <><h1>Escolha um perfil</h1><p>Demonstração. Você pode trocar a qualquer momento no menu lateral.</p></>}
-    {erro && <p class="alerta" role="alert">{erro}</p>}
-    {perfil ? <><div class="login-perfis">{pessoas.map((p) => <button type="button" key={p.id} class={p.id === s.pessoa?.id ? "ativo" : ""} aria-pressed={p.id === s.pessoa?.id} disabled={ocupado} onClick={() => salvar(perfil, p.id)}><b>{p.nome}</b></button>)}</div><button type="button" onClick={() => setPerfil(null)}>Voltar aos perfis</button></>
-    : <div class="login-perfis">{s.perfis.map((p) => <button type="button" key={p.id} class={p.id === s.perfil ? "ativo" : ""} aria-pressed={p.id === s.perfil} disabled={ocupado} onClick={() => clicar(p.id)}><b>{p.nome}</b><small>{DESCRICAO[p.id]}</small></button>)}</div>}
-    <small class="login-email">Conectado como {s.email}</small>
   </section></main>;
 }

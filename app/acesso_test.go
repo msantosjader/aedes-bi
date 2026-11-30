@@ -308,3 +308,35 @@ func TestLimitadorIP(t *testing.T) {
 		t.Fatal("não liberou depois da janela")
 	}
 }
+
+func TestPerfilEfetivo(t *testing.T) {
+	for _, c := range []struct {
+		conta     bool
+		visao     string
+		campo     bool
+		perfil    string
+		adminReal bool
+	}{
+		{false, "", false, "gestor", false},
+		{false, "administrador", false, "gestor", false}, // Sessão antiga não mantém o perfil escolhido.
+		{false, "consulta", false, "gestor", false},
+		{false, "administrador", true, "agente", false},
+		{true, "", false, "administrador", true},
+		{true, "agente", false, "administrador", true},
+		{true, "gestor", false, "gestor", false},
+		{true, "gestor", true, "agente", false},
+		{true, "", true, "agente", true},
+	} {
+		if p, r := perfilEfetivo(c.conta, c.visao, c.campo); p != c.perfil || r != c.adminReal {
+			t.Errorf("%+v: %s %v", c, p, r)
+		}
+	}
+	// O cabeçalho do campo é enviado pelo cliente, então só pode reduzir o acesso.
+	for _, cap := range capacidadesPerfil["agente"] {
+		for _, p := range []string{"gestor", "administrador"} {
+			if !permitido(&sessaoAtual{Perfil: p}, []string{cap}) {
+				t.Errorf("%s não tem %s", p, cap)
+			}
+		}
+	}
+}

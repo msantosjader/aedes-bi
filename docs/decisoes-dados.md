@@ -416,3 +416,10 @@ Hipótese: períodos críticos, com dias seguidos sem água ou pouquíssimo abas
 
 **Limites:** o dado é o calendário programado, e não a falta real de água. Eventos críticos são raros (cerca de 1% a 2% dos hexágono-ciclos com a maioria das economias em 7 dias ou mais). O IPO é saturado, perto de 98%. A chuva, usada como controle, também não mostrou sinal local, porque varia pouco entre hexágonos no mesmo ciclo. A análise não prova ausência de efeito.
 
+## D37. Entrada direta como Gestor (30/11/2026)
+
+A escolha de perfil saiu do login. **Toda conta aprovada entra como Gestor**, e o perfil é decidido no servidor, inclusive para sessões já abertas. A conta administradora definida no ambiente entra como Administrador e pode alternar para a **visão de Gestor** em Configurações. Nessa visão ela perde administração, cadastros, exportação e endereços reais, como as outras contas.
+
+O app de campo envia o cabeçalho `X-Aedes-App: campo` e atua **sempre como Agente**. Nele só se troca entre os agentes de exemplo. Como o cabeçalho vem do cliente, ele só pode reduzir o acesso: tudo que o Agente pode, Gestor e Administrador também podem. A troca exige internet e nenhum registro a enviar, porque o envio usa o agente da sessão.
+
+É uma medida provisória. A matriz de perfis continua no código para quando houver perfis fixos.
