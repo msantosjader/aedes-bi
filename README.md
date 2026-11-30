@@ -4,6 +4,52 @@ Plataforma de vigilância do *Aedes* em Recife. Reúne ovitrampas e EDLs da GEVA
 
 **Repositório privado.** As planilhas da GEVACZ têm nomes e endereços e ficam fora do Git.
 
+## Pipeline de dados
+
+```text
+APIs públicas ─ coleta em Python ─ Bronze (RustFS) ─ Silver (Postgres) ─ Gold (Postgres) ─ API Go ─ painéis e app de campo
+                       └────────────────── Prefect: agenda, filas e retentativas ──────────────────┘
+```
+
+| Etapa | O que faz | Onde está |
+|---|---|---|
+| **Extração** | Um coletor por fonte, com registro de início, fim e falha em `ops.ingestao` | `pipelines/aedes/apac.py`, `openmeteo.py`, `compesa.py`, `infodengue.py` |
+| **Bronze** | Guarda a resposta original compactada, com SHA-256, antes de tratar | `pipelines/aedes/comum.py` |
+| **Silver** | Corrige tipos e grava uma nova versão só quando o conteúdo mudou | os mesmos coletores, schema `silver` |
+| **Transformação** | Controle de qualidade da chuva, interpolação, horas de água, clima e casos | `pipelines/aedes/qc_chuva.py` e `pipelines/aedes/motores/` |
+| **Gold** | Valida duplicidade, faixa e queda de linhas, e publica em uma transação | `pipelines/aedes/motores/contrato.py` |
+| **Qualidade** | 13 verificações diárias de atualidade, validade, completude e consistência | `pipelines/aedes/qualidade.py` |
+| **Orquestração** | Rodada diária às 10h30, APAC a cada hora e histórico em filas | `pipelines/aedes/flows.py` e `pipelines/prefect.yaml` |
+
+As etapas de contexto rodam em **Postgres/Python ou PySpark**, com o mesmo contrato de saída. Se o Spark falhar, a etapa conclui no Postgres.
+
+### APIs
+
+| Fonte | Dado | Endereço |
+|---|---|---|
+| APAC / Cemaden | Chuva por estação | `dados.apac.pe.gov.br:41120` |
+| Open-Meteo | Clima observado e previsão | `archive-api.open-meteo.com` e `api.open-meteo.com` |
+| Compesa | Áreas e calendário de abastecimento | `geo.compesa.com.br:6443` (ArcGIS REST) |
+| InfoDengue | Dengue, chikungunya e zika por semana | `info.dengue.mat.br/api/alertcity` |
+| IBGE | Municípios e malhas | `servicodados.ibge.gov.br` |
+
+Nenhuma delas exige chave. As ovitrampas e EDLs vêm de planilhas da GEVACZ, que não são públicas.
+
+### Bancos e frameworks
+
+- **Bancos:** PostgreSQL 17 com PostGIS 3 (Silver, Gold, referência, operação e controle) e RustFS, compatível com S3 (Bronze e Parquet).
+- **Pipeline:** Python 3.12, Prefect 3.9, httpx, pandas, boto3, psycopg e PySpark 4.0.
+- **Aplicação:** API em Go 1.24; interface em Preact, TypeScript, Vite, MapLibre e uPlot; app de campo em PWA.
+- **Ambiente:** Docker Compose.
+
+### Segredos
+
+Senhas e chaves ficam no `.env`, que está no `.gitignore`. O repositório tem só o `.env.example`, sem valores de senha.
+
+### Apresentação
+
+`apresentacao/aedes-bi-engenharia-de-dados.html` abre no navegador, sem internet. Teclas: setas navegam, `1` a `5` trocam abas, `N` mostra as notas, `T` troca o tema e `F` abre em tela cheia.
+
 ## Requisitos
 
 - Docker com Compose. Funciona em x86 e ARM.
