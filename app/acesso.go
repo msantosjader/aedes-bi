@@ -32,14 +32,13 @@ import (
 
 const (
 	cookieSessao    = "aedes_sessao"
+	cabecalhoApp    = "X-Aedes-App" // O app de campo se identifica para atuar sempre como Agente.
 	validadeToken   = 15 * time.Minute
 	validadeSessao  = 7 * 24 * time.Hour
 	maxTentativas   = 5
 	maxPedidosEmail = 3
 	maxPedidosIP    = 30
 )
-
-var perfisDemo = [][2]string{{"administrador", "Administrador"}, {"gestor", "Gestor"}, {"analista", "Analista"}, {"supervisor", "Supervisor"}, {"apoio", "Apoio"}, {"laboratorio", "Laboratório"}, {"agente", "Agente"}, {"consulta", "Consulta"}}
 
 // capacidadesPerfil é a matriz de docs/proposta-login-perfis.md. Quem não está aqui não acessa.
 var capacidadesPerfil = map[string][]string{
@@ -69,7 +68,8 @@ type sessaoAtual struct {
 	PessoaID         int64
 	PessoaNome       string
 	PessoaDistritos  []int
-	AdminReal        bool
+	AdminConta       bool // É a conta administradora, em qualquer visão.
+	AdminReal        bool // É a conta administradora na visão de administrador.
 	PerfilCadastrado string
 	Local            bool
 }
@@ -208,6 +208,19 @@ func regraDemo(metodo, resto string) []string {
 		return []string{"ciclos"}
 	}
 	return []string{"sistema_real"}
+}
+
+// perfilEfetivo decide o perfil no servidor (D37): ninguém escolhe. Só a conta administradora alterna
+// entre administrador e gestor. O app de campo usa Agente, que tem menos permissões que os dois.
+func perfilEfetivo(adminConta bool, visao string, campo bool) (perfil string, adminReal bool) {
+	perfil = "gestor"
+	if adminConta && visao != "gestor" {
+		perfil, adminReal = "administrador", true
+	}
+	if campo {
+		perfil = "agente"
+	}
+	return perfil, adminReal
 }
 
 func capacidades(s *sessaoAtual) []string {
@@ -441,10 +454,6 @@ func (a *App) protegido(prox http.Handler) http.Handler {
 			erro(w, http.StatusUnauthorized, "entre para continuar")
 			return
 		}
-		if s.Perfil == "" {
-			erro(w, http.StatusForbidden, "escolha um perfil")
-			return
-		}
 		if !permitido(s, regraRota(r.Method, c)) {
 			a.registrarSeguranca(autorAuditoria(s), s.Perfil, "acesso_negado", map[string]any{"metodo": r.Method, "rota": rotaNormalizada(c)}, true)
 			erro(w, http.StatusForbidden, "seu perfil não tem acesso a esta função")
@@ -478,15 +487,18 @@ func (a *App) lerSessao(r *http.Request) (*sessaoAtual, error) {
 	ctx, c := ctxCurto(r)
 	defer c()
 	s := &sessaoAtual{}
+	campo := r.Header.Get(cabecalhoApp) == "campo"
+	var visao string
 	err = a.db.QueryRow(ctx, `SELECT s.id, u.id, u.email, COALESCE(s.perfil_ativo, ''), u.perfil, COALESCE(u.nome, split_part(u.email, '@', 1)), COALESCE(p.id, 0), COALESCE(p.nome, ''), p.distritos FROM acesso.sessao s JOIN acesso.usuario u ON u.id = s.usuario_id
-	  LEFT JOIN LATERAL (SELECT x.id, x.nome, x.distritos FROM acesso.usuario x WHERE x.ficticio AND x.ativo AND x.perfil = s.perfil_ativo
+	  LEFT JOIN LATERAL (SELECT x.id, x.nome, x.distritos FROM acesso.usuario x WHERE $3::boolean AND x.ficticio AND x.ativo AND x.nome IS NOT NULL AND x.perfil = 'agente'
 	    ORDER BY x.id = s.pessoa_ativa_id DESC NULLS LAST, x.nome LIMIT 1) p ON true
 	  WHERE s.token_hash = $1 AND s.revogada_em IS NULL AND s.expira_em > now() AND u.ativo
-	    AND (u.email = $2 OR EXISTS (SELECT 1 FROM acesso.solicitacao_acesso a WHERE a.email = u.email AND a.situacao = 'aprovada'))`, hashToken(k.Value), a.auth.admin).Scan(&s.ID, &s.UsuarioID, &s.Email, &s.Perfil, &s.PerfilCadastrado, &s.Nome, &s.PessoaID, &s.PessoaNome, &s.PessoaDistritos)
+	    AND (u.email = $2 OR EXISTS (SELECT 1 FROM acesso.solicitacao_acesso a WHERE a.email = u.email AND a.situacao = 'aprovada'))`, hashToken(k.Value), a.auth.admin, campo).Scan(&s.ID, &s.UsuarioID, &s.Email, &visao, &s.PerfilCadastrado, &s.Nome, &s.PessoaID, &s.PessoaNome, &s.PessoaDistritos)
 	if err != nil {
 		return nil, err
 	}
-	s.AdminReal = s.Email == a.auth.admin
+	s.AdminConta = s.Email == a.auth.admin
+	s.Perfil, s.AdminReal = perfilEfetivo(s.AdminConta, visao, campo)
 	return s, nil
 }
 
@@ -557,23 +569,19 @@ func (a *App) authSessao(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	perfis := make([]map[string]string, 0, len(perfisDemo))
-	for _, p := range perfisDemo {
-		perfis = append(perfis, map[string]string{"id": p[0], "nome": p[1]})
-	}
 	caps := capacidades(s)
 	if caps == nil {
 		caps = []string{}
 	}
-	personas := []map[string]any{}
-	if !s.Local {
-		if linhas, e := a.db.Query(r.Context(), `SELECT id, nome, perfil FROM acesso.usuario WHERE ficticio AND ativo AND nome IS NOT NULL ORDER BY nome`); e == nil {
+	agentes := []map[string]any{}
+	if s.Perfil == "agente" { // Só o app de campo troca de agente.
+		if linhas, e := a.db.Query(r.Context(), `SELECT id, nome FROM acesso.usuario WHERE ficticio AND ativo AND nome IS NOT NULL AND perfil = 'agente' ORDER BY nome`); e == nil {
 			defer linhas.Close()
 			for linhas.Next() {
 				var id int64
-				var nome, perfil string
-				if linhas.Scan(&id, &nome, &perfil) == nil {
-					personas = append(personas, map[string]any{"id": id, "nome": nome, "perfil": perfil})
+				var nome string
+				if linhas.Scan(&id, &nome) == nil {
+					agentes = append(agentes, map[string]any{"id": id, "nome": nome})
 				}
 			}
 		}
@@ -596,7 +604,7 @@ func (a *App) authSessao(w http.ResponseWriter, r *http.Request) {
 		}
 		meusDistritos = nomes
 	}
-	responderJSON(w, map[string]any{"distritos_limitados": meusDistritos, "pessoa": pessoa, "personas": personas, "usuario_id": s.UsuarioID, "nome": s.Nome, "email": s.Email, "perfil": s.Perfil, "perfis": perfis, "capacidades": caps, "admin_real": s.AdminReal, "mascarado": !s.AdminReal, "sem_login": s.Local})
+	responderJSON(w, map[string]any{"distritos_limitados": meusDistritos, "pessoa": pessoa, "agentes": agentes, "usuario_id": s.UsuarioID, "nome": s.Nome, "email": s.Email, "perfil": s.Perfil, "capacidades": caps, "admin_real": s.AdminReal, "alterna_visao": s.AdminConta && !s.Local, "mascarado": !s.AdminReal, "sem_login": s.Local})
 }
 
 func (a *App) authPedir(w http.ResponseWriter, r *http.Request) {
@@ -833,32 +841,48 @@ func (a *App) authPerfil(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var b struct {
-		Perfil   string `json:"perfil"`
-		PessoaID *int64 `json:"pessoa_id"`
+		Visao    string `json:"visao"`
+		AgenteID int64  `json:"agente_id"`
 	}
-	if err = json.NewDecoder(http.MaxBytesReader(w, r.Body, 256)).Decode(&b); err != nil || capacidadesPerfil[b.Perfil] == nil {
-		erro(w, 400, "perfil inválido")
+	if err = json.NewDecoder(http.MaxBytesReader(w, r.Body, 256)).Decode(&b); err != nil || (b.Visao == "") == (b.AgenteID == 0) {
+		erro(w, 400, "troca inválida")
 		return
 	}
 	ctx, c := ctxCurto(r)
 	defer c()
-	// Só pessoas fictícias do mesmo perfil podem ser usadas na demonstração.
-	var pessoa *int64
-	if b.PessoaID != nil {
-		err = a.db.QueryRow(ctx, `SELECT id FROM acesso.usuario WHERE id = $1 AND ficticio AND ativo AND perfil = $2`, *b.PessoaID, b.Perfil).Scan(&pessoa)
-		if err != nil {
-			erro(w, 400, "pessoa inválida para este perfil")
+	if b.Visao != "" {
+		if b.Visao != "administrador" && b.Visao != "gestor" {
+			erro(w, 400, "visão inválida")
 			return
 		}
-	} else if err = a.db.QueryRow(ctx, `SELECT id FROM acesso.usuario WHERE ficticio AND ativo AND perfil = $1 ORDER BY nome LIMIT 1`, b.Perfil).Scan(&pessoa); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		if !s.AdminConta {
+			a.registrarSeguranca(autorAuditoria(s), s.Perfil, "acesso_negado", map[string]any{"metodo": r.Method, "rota": "/api/v1/auth/perfil"}, true)
+			erro(w, http.StatusForbidden, "só a conta administradora alterna a visão")
+			return
+		}
+		if _, err = a.db.Exec(ctx, `UPDATE acesso.sessao SET perfil_ativo = $2 WHERE id = $1`, s.ID, b.Visao); err != nil {
+			erroDB(w, err)
+			return
+		}
+		a.auditar(ctx, s.UsuarioID, b.Visao, "troca_perfil", map[string]any{"anterior": s.Perfil})
+		w.WriteHeader(204)
+		return
+	}
+	if s.Perfil != "agente" {
+		erro(w, http.StatusForbidden, "a troca de agente é feita no app de campo")
+		return
+	}
+	// Só agentes fictícios e ativos podem ser usados na demonstração.
+	tag, err := a.db.Exec(ctx, `UPDATE acesso.sessao SET pessoa_ativa_id = $2 WHERE id = $1 AND EXISTS (SELECT 1 FROM acesso.usuario u WHERE u.id = $2 AND u.ficticio AND u.ativo AND u.nome IS NOT NULL AND u.perfil = 'agente')`, s.ID, b.AgenteID)
+	if err != nil {
 		erroDB(w, err)
 		return
 	}
-	if _, err = a.db.Exec(ctx, `UPDATE acesso.sessao SET perfil_ativo = $2, pessoa_ativa_id = $3 WHERE id = $1`, s.ID, b.Perfil, pessoa); err != nil {
-		erroDB(w, err)
+	if tag.RowsAffected() == 0 {
+		erro(w, 400, "agente inválido")
 		return
 	}
-	a.auditar(ctx, s.UsuarioID, b.Perfil, "troca_perfil", map[string]any{"anterior": s.Perfil, "pessoa": pessoa})
+	a.auditar(ctx, s.UsuarioID, s.Perfil, "troca_perfil", map[string]any{"anterior": s.PessoaID, "pessoa": b.AgenteID})
 	w.WriteHeader(204)
 }
 

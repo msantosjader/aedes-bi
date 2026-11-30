@@ -2,6 +2,8 @@
 
 Criada em 22/11/2026. **A fase de demonstração está implementada** e fica desligada até `AUTH_ATIVO=1`. O cadastro de pessoas já existe. Os perfis fixos e o filtro por distrito ficam para o staging.
 
+**Atualização de 30/11/2026:** a escolha de perfil saiu da demonstração. Vale a D37 em `decisoes-dados.md`.
+
 ## 1. Resumo
 
 - Começar com **magic link próprio**, sem Google e sem Descope: a pessoa informa o e-mail e recebe um link de acesso, junto com um código de 6 dígitos.

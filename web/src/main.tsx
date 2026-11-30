@@ -1,12 +1,11 @@
 import { render } from "preact";
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { carregarSessao, escolherPerfil, pode, sair, type Sessao } from "./acesso";
+import { carregarSessao, pode, sair, sessao, type Sessao } from "./acesso";
 import { api, inicioSemana, type MetaAnalise } from "./api";
 import { definirDia } from "./estado";
 import LinhaTempo from "./LinhaTempo";
-import Dica from "./Dica";
-import { EscolherPerfil, Login } from "./Login";
+import { Login } from "./Login";
 import SeletorTerritorio from "./SeletorTerritorio";
 import { consultaTerritorio, useMunicipios, useTerritorio, type FonteCobertura } from "./territorio";
 import { alternarTema, useTema } from "./tema";
@@ -33,6 +32,7 @@ const Pessoas = lazy(() => import("./Pessoas"));
 const CadastroPontos = lazy(() => import("./CadastroPontos"));
 const OperacaoDemo = lazy(() => import("./OperacaoDemo"));
 const Ajuda = lazy(() => import("./Ajuda"));
+const Configuracoes = lazy(() => import("./Configuracoes"));
 
 const ANALISE = [["visao", "Início"], ["ovitrampas", "Ovitrampas"], ["edls", "EDLs"], ["clima", "Clima e água"], ["infodengue", "InfoDengue"]] as const;
 const PAINEIS = ANALISE.slice(1);
@@ -44,7 +44,7 @@ const TRABALHO = [["painel", "Painel do ciclo"], ["ciclos", "Ciclos"], ["rotas",
 const SECOES_PAINEL = ["painel", "pendencias", "rotas", "ciclos", "historico"];
 const SECOES_RECEBIMENTO = ["apoio", "recebimento"];
 const SECOES_LAB = ["laboratorio", "conferencia"];
-const VALIDAS: string[] = [...ANALISE.map((a) => a[0]), "chuva", "temperatura", "abastecimento", ...TRABALHO.map((a) => a[0]), "administracao", ...ADMIN.map((a) => a[0]), ...CADASTROS.map((a) => a[0]), "cadastro", "ajuda"];
+const VALIDAS: string[] = [...ANALISE.map((a) => a[0]), "chuva", "temperatura", "abastecimento", ...TRABALHO.map((a) => a[0]), "administracao", ...ADMIN.map((a) => a[0]), ...CADASTROS.map((a) => a[0]), "cadastro", "configuracoes", "ajuda"];
 const lerAba = () => {
   const [pedido, secao] = location.hash.slice(1).split("/");
   if (pedido === "cadastro-pontos") return secao === "edl" ? "cadastro-edl" : "cadastro-ovt";
@@ -54,7 +54,7 @@ const lerAba = () => {
 };
 
 const CAP_TELA: Record<string, string[]> = { painel: ["operacao_ver"], ciclos: ["ciclos"], historico: ["operacao_ver", "ciclos", "paineis"], rotas: ["rotas", "rotas_ver"], digitar: ["digitar"], apoio: ["apoio"], recebimento: ["laboratorio"], laboratorio: ["laboratorio", "conferencia", "conferencia_ver"], conferencia: ["conferencia", "conferencia_ver"], pendencias: ["pendencias", "pendencias_ver"], manutencao: ["edl", "edl_ver"], administracao: ["sistema_ver"], cadastro: ["pessoas", "sistema_real"], pessoas: ["pessoas"], acessos: ["sistema_real"], auditoria: ["sistema_real"], prefect: ["sistema_real"], pyspark: ["sistema_real"], "cadastro-ovt": ["sistema_real"], "cadastro-edl": ["sistema_real"], importar: ["sistema_ver"], dados: ["sistema_real"], arquivos: ["sistema_real"], processamento: ["sistema_ver"], qualidade: ["sistema_ver"] };
-const podeTela = (k: string) => k === "ajuda" || pode(...(CAP_TELA[k] ?? ["paineis"]));
+const podeTela = (k: string) => k === "ajuda" || (k === "configuracoes" ? !!sessao()?.alterna_visao : pode(...(CAP_TELA[k] ?? ["paineis"])));
 // Cada perfil começa na própria tarefa. Quem analisa começa no Início.
 const INICIO_PERFIL: Record<string, string[]> = { supervisor: ["painel"], apoio: ["digitar", "apoio"], laboratorio: ["recebimento", "laboratorio"], agente: ["painel"] };
 const primeiraTela = (perfil?: string) => [...(INICIO_PERFIL[perfil ?? ""] ?? []), ...VALIDAS].find(podeTela) ?? "visao";
@@ -98,6 +98,7 @@ const ICONES: Record<string, string> = {
   arquivos: "M3 7h6l2 2h10v10H3z",
   processamento: "M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4",
   pessoas: "M16 20v-2a4 4 0 0 0-8 0v2M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 20v-1a3 3 0 0 0-3-3M4 20v-1a3 3 0 0 1 3-3",
+  configuracoes: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1",
   ajuda: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 17v.01",
   qualidade: "M12 3l8 3v6c0 4.5-3.2 7.5-8 9-4.8-1.5-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5",
 };
@@ -192,7 +193,7 @@ function App({ s }: { s: Sessao }) {
   const semanaAtiva = meta && (meta.infodengue_ultima_semana ?? inicioSemana(meta.hoje));
   const max = infodengue ? semanaAtiva : meta?.max;
   const min = infodengue ? meta?.infodengue_inicio ?? semanaAtiva : meta?.min;
-  const atual = aba === "ajuda" ? "Ajuda" : aba === "administracao" ? "Administração" : secaoCadastro ? "Cadastro" : emClima ? "Clima e água" : SECOES_PAINEL.includes(aba) ? "Painel do ciclo" : SECOES_LAB.includes(aba) ? "Laboratório" : [...ANALISE, ...TRABALHO, ...ADMIN].find((a) => a[0] === aba)?.[1] ?? "Início";
+  const atual = aba === "ajuda" ? "Ajuda" : aba === "configuracoes" ? "Configurações" : aba === "administracao" ? "Administração" : secaoCadastro ? "Cadastro" : emClima ? "Clima e água" : SECOES_PAINEL.includes(aba) ? "Painel do ciclo" : SECOES_LAB.includes(aba) ? "Laboratório" : [...ANALISE, ...TRABALHO, ...ADMIN].find((a) => a[0] === aba)?.[1] ?? "Início";
   const item = (k: string, n: string, classe = "", ativo = k === aba, href = k, contador = 0, icone = k) => (
     <a key={k} href={`#${href}`} class={`${classe}${ativo ? " ativa" : ""}`} title={recolhido ? (contador ? `${n} (${contador})` : n) : undefined} aria-current={ativo ? "page" : undefined}>
       <Icone d={ICONES[icone]} /><span class="rotulo">{n}</span>{contador > 0 && <span class="menu-contador" aria-label={`${contador} ${contador === 1 ? "pendente" : "pendentes"}`}>{contador}</span>}
@@ -218,8 +219,8 @@ function App({ s }: { s: Sessao }) {
           </div>}
           {GRUPOS_MENU.map(([nome, itens]) => { const visiveis = itens.filter(([k]) => podeTela(k)); return visiveis.length ? <div class="menu-secao" role="group" aria-label={nome} key={nome}><p class="lateral-secao rotulo">{nome}</p>{visiveis.map(([k, n]) => item(k, n, "", k === "clima" ? emClima : k === aba))}</div> : null; })}
         </nav>
-        <nav class="lateral-admin" aria-label="Cadastro, administração e ajuda">{telaCadastro && item("cadastro", "Cadastro", "", !!secaoCadastro)}{podeTela("administracao") && item("administracao", "Administração", "", aba === "administracao" || !!secaoAdmin, "administracao", contadores.acessos)}{item("ajuda", "Ajuda")}</nav>
-        {!s.sem_login && <div class="lateral-perfil"><label>Perfil · demonstração<select value={s.perfil} onChange={async (e) => { try { await escolherPerfil((e.target as HTMLSelectElement).value); location.reload(); } catch { location.reload(); } }}>{s.perfis.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>{s.personas.some((p) => p.perfil === s.perfil) && <label><span class="lateral-rotulo">Atuando como<Dica termo="atuando" /></span><select aria-label="Atuando como" value={s.pessoa?.id ?? ""} onChange={async (e) => { try { await escolherPerfil(s.perfil, Number((e.target as HTMLSelectElement).value)); } finally { location.reload(); } }}>{s.personas.filter((p) => p.perfil === s.perfil).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>}<div><small title={s.email}>{s.email}</small><button type="button" onClick={async () => { try { await sair(); } finally { location.assign("/"); } }}>Sair</button></div></div>}
+        <nav class="lateral-admin" aria-label="Cadastro, administração, configurações e ajuda">{telaCadastro && item("cadastro", "Cadastro", "", !!secaoCadastro)}{podeTela("administracao") && item("administracao", "Administração", "", aba === "administracao" || !!secaoAdmin, "administracao", contadores.acessos)}{podeTela("configuracoes") && item("configuracoes", "Configurações")}{item("ajuda", "Ajuda")}</nav>
+        {!s.sem_login && <div class="lateral-perfil">{s.alterna_visao && s.perfil === "gestor" && <a class="lateral-visao" href="#configuracoes">Visão de Gestor</a>}<div><small title={s.email}>{s.email}</small><button type="button" onClick={async () => { try { await sair(); } finally { location.assign("/"); } }}>Sair</button></div></div>}
         <div class="lateral-base">
           <BotaoTema />
           <span class="lateral-espaco" />
@@ -250,7 +251,7 @@ function App({ s }: { s: Sessao }) {
           {comLinhaTempo && !meta && erroMeta && <p class="alerta" role="alert">{erroMeta}</p>}
           <Suspense fallback={<p class="vazio">Carregando…</p>}>
             {secaoCadastro ? aba === "pessoas" ? <Pessoas /> : <CadastroPontos tipo={aba === "cadastro-edl" ? "edl" : "ovt"} /> :
-            aba === "ajuda" ? <Ajuda /> : emClima ? <div class="clima-shell"><nav class="clima-abas" aria-label="Seções de clima">{ABAS_CLIMA.map(([k, n]) => <a key={k} href={`#${k}`} aria-current={aba === k ? "page" : undefined} class={aba === k ? "ativa" : ""}>{n}</a>)}</nav>{aba === "clima" ? <Clima /> : <Mapa key={aba} camada={aba as "chuva" | "temperatura" | "abastecimento"} meta={meta} />}</div> : aba === "visao" ? <VisaoGeral /> : aba === "ovitrampas" ? <Ovitrampas /> : aba === "historico" && !temDemo ? <Operacao /> : aba === "edls" ? <Edls /> : TRABALHO.some((t) => t[0] === aba) ? (temDemo ? <OperacaoDemo tela={aba as any} /> : <p class="vazio">A operação está desligada. Ela só funciona no modo de demonstração local.</p>) : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses meta={meta} /> : <fieldset class="op-leitura" disabled={!pode("sistema_real")}>{!pode("sistema_real") && <p class="op-so-leitura" role="note">Somente visualização nesta demonstração.</p>}<Tela /></fieldset>}
+            aba === "ajuda" ? <Ajuda /> : aba === "configuracoes" ? <Configuracoes /> : emClima ? <div class="clima-shell"><nav class="clima-abas" aria-label="Seções de clima">{ABAS_CLIMA.map(([k, n]) => <a key={k} href={`#${k}`} aria-current={aba === k ? "page" : undefined} class={aba === k ? "ativa" : ""}>{n}</a>)}</nav>{aba === "clima" ? <Clima /> : <Mapa key={aba} camada={aba as "chuva" | "temperatura" | "abastecimento"} meta={meta} />}</div> : aba === "visao" ? <VisaoGeral /> : aba === "ovitrampas" ? <Ovitrampas /> : aba === "historico" && !temDemo ? <Operacao /> : aba === "edls" ? <Edls /> : TRABALHO.some((t) => t[0] === aba) ? (temDemo ? <OperacaoDemo tela={aba as any} /> : <p class="vazio">A operação está desligada. Ela só funciona no modo de demonstração local.</p>) : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses meta={meta} /> : <fieldset class="op-leitura" disabled={!pode("sistema_real")}>{!pode("sistema_real") && <p class="op-so-leitura" role="note">Somente visualização nesta demonstração.</p>}<Tela /></fieldset>}
           </Suspense>
         </main>
       </div>
@@ -259,7 +260,7 @@ function App({ s }: { s: Sessao }) {
 }
 
 function Raiz() {
-  const [estado, setEstado] = useState<"carregando" | "login" | "perfil" | "app" | "erro">("carregando");
+  const [estado, setEstado] = useState<"carregando" | "login" | "app" | "erro">("carregando");
   const [s, setS] = useState<Sessao | null>(null);
   const carregar = async () => {
     try {
@@ -267,8 +268,7 @@ function Raiz() {
       setS(atual);
       const q = new URLSearchParams(location.search);
       if (!atual) { setEstado("login"); return; }
-      if (!atual.perfil || q.has("perfil")) { setEstado("perfil"); return; }
-      if (q.get("voltar") === "/campo" || (!pode("paineis") && pode("campo") && matchMedia("(max-width: 860px)").matches)) { location.replace("/campo"); return; }
+      if (q.get("voltar") === "/campo") { location.replace("/campo"); return; }
       if (location.pathname === "/entrar") history.replaceState(null, "", "/");
       setEstado("app");
     } catch { setEstado("erro"); }
@@ -277,7 +277,6 @@ function Raiz() {
   if (estado === "carregando") return <p class="vazio" role="status">Carregando…</p>;
   if (estado === "erro") return <main class="login"><section class="login-cartao"><p class="alerta" role="alert">Não foi possível verificar o acesso.</p><button type="button" onClick={carregar}>Tentar novamente</button></section></main>;
   if (estado === "login") return <Login onEntrou={carregar} />;
-  if (estado === "perfil") return <EscolherPerfil s={s!} onEscolheu={() => location.replace(new URLSearchParams(location.search).get("voltar") === "/campo" ? "/campo" : "/")} />;
   return <App s={s!} />;
 }
 

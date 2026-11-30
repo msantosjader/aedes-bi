@@ -20,7 +20,6 @@ export const TERMOS = {
   rota: { nome: "Rota fixa e substituição", texto: "A rota fixa continua valendo nos próximos ciclos até ser alterada. A substituição troca o agente só no ciclo aberto, para férias ou faltas, e não muda a rota fixa.", artigo: "rotas" },
   situacao_ficha: { nome: "Situação na ficha", texto: "O que aconteceu na visita. Quando a armadilha tem palheta pendente do ciclo anterior, o sistema identifica a recuperação.", artigo: "digitar" },
   prazo_edl: { nome: "Prazo de manutenção", texto: "Dias aceitos desde a última manutenção realizada. Com 0 não há prazo, e nenhum local é classificado como atrasado.", artigo: "manutencao" },
-  atuando: { nome: "Atuando como", texto: "Na demonstração, você vê o sistema como uma pessoa de exemplo. Seu login real continua registrado em cada ação.", artigo: "primeiros-passos" },
   distritos: { nome: "Distritos do Supervisor", texto: "O Supervisor vê e altera na operação só os distritos marcados aqui. Os distritos do Agente vêm da rota.", artigo: "pessoas" },
   consolidacao: { nome: "Em consolidação", texto: "Semanas recentes do InfoDengue, cujos casos e estimativas ainda podem mudar com novas notificações.", artigo: "infodengue" },
   qc: { nome: "QC da chuva", texto: "Controle de qualidade. Compara cada estação com as outras e retira do cálculo picos falsos, zeros de sensor com defeito e estações com viés.", artigo: "qc-chuva" },
