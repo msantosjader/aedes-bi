@@ -23,6 +23,31 @@ APIs públicas ─ coleta em Python ─ Bronze (RustFS) ─ Silver (Postgres) �
 
 As etapas de contexto rodam em **Postgres/Python ou PySpark**, com o mesmo contrato de saída. Se o Spark falhar, a etapa conclui no Postgres.
 
+### ETL da GEVACZ
+
+As ovitrampas e EDLs vêm de planilhas e shapefiles. O módulo `aedes.gevacz_completo` executa as etapas em ordem:
+
+| Etapa | O que faz | Onde está |
+|---|---|---|
+| **Territórios** | Lê os shapefiles de distritos e bairros, converte o sistema de coordenadas e recorta pelo limite municipal | `territorio.py` |
+| **Originais** | Guarda os arquivos no Bronze, com SHA-256 e manifesto | `gevacz_bronze.py` |
+| **Leitura** | Transforma planilhas e shapefiles em registros, um por palheta e ciclo | `gevacz_leitores.py` |
+| **Normalização** | Corrige código, data, coordenada, bairro e situação, com regra e confiança | `gevacz_normaliza.py`, `gevacz_datas.py`, `gevacz_status.py` |
+| **Posição** | Usa o shapefile pelo código ou pelo ponto mais próximo; sem ligação, usa o Excel conferido no bairro | `gevacz_cadastro.py` |
+| **Ensaio** | Calcula tudo, gera o relatório e desfaz | `gevacz_simulacao.py` |
+| **Carga** | Grava em `vig` e `org`, com autorização, e registra cada correção em `stg` | `gevacz_etl.py`, `gevacz_edl.py` |
+| **Indicadores** | Calcula IPO, IDO e IDV e recusa a publicação se os territórios não fecharem | `ovt_gold.py` |
+| **Conferência** | Compara com os totais das planilhas | `gevacz_conciliacao.py` |
+
+Os arquivos ficam em `pipelines/aedes/`.
+
+### Organização do código
+
+- **Módulos:** orquestração (`flows.py`), coleta (um por fonte), GEVACZ (`gevacz_*`), filas (`fila_*`), motores (`motores/`) e base comum (`comum.py`).
+- **Funções:** uma por tarefa. As de regra pura, como as de `gevacz_normaliza.py`, não acessam banco nem arquivos.
+- **Classes:** representam dados, em geral imutáveis (`Codigo`, `Posicao`, `Escopo`), ou o estado de uma execução (`Ingestao`, `Progresso`).
+- **Motores:** a tabela `ETAPAS` escolhe a implementação em Postgres ou PySpark.
+
 ### APIs
 
 | Fonte | Dado | Endereço |
@@ -33,12 +58,12 @@ As etapas de contexto rodam em **Postgres/Python ou PySpark**, com o mesmo contr
 | InfoDengue | Dengue, chikungunya e zika por semana | `info.dengue.mat.br/api/alertcity` |
 | IBGE | Municípios e malhas | `servicodados.ibge.gov.br` |
 
-Nenhuma delas exige chave. As ovitrampas e EDLs vêm de planilhas da GEVACZ, que não são públicas.
+Nenhuma delas exige chave. Os arquivos da GEVACZ não são públicos.
 
 ### Bancos e frameworks
 
 - **Bancos:** PostgreSQL 17 com PostGIS 3 (Silver, Gold, referência, operação e controle) e RustFS, compatível com S3 (Bronze e Parquet).
-- **Pipeline:** Python 3.12, Prefect 3.9, httpx, pandas, boto3, psycopg e PySpark 4.0.
+- **Pipeline:** Python 3.12, Prefect 3.9, httpx, pandas, NumPy, boto3, psycopg, openpyxl, xlrd, pyshp, Shapely e PySpark 4.0.
 - **Aplicação:** API em Go 1.24; interface em Preact, TypeScript, Vite, MapLibre e uPlot; app de campo em PWA.
 - **Ambiente:** Docker Compose.
 
@@ -57,7 +82,7 @@ Senhas e chaves ficam no `.env`, que está no `.gitignore`. O repositório tem s
 - Acesso à internet para IBGE, APAC, Open-Meteo, Compesa e InfoDengue.
 - A pasta com os arquivos originais da GEVACZ.
 
-## Implantar do zero
+## Como executar do zero
 
 Os dados iniciais vêm **só das planilhas da GEVACZ**. As demais fontes entram depois, pela importação.
 
@@ -86,7 +111,7 @@ docker compose run --rm -T --no-deps -v "$PWD/base/gevacz:/dados:ro" --entrypoin
   -m aedes.gevacz_completo --modo reconstrucao --pasta /dados --autorizacao AUTORIZO-RECONSTRUCAO-GEVACZ
 ```
 
-Leva cerca de 2 minutos. **Espere o resumo final** antes de seguir. O comando recusa rodar em um banco que já tenha palhetas.
+Leva cerca de 2 minutos. **Espere o resumo final** antes de seguir. O comando ensaia antes de carregar e recusa rodar em um banco que já tenha palhetas.
 
 **4. Suba o sistema.**
 
