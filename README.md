@@ -8,12 +8,12 @@ Plataforma de vigilância do *Aedes* em Recife. Reúne ovitrampas e EDLs da GEVA
 
 | Nome | E-mail |
 |---|---|
-| Daniel | dvo2@cesar.school |
-| Jader | jms2@cesar.school |
-| Patrick | pjmc@cesar.school |
-| Mariana | ms4@cesar.school |
-| Bruno | bjsm@cesar.school |
-| Diogenes | daa3@cesar.school |
+| Bruno Soares | bjsm@cesar.school |
+| Daniel Veríssimo | dvo2@cesar.school |
+| Diógenes Agra | daa3@cesar.school |
+| Jader Santos | jms2@cesar.school |
+| Mariana Silva | ms4@cesar.school |
+| Patrick Cruz | pjmc@cesar.school |
 
 ## Planejamento (CRISP-DM)
 
