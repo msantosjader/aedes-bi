@@ -15,7 +15,7 @@ import (
 )
 
 // Modo de demonstração (D38): enquanto a conta administradora o mantém ligado, qualquer pessoa entra
-// como visitante, sem login, com o perfil Consulta. Nada é gravado em usuário ou sessão.
+// como visitante, sem login, para ver as telas sem alterar nada. Nada é gravado em usuário ou sessão.
 const (
 	cookieVisitante   = "aedes_visitante"
 	chaveVisitante    = "acesso_visitante_ate"
@@ -61,8 +61,39 @@ func prazoVisitante(valor string, agora time.Time) time.Time {
 	return t
 }
 
+// capacidadesVisitante abre as telas para leitura. Toda gravação é recusada à parte, em protegido.
+// Ficam fora o cadastro, as tabelas, os arquivos, o Prefect, os acessos e a auditoria (sistema_real e pessoas),
+// que têm dados pessoais ou executam ações, e o app de campo, que guarda registros no aparelho.
+var capacidadesVisitante = []string{"paineis", "pontos", "ocorrencias", "operacao_ver", "conferencia_ver", "pendencias_ver", "edl_ver", "rotas_ver",
+	"ciclos", "digitar", "apoio", "laboratorio", "sistema_ver"}
+
+// camposPessoais identificam quem registrou ou atendeu. O visitante não os recebe.
+var camposPessoais = []string{"registrado_por", "conferida_por", "matricula", "supervisor_matricula", "email", "tecnico", "responsavel", "agente", "supervisor"}
+
+func semPessoas(v any) any {
+	switch x := v.(type) {
+	case []any:
+		for i := range x {
+			x[i] = semPessoas(x[i])
+		}
+	case map[string]any:
+		for _, k := range camposPessoais {
+			if _, ok := x[k]; ok {
+				x[k] = nil
+			}
+		}
+		for k, y := range x {
+			switch y.(type) {
+			case map[string]any, []any:
+				x[k] = semPessoas(y)
+			}
+		}
+	}
+	return v
+}
+
 func sessaoVisitante() *sessaoAtual {
-	return &sessaoAtual{Perfil: "consulta", PerfilCadastrado: "consulta", Nome: "Visitante", Email: "Visitante", Visitante: true}
+	return &sessaoAtual{Perfil: "visitante", PerfilCadastrado: "visitante", Nome: "Visitante", Email: "Visitante", Visitante: true}
 }
 
 func (a *App) lerVisitante(r *http.Request) (*sessaoAtual, error) {
@@ -120,7 +151,7 @@ func (a *App) authVisitanteEntrar(w http.ResponseWriter, r *http.Request) {
 	}
 	expira := strconv.FormatInt(ate.Unix(), 10)
 	a.gravarCookieVisitante(w, expira+"."+a.assinaturaVisitante(expira), ate)
-	a.registrarSeguranca(nil, "consulta", "visitante_entrou", map[string]any{}, true)
+	a.registrarSeguranca(nil, "visitante", "visitante_entrou", map[string]any{}, true)
 	responderJSON(w, map[string]bool{"ok": true})
 }
 
@@ -155,4 +186,10 @@ func (a *App) authVisitanteDefinir(w http.ResponseWriter, r *http.Request) {
 	}
 	a.auditar(ctx, s.UsuarioID, s.Perfil, acao, map[string]any{})
 	a.authVisitanteEstado(w, r)
+}
+
+// visitaDe indica se a requisição é de visitante, para não listar pessoas reais.
+func visitaDe(r *http.Request) bool {
+	s := sessaoDe(r)
+	return s != nil && s.Visitante
 }

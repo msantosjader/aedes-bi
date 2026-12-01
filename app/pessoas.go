@@ -109,7 +109,7 @@ func (a *App) listarPessoas(w http.ResponseWriter, r *http.Request) {
 func (a *App) pessoasOperacao(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	a.lista(w, r, `SELECT id, nome, matricula, perfil, distritos FROM acesso.usuario
-	  WHERE ativo AND nome IS NOT NULL AND perfil IN ('gestor', 'analista', 'supervisor', 'apoio', 'laboratorio', 'agente') ORDER BY perfil, nome`)
+	  WHERE ativo AND nome IS NOT NULL AND perfil IN ('gestor', 'analista', 'supervisor', 'apoio', 'laboratorio', 'agente') AND (ficticio OR NOT $1::boolean) ORDER BY perfil, nome`, visitaDe(r))
 }
 
 func nulo(s string) any {

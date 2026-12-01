@@ -14,7 +14,7 @@ function ModoDemonstracao() {
   const mudar = async (ativo: boolean) => { setErro(""); setOcupado(true); try { setV(await definirVisitante(ativo)); } catch (e) { setErro((e as Error).message); } finally { setOcupado(false); } };
   const prazo = v?.ate ? new Date(v.ate).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
   return <section class="cartao config-visao" aria-labelledby="config-demo"><h2 id="config-demo">Modo de demonstração</h2>
-    <small>Mostra o botão “Acessar como visitante” na tela de login. O visitante entra sem login, com o perfil Consulta: vê só os painéis, sem endereços nem pontos, e não registra nada.</small>
+    <small>Mostra o botão “Acessar como visitante” na tela de login. O visitante entra sem login e vê os painéis e a operação, só para leitura. Nomes de rua aparecem; número do imóvel, posição exata e nomes de pessoas, não. Cadastro, app de campo, dados, acessos e auditoria ficam fechados.</small>
     {erro && <p class="alerta" role="alert">{erro}</p>}
     {v && <div class="config-demo"><p role="status"><b>{v.ativo ? "Ligado" : "Desligado"}</b>{v.ativo ? prazo && ` · desliga sozinho em ${prazo}` : " · ao ligar, vale por 8 horas"}</p>
       <button type="button" class={v.ativo ? "" : "primario"} disabled={ocupado} onClick={() => mudar(!v.ativo)}>{v.ativo ? "Desligar agora" : "Ligar"}</button></div>}

@@ -21,7 +21,7 @@ export function Login({ onEntrou }: { onEntrou: () => void }) {
       <label>Email<input type="email" autoComplete="email" inputMode="email" required placeholder="nome@cesar.school" value={email} onInput={(e) => setEmail((e.target as HTMLInputElement).value)} /></label>
       {erro && <p class="alerta" role="alert">{erro}</p>}
       <button type="submit" class="primario" disabled={ocupado}>{ocupado ? "Enviando…" : "Receber link de acesso"}</button>
-      {visitante && <><p class="login-ou"><span>ou</span></p><button type="button" disabled={ocupado} onClick={() => agir(async () => { await entrarComoVisitante(); onEntrou(); })}>Acessar como visitante</button><small>Só visualização dos painéis, sem login.</small></>}
+      {visitante && <><p class="login-ou"><span>ou</span></p><button type="button" disabled={ocupado} onClick={() => agir(async () => { await entrarComoVisitante(); onEntrou(); })}>Acessar como visitante</button><small>Só visualização, sem login.</small></>}
     </form> : <form onSubmit={(e) => { e.preventDefault(); agir(async () => { await entrarComCodigo(email, codigo); entrou(); }); }}>
       <h1>Confira seu email</h1><p>Enviamos o acesso para <b>{email}</b>. Abra o link ou digite o código. Ele vale por 15 minutos.</p>
       <label>Código de 6 dígitos<input class="login-codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" required value={codigo} onInput={(e) => setCodigo((e.target as HTMLInputElement).value.replace(/\D/g, ""))} /></label>

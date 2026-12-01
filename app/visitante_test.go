@@ -1,8 +1,11 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -39,27 +42,51 @@ func TestPrazoVisitante(t *testing.T) {
 	}
 }
 
-func TestVisitanteSoVePaineis(t *testing.T) {
+func TestVisitanteSoLe(t *testing.T) {
 	s := sessaoVisitante()
 	if s.AdminReal || s.AdminConta || s.UsuarioID != 0 {
 		t.Fatal("visitante com conta")
 	}
-	if c := capacidades(s); len(c) != 1 || c[0] != "paineis" {
-		t.Errorf("capacidades: %v", c)
+	for _, c := range []string{"sistema_real", "pessoas", "exportar", "config", "campo", "edl", "rotas", "conferencia", "pendencias"} {
+		if permitido(s, []string{c}) {
+			t.Errorf("visitante com %s", c)
+		}
 	}
-	for _, c := range [][2]string{{"GET", "/geo/ovitrampas.json"}, {"GET", "/geo/edls.json"}, {"GET", "/api/v1/ovitrampas/ponto/MGR5012"}, {"GET", "/api/v1/demo/ciclos/1/palhetas"}, {"GET", "/api/v1/demo/ciclos/1/rota"},
-		{"GET", "/api/v1/demo/ocorrencias"}, {"GET", "/api/v1/demo/recuperacoes"}, {"GET", "/api/v1/demo/edls"}, {"GET", "/api/v1/demo/pessoas"}, {"GET", "/api/v1/pessoas"}, {"GET", "/api/v1/dados/tabelas"}, {"GET", "/api/v1/objetos"},
-		{"GET", "/api/v1/acessos"}, {"GET", "/api/v1/auditoria"}, {"GET", "/sistema/prefect/"}, {"GET", "/api/v1/processamento"}, {"PUT", "/api/v1/configuracoes/edl-prazo"}, {"PUT", "/api/v1/configuracoes/ovt-recuperadas"}, {"POST", "/api/v1/importacoes"}, {"POST", "/api/v1/demo/ciclos"}} {
+	for _, c := range [][2]string{{"GET", "/api/v1/demo/ciclos/1/rota"}, {"GET", "/api/v1/pessoas"}, {"GET", "/api/v1/dados/tabelas"}, {"GET", "/api/v1/objetos"}, {"GET", "/api/v1/cadastro-pontos/ovt"},
+		{"GET", "/api/v1/acessos"}, {"GET", "/api/v1/auditoria"}, {"GET", "/sistema/prefect/"}, {"GET", "/sistema/spark/"}} {
 		if permitido(s, regraRota(c[0], c[1])) {
-			t.Errorf("visitante acessa %s %s", c[0], c[1])
+			t.Errorf("visitante acessa %s", c[1])
+		}
+	}
+	for _, c := range []string{"/api/v1/vigilancia/resumo", "/api/v1/demo/ciclos/1/palhetas", "/api/v1/demo/rotas", "/api/v1/processamento", "/geo/ovitrampas.json"} {
+		if !permitido(s, regraRota(http.MethodGet, c)) {
+			t.Errorf("visitante sem leitura de %s", c)
 		}
 	}
 	for _, tipo := range []string{"visita", "edl_visita", "etapa", "leitura", "devolucao", "conferencia", "endereco"} {
-		if permiteEvento(s, tipo, "apoio") {
-			t.Errorf("visitante registra %s", tipo)
+		for _, etapa := range []string{"apoio", "laboratorio", ""} {
+			if permiteEvento(s, tipo, etapa) {
+				t.Errorf("visitante registra %s", tipo)
+			}
 		}
 	}
-	if !permitido(s, regraRota(http.MethodGet, "/api/v1/vigilancia/resumo")) {
-		t.Error("visitante sem painéis")
+	if visitaDe(httptest.NewRequest("GET", "/", nil)) {
+		t.Error("requisição sem sessão virou visita")
+	}
+}
+
+func TestVisitanteNaoRecebePessoas(t *testing.T) {
+	var v any
+	if err := json.Unmarshal([]byte(`[{"codigo":"ABC0001","registrado_por":"Fulana","dados":{"matricula":"123","tecnico":"Beltrana","endereco_informado":"Rua X, 10","lista":[{"conferida_por":"Fulana"}]}}]`), &v); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(semPessoas(mascarar(v, false, []byte("chave"))))
+	for _, x := range []string{"Fulana", "Beltrana", "123", "Rua X"} {
+		if strings.Contains(string(b), x) {
+			t.Errorf("vazou %s em %s", x, b)
+		}
+	}
+	if !strings.Contains(string(b), "ABC0001") {
+		t.Error("removeu o que não é pessoal")
 	}
 }

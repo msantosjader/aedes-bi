@@ -228,6 +228,9 @@ func capacidades(s *sessaoAtual) []string {
 	if s == nil {
 		return nil
 	}
+	if s.Visitante {
+		return slices.Clone(capacidadesVisitante)
+	}
 	l := slices.Clone(capacidadesPerfil[s.Perfil])
 	// O cadastro segue o perfil em uso: quem demonstra outro perfil vê só o que ele pode.
 	if (s.Perfil == "administrador" || s.Perfil == "gestor") && (s.AdminReal || s.PerfilCadastrado == "gestor") {
@@ -257,6 +260,9 @@ func permitido(s *sessaoAtual, regras []string) bool {
 
 // permiteEvento confere o tipo de registro, porque a rota de eventos recebe todos os tipos.
 func permiteEvento(s *sessaoAtual, tipo, etapa string) bool {
+	if s != nil && s.Visitante {
+		return false
+	}
 	switch tipo {
 	case "visita", "edl_visita":
 		return permitido(s, []string{"campo", "pendencias", "digitar"})
@@ -332,10 +338,15 @@ func deslocar(lat, lon float64, chave []byte) (float64, float64) {
 
 // mascarar remove o que identifica um imóvel. Sem endereço, tira também rua e posição.
 func mascarar(v any, semEndereco bool, chave []byte) any {
+	return mascararCom(v, semEndereco, false, chave)
+}
+
+// mascararCom mantém a mudança de endereço informada na visita para quem decide sobre ela: o Gestor.
+func mascararCom(v any, semEndereco, comMudanca bool, chave []byte) any {
 	switch x := v.(type) {
 	case []any:
 		for i := range x {
-			x[i] = mascarar(x[i], semEndereco, chave)
+			x[i] = mascararCom(x[i], semEndereco, comMudanca, chave)
 		}
 	case map[string]any:
 		if x["type"] == "Point" {
@@ -372,7 +383,10 @@ func mascarar(v any, semEndereco bool, chave []byte) any {
 				}
 			}
 		}
-		for _, k := range []string{"endereco_novo", "complemento", "observacao", "nome_local"} {
+		for _, k := range []string{"endereco_novo", "endereco_informado", "complemento", "observacao", "nome_local"} {
+			if comMudanca && (k == "endereco_novo" || k == "endereco_informado") {
+				continue
+			}
 			if _, ok := x[k]; ok {
 				x[k] = nil
 			}
@@ -380,7 +394,7 @@ func mascarar(v any, semEndereco bool, chave []byte) any {
 		for k, y := range x {
 			switch y.(type) {
 			case map[string]any, []any:
-				x[k] = mascarar(y, semEndereco, chave)
+				x[k] = mascararCom(y, semEndereco, comMudanca, chave)
 			}
 		}
 	}
@@ -408,7 +422,11 @@ func (a *App) responderMascarado(w http.ResponseWriter, r *http.Request, prox ht
 			erro(w, 500, "falha ao preparar os dados")
 			return
 		}
-		saida, err := json.Marshal(mascarar(v, !permitido(s, []string{"pontos", "campo", "digitar"}), a.auth.chave))
+		v = mascararCom(v, !permitido(s, []string{"pontos", "campo", "digitar"}), s.Perfil == "gestor" && !s.Visitante, a.auth.chave)
+		if s.Visitante {
+			v = semPessoas(v)
+		}
+		saida, err := json.Marshal(v)
 		if err != nil {
 			erro(w, 500, "falha ao preparar os dados")
 			return
@@ -453,6 +471,10 @@ func (a *App) protegido(prox http.Handler) http.Handler {
 		s, err := a.lerSessao(r)
 		if err != nil {
 			erro(w, http.StatusUnauthorized, "entre para continuar")
+			return
+		}
+		if s.Visitante && (websocket || (r.Method != http.MethodGet && r.Method != http.MethodHead)) {
+			erro(w, http.StatusForbidden, "visitante só pode visualizar")
 			return
 		}
 		if !permitido(s, regraRota(r.Method, c)) {

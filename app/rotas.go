@@ -100,13 +100,13 @@ func (a *App) listarRotas(w http.ResponseWriter, r *http.Request) {
 	}
 	a.jsonSQL(w, r, `SELECT json_build_object(
 	  'ciclo', (SELECT json_build_object('id', c.id, 'numero', c.numero, 'ano', c.ano) FROM demo.ciclo c WHERE c.status = 'aberto' ORDER BY c.ano DESC, c.numero DESC LIMIT 1),
-	  'agentes', COALESCE((SELECT json_agg(json_build_object('id', u.id, 'nome', u.nome, 'matricula', u.matricula) ORDER BY u.nome) FROM acesso.usuario u WHERE u.perfil = 'agente' AND u.ativo AND u.nome IS NOT NULL), '[]'),
+	  'agentes', COALESCE((SELECT json_agg(json_build_object('id', u.id, 'nome', u.nome, 'matricula', u.matricula) ORDER BY u.nome) FROM acesso.usuario u WHERE u.perfil = 'agente' AND u.ativo AND u.nome IS NOT NULL AND (u.ficticio OR NOT $2::boolean)), '[]'),
 	  'distritos_editaveis', (SELECT COALESCE(json_agg(d.nome), '[]') FROM ref.distrito_sanitario d WHERE $1::int[] IS NOT NULL AND d.id = ANY($1::int[])),
 	  'limitado', $1::int[] IS NOT NULL,
 	  'ovts', COALESCE((SELECT json_agg(x ORDER BY x.ds_ordem, x.bairro, x.ordem) FROM (
 	    SELECT a.id, a.codigo, a.ds, array_position(ARRAY['DS I','DS II','DS III','DS IV','DS V','DS VI','DS VII','DS VIII'], a.ds) ds_ordem, a.bairro, a.ordem, a.quarteirao, a.logradouro, a.numero,
 	           v.agente_id, v.agente_fixo, v.substituto_id
-	    FROM demo.armadilha a JOIN demo.v_rota v ON v.armadilha_id = a.id WHERE a.vig_armadilha_id IS NOT NULL) x), '[]'))::text`, limite)
+	    FROM demo.armadilha a JOIN demo.v_rota v ON v.armadilha_id = a.id WHERE a.vig_armadilha_id IS NOT NULL) x), '[]'))::text`, limite, visitaDe(r))
 }
 
 func (a *App) atribuirRota(w http.ResponseWriter, r *http.Request) {
