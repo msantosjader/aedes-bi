@@ -35,7 +35,7 @@ svg text{fill:var(--texto);font-family:inherit}svg .t2{fill:var(--texto2)}
 #notas{position:absolute;left:204px;right:0;bottom:0;max-height:250px;overflow:auto;padding:12px 34px;background:#05234b;color:#eaf2fb;font-size:16px;border-top:3px solid #ffc20e;z-index:5}#notas[hidden]{display:none}#notas b{color:#ffc20e}
 #barra{position:absolute;left:204px;right:0;top:0;height:3px;z-index:4}#barra i{display:block;height:100%;background:var(--destaque);transition:width .25s}
 @media print{@page{size:1280px 720px;margin:0}html,body{overflow:visible;height:auto;background:#fff}#palco{position:static;transform:none!important;display:block;height:auto;width:1280px;overflow:visible}.lateral,#barra,#notas{display:none!important}main{overflow:visible}.slide{position:relative;display:flex;width:1280px;height:720px;page-break-after:always;break-inside:avoid;animation:none!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-</style>
+.ctx{margin:0 0 10px;font-size:17px}.slide>.ctx{margin:0}ul.l.num{counter-reset:n;margin-top:10px;gap:10px;font-size:16px}ul.l.num li{counter-increment:n;padding-left:28px}ul.l.num li:before{content:counter(n);top:1px;width:20px;height:20px;background:var(--destaque);color:var(--destaque-t);font-size:12px;font-weight:700;text-align:center;line-height:20px}.fases td:first-child,.fases td:last-child{white-space:nowrap}.fases td{vertical-align:middle;padding:11px 8px}</style>
 </head>
 <body>
 <script>const TURMA = "Apresentação final de Engenharia de Dados";</script>
@@ -101,7 +101,7 @@ svg text{fill:var(--texto);font-family:inherit}svg .t2{fill:var(--texto2)}
 <tr><td>Bairro</td><td><code>JARSIM SAO PAULO</code></td><td>Jardim São Paulo</td><td>lista de nomes equivalentes</td><td class="n">–</td></tr>
 <tr><td>Situação</td><td><code>F</code>, <code>R</code>, <code>D</code>, <code>E</code>, <code>REC-2025</code></td><td>fechado, recusado, desocupado, extraviada, recuperada</td><td><code>status_planilha</code></td><td class="n">–</td></tr></tbody></table></div><p class="mini">Ao todo, <b>29.293 correções</b> registradas em <code>stg.correcao</code>, com valor original, valor final, regra, versão e confiança.</p></div>
 <div class="painel"><div class="g g2" style="align-items:start"><div class="cartao"><h2>Planilha: um ciclo por coluna</h2><table style="margin-top:8px"><thead><tr><th>Armadilha</th><th>C1 data</th><th>C1 ovos</th><th>C2 data</th><th>C2 ovos</th></tr></thead><tbody><tr><td>ABC0001</td><td>15/01</td><td>42</td><td>29/01</td><td>F</td></tr><tr><td>ABC0002</td><td>15/01</td><td>0</td><td>30/01</td><td>118</td></tr></tbody></table><p class="mini">2 linhas. O <code>F</code> (fechado) foi escrito na coluna de ovos.</p></div><div class="cartao"><h2>Banco: uma linha por palheta e ciclo</h2><table class="densa" style="margin-top:8px"><thead><tr><th>Armadilha</th><th>Ciclo</th><th>Coleta</th><th>Situação</th><th class="n">Ovos</th></tr></thead><tbody><tr><td>ABC0001</td><td>1</td><td>15/01</td><td>contada</td><td class="n">42</td></tr><tr><td>ABC0001</td><td>2</td><td>29/01</td><td>sem acesso</td><td class="n">vazio</td></tr><tr><td>ABC0002</td><td>1</td><td>15/01</td><td>contada</td><td class="n">0</td></tr><tr><td>ABC0002</td><td>2</td><td>30/01</td><td>contada</td><td class="n">118</td></tr></tbody></table><p class="mini">4 linhas. Zero é uma contagem; vazio significa que não houve contagem.</p></div></div><p class="mini">Linhas ilustrativas, para mostrar o formato.</p></div>
-<div class="painel"><p class="arq">pipelines/aedes/gevacz_normaliza.py (resumido)</p><pre>PADRAO_CODIGO = re.compile(<u>r"^[A-Z]{3}\d{4}$"</u>)
+<div class="painel"><p class="ctx">A função <b>normalizar_codigo</b> recebe o código como foi digitado e devolve o código atual da armadilha. Exemplo: <code>nd-7055</code> vira <code>NDT7055</code>.</p><p class="arq">pipelines/aedes/gevacz_normaliza.py (resumido)</p><pre>PADRAO_CODIGO = re.compile(<u>r"^[A-Z]{3}\d{4}$"</u>)
 PREFIXOS_ANTIGOS = {<u>"ND"</u>: <u>"NDT"</u>, <u>"VG"</u>: <u>"VGM"</u>, <u>"EM"</u>: <u>"EME"</u>, …}
 
 <b>def</b> normalizar_codigo(texto):
@@ -136,7 +136,7 @@ PREFIXOS_ANTIGOS = {<u>"ND"</u>: <u>"NDT"</u>, <u>"VG"</u>: <u>"VGM"</u>, <u>"EM
 <tr><td>IBGE</td><td>Municípios e malhas</td><td>REST JSON e GeoJSON</td><td>Na implantação</td><td>Referência territorial</td></tr></tbody></table></div></section>
 
 <section class="slide" data-g="APIs" data-t="Código de extração" data-n="2|1:30|Três ideias: um módulo por fonte; ingestao() registra início, fim e falha; o original vai ao Bronze antes de tratar.">
-<div><p class="sobre">APIs</p><h1>Código de extração</h1></div>
+<div><p class="sobre">APIs</p><h1>Código de extração</h1></div><p class="ctx">A função <b>coletar</b> busca os casos de uma doença na API do InfoDengue, guarda a resposta original e grava na Silver o que mudou.</p>
 <div class="g cresce" style="grid-template-columns:1.62fr 1fr"><div><p class="arq">pipelines/aedes/infodengue.py (resumido)</p><pre><b>def</b> coletar(doenca, inicio, fim, municipios):
     <mark><b>with</b> ingestao(FONTE, <u>f"infodengue-{doenca}"</u>, inicio, fim) <b>as</b> ing:</mark>
         por_municipio, falhas = {}, {}
@@ -214,7 +214,7 @@ cur.executemany(
   <u>"INSERT INTO silver.…_versao …"</u>, novas)</pre></div><div class="cartao"><h2>Como funciona</h2><p class="mini">O conteúdo vira um hash. Se o hash for igual ao último, nada é gravado. Se mudou, entra <b>uma linha nova</b>, e a antiga permanece.</p><p class="mini">Em 30/11, dengue: <b>2.035</b> linhas lidas e <b>0</b> gravadas.</p></div><div class="cartao"><h2>Para que serve</h2><p class="mini">Saber o que o painel mostrava em uma data.</p><p class="mini">Comparar a estimativa antiga com a nova.</p><p class="mini">Com <code>UPDATE</code>, os valores de 22/11 seriam perdidos.</p></div></div></section>
 
 <section class="slide" data-g="Medalhão" data-t="Qualidade da chuva" data-n="2|1:15|Pico: mais de 80 mm com a rede abaixo de 5. Zero falso: no mês a estação marca menos de 15% da rede. Fora de operação e excluída não são erro: períodos sem sensor útil.">
-<div><p class="sobre">Arquitetura medalhão</p><h1>Controle de qualidade da chuva</h1></div>
+<div><p class="sobre">Arquitetura medalhão</p><h1>Controle de qualidade da chuva</h1></div><p class="ctx">Compara cada estação com as demais e marca o dia que não deve entrar no mapa.</p>
 
 <div class="g cresce" style="grid-template-columns:1.2fr 1fr"><div><p class="arq">pipelines/aedes/qc_chuva.py (resumido)</p><pre>PICO_LIMIAR_MM, PICO_MEDIANA_REDE_MAX_MM = 80.0, 5.0
 ZERO_FALSO_RAZAO, ZERO_FALSO_REDE_MIN_MM = 0.15, 40.0
@@ -230,7 +230,7 @@ flags = flags.mask(pico &amp; (flags == <u>"OK"</u>), <u>"PICO_ESPURIO"</u>)
 <div class="cartao"><h2>Resultado do controle</h2><p class="mini" style="margin:2px 0 8px">57.787 dias de estação avaliados, em 32 estações</p><svg viewBox="0 0 430 330" width="100%" id="qc" role="img" aria-label="Dias por marca do controle de qualidade"></svg></div></div></section>
 
 <section class="slide" data-g="Medalhão" data-t="Validação e publicação" data-n="2|1:15|A carga vai para uma tabela temporária, é validada e trocada em uma transação. Queda acima de 10% bloqueia. As 13 verificações rodam às 11h.">
-<div><p class="sobre">Arquitetura medalhão</p><h1>Validação e publicação na Gold</h1></div>
+<div><p class="sobre">Arquitetura medalhão</p><h1>Validação e publicação na Gold</h1></div><p class="ctx">A função <b>publicar</b> confere o resultado do cálculo de chuva em uma tabela temporária e só então substitui os dados que o painel lê.</p>
 
 <div class="g cresce" style="grid-template-columns:1.35fr 1fr"><div><p class="arq">pipelines/aedes/motores/contrato.py (resumido)</p><pre><b>def</b> publicar(escopo):
     <b>with</b> conectar() <b>as</b> c:               <i># uma transação</i>
@@ -287,45 +287,43 @@ sum(m / power(dist_m, 2)) / sum(1 / power(dist_m, 2))
 <section class="slide" data-g="Código" data-t="Funções" data-n="2|1:30|Uma função por tarefa. As de cima só orquestram; as de baixo fazem uma coisa. As funções de normalização não usam banco nem arquivo, por isso são fáceis de testar.">
 <div><p class="sobre">Código</p><h1>Divisão em funções</h1></div>
 <div class="cartao"><h2>Chamadas na coleta de casos de dengue</h2><svg viewBox="0 0 1000 128" width="100%" id="cham" role="img" aria-label="Sequência de chamadas da coleta"></svg></div>
-<div class="g cresce" style="grid-template-columns:minmax(0,1.22fr) minmax(0,1fr)"><div><p class="arq">função sem banco e sem arquivo: infodengue.py (resumido)</p><pre><b>def</b> semana_epi(d: date) -&gt; int:
+<div class="g cresce" style="grid-template-columns:minmax(0,1.22fr) minmax(0,1fr)"><div><p class="ctx" style="margin-bottom:8px"><b>semana_epi</b> converte uma data na semana epidemiológica usada pelo InfoDengue. Exemplo: 10/11/2026 vira <b>202645</b>.</p><p class="arq">pipelines/aedes/infodengue.py (resumido)</p><pre><b>def</b> semana_epi(d: date) -&gt; int:
     <u>"""Semana epidemiológica, no formato AAAASS."""</u>
     domingo = d - timedelta(days=(d.weekday() + 1) % 7)
     quarta = domingo + timedelta(days=3)
     dia_do_ano = quarta.timetuple().tm_yday
-    <b>return</b> quarta.year * 100 + (dia_do_ano - 1) // 7 + 1</pre><p class="mini">Recebe um valor, devolve outro e não altera nada fora dela.</p></div>
+    <b>return</b> quarta.year * 100 + (dia_do_ano - 1) // 7 + 1</pre><p class="mini">Não acessa banco nem arquivo: recebe uma data e devolve um número.</p></div>
 <div class="cartao"><table class="densa"><thead><tr><th>Tipo de função</th><th>Exemplo</th></tr></thead><tbody><tr><td>Orquestração</td><td><code>fluxo_diario_unico()</code></td></tr><tr><td>Extração</td><td><code>coletar()</code></td></tr><tr><td>Transformação</td><td><code>normalizar_codigo()</code>, <code>interpolar()</code></td></tr><tr><td>Validação</td><td><code>validar_pedido()</code></td></tr><tr><td>Carga</td><td><code>publicar()</code>, <code>gravar()</code></td></tr><tr><td>Apoio</td><td><code>conectar()</code>, <code>salvar_bronze()</code></td></tr></tbody></table></div></div></section>
 
 <section class="slide" data-g="Código" data-t="Orientação a objetos" data-n="2|1:45|Seja preciso: o projeto combina funções e classes. Usamos classes para representar dados e para guardar estado de uma execução. Herança só nas exceções. Não há hierarquia de coletores: o polimorfismo vem da tabela ETAPAS, que escolhe a função do motor.">
 <div><p class="sobre">Código</p><h1>Orientação a objetos</h1></div>
 <div class="abas" role="tablist" data-abas="oo"><button role="tab">Classes do projeto</button><button role="tab">Exemplo: Escopo</button><button role="tab">Exemplo: Progresso</button></div>
 <div class="cresce" data-paineis="oo"><div class="painel"><div class="cartao"><table class="densa"><thead><tr><th>Conceito</th><th>Onde aparece</th><th>Para que serve</th></tr></thead><tbody><tr><td>Classe de dados</td><td>28 das 32: <code>Codigo</code>, <code>Coordenada</code>, <code>Posicao</code>, <code>Registro</code>…</td><td>dar nome e tipo a cada informação</td></tr><tr><td>Objeto imutável</td><td>25 com <code>frozen=True</code></td><td>o valor lido não muda durante o ETL</td></tr><tr><td>Encapsulamento</td><td><code>Fonte</code>, <code>Progresso</code>, <code>Ingestao</code></td><td>esconder acesso ao RustFS e ao banco</td></tr><tr><td>Propriedade</td><td><code>Coordenada.valida</code>, <code>Escopo.rotulo</code></td><td>calcular um valor a partir do objeto</td></tr><tr><td>Método de classe</td><td><code>Escopo.resolver()</code></td><td>criar o objeto a partir de município ou UF</td></tr><tr><td>Herança</td><td><code>Cancelada(Exception)</code>, <code>FalhaParcial(Exception)</code></td><td>erros próprios da importação</td></tr><tr><td>Troca de implementação</td><td>tabela <code>ETAPAS</code></td><td>mesma etapa em Postgres ou PySpark</td></tr></tbody></table></div><p class="mini">O projeto combina funções e classes. As classes representam dados ou guardam o estado de uma execução.</p></div>
-<div class="painel"><p class="arq">pipelines/aedes/motores/contrato.py (resumido)</p><pre><mark>@dataclass(frozen=<b>True</b>)</mark>
+<div class="painel"><p class="ctx"><b>contrato.py</b> reúne as regras que toda etapa de cálculo segue: em qual território rodar, uma execução por vez, validar e publicar. A classe <b>Escopo</b> representa o território.</p><div class="g" style="grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start"><div><p class="arq">pipelines/aedes/motores/contrato.py (resumido)</p><pre style="font-size:13.6px">@dataclass(frozen=<b>True</b>)          <i># 1. não muda depois de criado</i>
 <b>class</b> Escopo:
-    <u>"""Território de uma execução."""</u>
     municipios: tuple[str, ...] = (<u>"2611606"</u>,)
 
-    <b>def</b> __post_init__(self):                 <i># valida ao criar</i>
-        <b>if not</b> self.municipios:
+    <b>def</b> __post_init__(self):      <i># 2. confere ao criar</i>
+        <b>if not</b> self.municipios <b>or</b> …:
             <b>raise</b> ValueError(<u>"escopo inválido"</u>)
 
-    <mark>@classmethod</mark>
-    <b>def</b> resolver(cls, municipio=<b>None</b>, uf=<b>None</b>) -&gt; <u>"Escopo"</u>: …
+    @classmethod                  <i># 3. cria a partir da UF</i>
+    <b>def</b> resolver(cls, municipio=<b>None</b>, uf=<b>None</b>): …
 
-    <mark>@property</mark>
-    <b>def</b> rotulo(self) -&gt; str: …</pre></div>
-<div class="painel"><p class="arq">pipelines/aedes/motores/progresso.py (resumido)</p><pre><b>class</b> Progresso:
-    <b>def</b> __init__(self, motor, fases, …):      <i># abre o registro da execução</i>
-        self.fases = fases
-        self.id = …                           <i># estado do objeto</i>
+    @property                     <i># 4. texto para a tela</i>
+    <b>def</b> rotulo(self) -&gt; str: …</pre><p class="arq" style="margin-top:10px">uso</p><pre style="font-size:13.6px">Escopo()                  <i># Recife, o padrão</i>
+Escopo.resolver(uf=<u>"PE"</u>)  <i># municípios de Pernambuco</i>
+Escopo((<u>"123"</u>,))          <i># erro: o código tem 7 dígitos</i></pre></div><div class="cartao"><h2>O que cada parte faz</h2><ul class="l num"><li><b>Imutável:</b> o território não muda no meio do cálculo.</li><li><b>Validação:</b> código com formato errado é recusado antes de ler dados.</li><li><b>resolver():</b> transforma uma UF na lista de municípios.</li><li><b>rotulo:</b> devolve “2611606” ou “185 municípios”.</li></ul><h2 style="margin-top:16px">Para que serve</h2><p class="mini">Postgres e PySpark recebem o mesmo objeto. Na chuva, a publicação substitui só os municípios do escopo.</p></div></div></div>
+<div class="painel"><p class="ctx">A classe <b>Progresso</b> registra o andamento de um cálculo no banco, para a tela de Processamento mostrar a fase atual enquanto ele roda.</p><div class="g" style="grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start"><div><p class="arq">pipelines/aedes/motores/progresso.py (resumido)</p><pre style="font-size:13.6px"><b>class</b> Progresso:
+    <b>def</b> __init__(self, motor, fases, …):
+        self.fases = fases          <i># estado do objeto</i>
+        self.id = …                 <i># 1. cria o registro</i>
 
-    <b>def</b> fase(self, nome): …                  <i># informa a fase atual</i>
-    <b>def</b> concluir(self, linhas) -&gt; float: …   <i># grava sucesso e tempo</i>
-    <b>def</b> falhar(self, erro): …                <i># grava a falha</i>
-
-<i># uso, igual nos dois motores</i>
-<mark>prog = Progresso(<u>"spark"</u>, FASES, …)</mark>
+    <b>def</b> fase(self, nome): …        <i># 2. muda a fase</i>
+    <b>def</b> concluir(self, linhas): …  <i># 3. sucesso e tempo</i>
+    <b>def</b> falhar(self, erro): …      <i># 4. guarda o erro</i></pre><p class="arq" style="margin-top:10px">uso, igual nos dois motores</p><pre style="font-size:13.6px">prog = Progresso(<u>"spark"</u>, FASES, …)
 prog.fase(<u>"Ler dados"</u>)
-prog.concluir(n)</pre><p class="mini">O motor não precisa saber como o andamento é salvo. A tela de Processamento lê esse registro.</p></div></div></section>
+prog.concluir(n)</pre></div><div class="cartao"><h2>O que cada parte faz</h2><ul class="l num"><li><b>Criação:</b> insere uma linha em <code>ops.motor_execucao</code>.</li><li><b>fase():</b> atualiza a fase exibida na tela.</li><li><b>concluir():</b> grava linhas e duração.</li><li><b>falhar():</b> grava a mensagem do erro.</li></ul><h2 style="margin-top:16px">Encapsulamento</h2><p class="mini">O cálculo só chama os métodos. Ele não sabe qual tabela guarda o andamento.</p></div></div></div></div></div></section>
 <section class="slide" data-g="Tecnologia" data-t="Bancos" data-i="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" data-n="1|1:00|Dois armazenamentos com papéis diferentes. RustFS guarda arquivo bruto barato; Postgres guarda o consultável. PostGIS é essencial: hexágono, bairro e raio são consultas espaciais. O Prefect usa um banco próprio no mesmo servidor Postgres.">
 <div><p class="sobre">Tecnologia</p><h1>Bancos de dados</h1></div>
 <div class="g g4"><div class="cartao kpi p"><span>Banco de produção</span><b>813 MB</b><br><small>PostgreSQL 17 + PostGIS 3</small></div><div class="cartao kpi"><span>Chuva por hexágono e dia</span><b>494.868</b><br><small>linhas no Gold</small></div><div class="cartao kpi"><span>Água por área e dia</span><b>341.350</b><br><small>linhas no Gold</small></div><div class="cartao kpi"><span>Casos por semana</span><b>239.544</b><br><small>185 municípios, desde 2020</small></div></div>
