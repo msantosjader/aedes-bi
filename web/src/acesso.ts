@@ -1,4 +1,4 @@
-export type Sessao = { distritos_limitados: string[] | null; pessoa: { id: number; nome: string } | null; usuario_id: number; nome: string; email: string; perfil: string; capacidades: string[]; admin_real: boolean; alterna_visao: boolean; mascarado: boolean; sem_login: boolean };
+export type Sessao = { distritos_limitados: string[] | null; pessoa: { id: number; nome: string } | null; usuario_id: number; nome: string; email: string; perfil: string; capacidades: string[]; admin_real: boolean; alterna_visao: boolean; visitante: boolean; mascarado: boolean; sem_login: boolean };
 
 let atual: Sessao | null = null;
 
@@ -32,4 +32,9 @@ export const entrarComToken = (token: string) => enviarAcesso("entrar", "POST", 
 export const entrarComCodigo = (email: string, codigo: string) => enviarAcesso("entrar", "POST", { email, codigo });
 /** Só a conta administradora alterna, e o servidor confere. */
 export const alternarVisao = (visao: "administrador" | "gestor") => enviarAcesso("perfil", "PUT", { visao });
+export type Visitante = { ativo: boolean; ate?: string };
+export const estadoVisitante = async (): Promise<Visitante> => { const r = await fetch("/api/v1/auth/visitante", { cache: "no-store" }); if (!r.ok) throw new Error("Não foi possível verificar o modo de demonstração."); return r.json(); };
+export const entrarComoVisitante = () => enviarAcesso("visitante", "POST");
+/** Só a conta administradora, e o servidor confere. */
+export const definirVisitante = (ativo: boolean): Promise<Visitante> => enviarAcesso("visitante", "PUT", { ativo });
 export const sair = () => enviarAcesso("sair", "POST");

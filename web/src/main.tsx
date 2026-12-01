@@ -210,7 +210,7 @@ function App({ s }: { s: Sessao }) {
         <nav class="lateral-itens" aria-label="Análises">
           {podeTela("visao") && item("visao", "Início")}
           {mostrarOperacao && <div class="menu-secao" role="group" aria-label="Operação"><p class="lateral-secao rotulo">Operação</p>
-            {telaPainel && item("painel", "Painel do ciclo", "", SECOES_PAINEL.includes(aba), telaPainel, contadores.pendencias)}
+            {telaPainel && item("painel", telaPainel === "historico" ? "Histórico dos ciclos" : "Painel do ciclo", "", SECOES_PAINEL.includes(aba), telaPainel, contadores.pendencias)}
             {podeTela("digitar") && item("digitar", "Digitar fichas")}
             {telaRecebimento && item("recebimento", "Recebimento", "", SECOES_RECEBIMENTO.includes(aba), telaRecebimento)}
             {telaLab && item("laboratorio", "Laboratório", "", SECOES_LAB.includes(aba), telaLab, contadores.conferencia)}
@@ -220,7 +220,7 @@ function App({ s }: { s: Sessao }) {
           {GRUPOS_MENU.map(([nome, itens]) => { const visiveis = itens.filter(([k]) => podeTela(k)); return visiveis.length ? <div class="menu-secao" role="group" aria-label={nome} key={nome}><p class="lateral-secao rotulo">{nome}</p>{visiveis.map(([k, n]) => item(k, n, "", k === "clima" ? emClima : k === aba))}</div> : null; })}
         </nav>
         <nav class="lateral-admin" aria-label="Cadastro, administração, configurações e ajuda">{telaCadastro && item("cadastro", "Cadastro", "", !!secaoCadastro)}{podeTela("administracao") && item("administracao", "Administração", "", aba === "administracao" || !!secaoAdmin, "administracao", contadores.acessos)}{podeTela("configuracoes") && item("configuracoes", "Configurações")}{item("ajuda", "Ajuda")}</nav>
-        {!s.sem_login && <div class="lateral-perfil">{s.alterna_visao && s.perfil === "gestor" && <a class="lateral-visao" href="#configuracoes">Visão de Gestor</a>}<div><small title={s.email}>{s.email}</small><button type="button" onClick={async () => { try { await sair(); } finally { location.assign("/"); } }}>Sair</button></div></div>}
+        {!s.sem_login && <div class="lateral-perfil">{s.alterna_visao && s.perfil === "gestor" && <a class="lateral-visao" href="#configuracoes">Visão de Gestor</a>}<div><small title={s.email}>{s.email}</small><button type="button" onClick={async () => { try { await sair(); } finally { location.assign("/"); } }}>{s.visitante ? "Sair da visita" : "Sair"}</button></div></div>}
         <div class="lateral-base">
           <BotaoTema />
           <span class="lateral-espaco" />
@@ -251,7 +251,7 @@ function App({ s }: { s: Sessao }) {
           {comLinhaTempo && !meta && erroMeta && <p class="alerta" role="alert">{erroMeta}</p>}
           <Suspense fallback={<p class="vazio">Carregando…</p>}>
             {secaoCadastro ? aba === "pessoas" ? <Pessoas /> : <CadastroPontos tipo={aba === "cadastro-edl" ? "edl" : "ovt"} /> :
-            aba === "ajuda" ? <Ajuda /> : aba === "configuracoes" ? <Configuracoes /> : emClima ? <div class="clima-shell"><nav class="clima-abas" aria-label="Seções de clima">{ABAS_CLIMA.map(([k, n]) => <a key={k} href={`#${k}`} aria-current={aba === k ? "page" : undefined} class={aba === k ? "ativa" : ""}>{n}</a>)}</nav>{aba === "clima" ? <Clima /> : <Mapa key={aba} camada={aba as "chuva" | "temperatura" | "abastecimento"} meta={meta} />}</div> : aba === "visao" ? <VisaoGeral /> : aba === "ovitrampas" ? <Ovitrampas /> : aba === "historico" && !temDemo ? <Operacao /> : aba === "edls" ? <Edls /> : TRABALHO.some((t) => t[0] === aba) ? (temDemo ? <OperacaoDemo tela={aba as any} /> : <p class="vazio">A operação está desligada. Ela só funciona no modo de demonstração local.</p>) : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses meta={meta} /> : <fieldset class="op-leitura" disabled={!pode("sistema_real")}>{!pode("sistema_real") && <p class="op-so-leitura" role="note">Somente visualização nesta demonstração.</p>}<Tela /></fieldset>}
+            aba === "ajuda" ? <Ajuda /> : aba === "configuracoes" ? <Configuracoes /> : emClima ? <div class="clima-shell"><nav class="clima-abas" aria-label="Seções de clima">{ABAS_CLIMA.map(([k, n]) => <a key={k} href={`#${k}`} aria-current={aba === k ? "page" : undefined} class={aba === k ? "ativa" : ""}>{n}</a>)}</nav>{aba === "clima" ? <Clima /> : <Mapa key={aba} camada={aba as "chuva" | "temperatura" | "abastecimento"} meta={meta} />}</div> : aba === "visao" ? <VisaoGeral /> : aba === "ovitrampas" ? <Ovitrampas /> : aba === "historico" && (!temDemo || !pode("operacao_ver", "ciclos")) ? <Operacao /> : aba === "edls" ? <Edls /> : TRABALHO.some((t) => t[0] === aba) ? (temDemo ? <OperacaoDemo tela={aba as any} /> : <p class="vazio">A operação está desligada. Ela só funciona no modo de demonstração local.</p>) : aba === "administracao" ? <Administracao /> : aba === "infodengue" ? <Arboviroses meta={meta} /> : <fieldset class="op-leitura" disabled={!pode("sistema_real")}>{!pode("sistema_real") && <p class="op-so-leitura" role="note">Somente visualização nesta demonstração.</p>}<Tela /></fieldset>}
           </Suspense>
         </main>
       </div>

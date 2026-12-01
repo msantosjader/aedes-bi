@@ -72,6 +72,7 @@ type sessaoAtual struct {
 	AdminReal        bool // É a conta administradora na visão de administrador.
 	PerfilCadastrado string
 	Local            bool
+	Visitante        bool // Modo de demonstração, sem conta.
 }
 
 type chaveContexto struct{}
@@ -479,7 +480,19 @@ func (a *App) hashCodigo(email, codigo string) []byte {
 	return m.Sum(nil)
 }
 
+// lerSessao aceita a conta e, com o modo de demonstração ligado, o visitante. A conta tem precedência.
 func (a *App) lerSessao(r *http.Request) (*sessaoAtual, error) {
+	s, err := a.lerConta(r)
+	if err == nil {
+		return s, nil
+	}
+	if v, e := a.lerVisitante(r); e == nil {
+		return v, nil
+	}
+	return nil, err
+}
+
+func (a *App) lerConta(r *http.Request) (*sessaoAtual, error) {
 	k, err := r.Cookie(cookieSessao)
 	if err != nil || len(k.Value) < 32 || len(k.Value) > 128 {
 		return nil, errors.New("sem sessão")
@@ -554,6 +567,9 @@ func (a *App) rotasAcesso(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/auth/entrar", a.authEntrar)
 	m.HandleFunc("PUT /api/v1/auth/perfil", a.authPerfil)
 	m.HandleFunc("POST /api/v1/auth/sair", a.authSair)
+	m.HandleFunc("GET /api/v1/auth/visitante", a.authVisitanteEstado)
+	m.HandleFunc("POST /api/v1/auth/visitante", a.authVisitanteEntrar)
+	m.HandleFunc("PUT /api/v1/auth/visitante", a.authVisitanteDefinir)
 	m.HandleFunc("GET /api/v1/acessos", a.listarAcessos)
 	m.HandleFunc("PUT /api/v1/acessos/{id}", a.decidirAcesso)
 	m.HandleFunc("POST /api/v1/acessos/{id}/aviso", a.reenviarAvisoAcesso)
@@ -604,7 +620,7 @@ func (a *App) authSessao(w http.ResponseWriter, r *http.Request) {
 		}
 		meusDistritos = nomes
 	}
-	responderJSON(w, map[string]any{"distritos_limitados": meusDistritos, "pessoa": pessoa, "agentes": agentes, "usuario_id": s.UsuarioID, "nome": s.Nome, "email": s.Email, "perfil": s.Perfil, "capacidades": caps, "admin_real": s.AdminReal, "alterna_visao": s.AdminConta && !s.Local, "mascarado": !s.AdminReal, "sem_login": s.Local})
+	responderJSON(w, map[string]any{"distritos_limitados": meusDistritos, "pessoa": pessoa, "agentes": agentes, "usuario_id": s.UsuarioID, "nome": s.Nome, "email": s.Email, "perfil": s.Perfil, "capacidades": caps, "admin_real": s.AdminReal, "alterna_visao": s.AdminConta && !s.Local, "visitante": s.Visitante, "mascarado": !s.AdminReal, "sem_login": s.Local})
 }
 
 func (a *App) authPedir(w http.ResponseWriter, r *http.Request) {
@@ -799,6 +815,7 @@ func (a *App) authEntrar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.auditar(ctx, usuario, nil, "login", map[string]any{})
+	a.gravarCookieVisitante(w, "", time.Time{})
 	u, _ := url.Parse(a.auth.urlBase)
 	http.SetCookie(w, &http.Cookie{Name: cookieSessao, Value: valor, Path: "/", Expires: expira, HttpOnly: true, Secure: !hostLocal(u.Hostname()), SameSite: http.SameSiteLaxMode})
 	responderJSON(w, map[string]bool{"ok": true})
@@ -835,7 +852,7 @@ func (a *App) authPerfil(w http.ResponseWriter, r *http.Request) {
 		erro(w, http.StatusConflict, "login desativado neste ambiente")
 		return
 	}
-	s, err := a.lerSessao(r)
+	s, err := a.lerConta(r)
 	if err != nil {
 		erro(w, http.StatusUnauthorized, "entre para continuar")
 		return
@@ -888,7 +905,7 @@ func (a *App) authPerfil(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) authSair(w http.ResponseWriter, r *http.Request) {
 	if a.auth.ativo {
-		if s, err := a.lerSessao(r); err == nil {
+		if s, err := a.lerConta(r); err == nil {
 			ctx, c := ctxCurto(r)
 			defer c()
 			if _, err = a.db.Exec(ctx, `UPDATE acesso.sessao SET revogada_em = now() WHERE id = $1`, s.ID); err != nil {
@@ -897,6 +914,7 @@ func (a *App) authSair(w http.ResponseWriter, r *http.Request) {
 			}
 			a.auditar(ctx, s.UsuarioID, s.Perfil, "logout", map[string]any{})
 		}
+		a.gravarCookieVisitante(w, "", time.Time{})
 		http.SetCookie(w, &http.Cookie{Name: cookieSessao, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 	}
 	w.WriteHeader(204)

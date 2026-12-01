@@ -1,3 +1,4 @@
+import { pode } from "./acesso";
 import LegendaEdl from "./LegendaEdl";
 import { PALETAS } from "./paletas";
 import maplibregl, { type Map as MLMap } from "maplibre-gl";
@@ -377,7 +378,7 @@ export default function Mapa({ camada, meta }: { camada: Camada; meta: MetaAnali
     desenharAcao(m, pontos.acao ? centroPonto.current : null);
   }, [pronto, pontos, soRecife]);
 
-  useEffect(() => { api<any[]>("/api/v1/qualidade").then(setQualidade).catch(() => {}); }, []);
+  useEffect(() => { if (!pode("sistema_ver")) return; api<any[]>("/api/v1/qualidade").then(setQualidade).catch(() => {}); }, []);
   useEffect(() => { fecharPopup(); }, [camada, dia, periodo, consulta]);
   useEffect(() => { setSel(null); }, [camada, consulta]);
   useEffect(() => {

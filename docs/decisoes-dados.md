@@ -423,3 +423,12 @@ A escolha de perfil saiu do login. **Toda conta aprovada entra como Gestor**, e 
 O app de campo envia o cabeçalho `X-Aedes-App: campo` e atua **sempre como Agente**. Nele só se troca entre os agentes de exemplo. Como o cabeçalho vem do cliente, ele só pode reduzir o acesso: tudo que o Agente pode, Gestor e Administrador também podem. A troca exige internet e nenhum registro a enviar, porque o envio usa o agente da sessão.
 
 É uma medida provisória. A matriz de perfis continua no código para quando houver perfis fixos.
+
+## D38. Modo de demonstração com visitante (30/11/2026)
+
+A conta administradora, na visão de administrador, pode ligar o **modo de demonstração** em Configurações. Com ele ligado, a tela de login mostra **Acessar como visitante**, que entra sem email.
+
+- O visitante usa o perfil **Consulta**: só painéis agregados, sem pontos, fichas de armadilha, endereços, operação ou app de campo, e não grava nada.
+- O modo **desliga sozinho em 8 horas**. Desligar corta na hora quem já entrou, porque o estado é conferido a cada requisição.
+- O acesso é um cookie assinado, sem usuário nem sessão no banco. Conta com login tem precedência.
+- Ligar, desligar e entradas ficam na auditoria. Entradas repetidas contam uma vez a cada 10 minutos, e não se guarda IP.

@@ -1,3 +1,4 @@
+import { pode } from "./acesso";
 import { useEffect, useState } from "preact/hooks";
 import { dataBR } from "./api";
 
@@ -31,7 +32,7 @@ export default function BarraCiclo({ ciclo, ciclos, onMudar }: { ciclo: CicloAtu
       </div>
       <div class="vig-ciclo-atalhos">
         {ultimo && <button type="button" disabled={ciclo.id === ultimo.id} onClick={() => onMudar(ultimo.id)}>Último publicado · {ultimo.numero}/{ultimo.ano}</button>}
-        {aberto && <a href="#painel">Acompanhar ciclo aberto · {aberto.numero}/{aberto.ano}</a>}
+        {aberto && pode("operacao_ver") && <a href="#painel">Acompanhar ciclo aberto · {aberto.numero}/{aberto.ano}</a>}
       </div>
     </div>
   </div>;

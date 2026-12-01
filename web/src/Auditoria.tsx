@@ -8,7 +8,7 @@ type Resposta = { total: number; pagina: number; por_pagina: number; itens: Item
 
 const GRUPOS = [["", "Todos"], ["falhas", "Falhas e bloqueios"], ["sensiveis", "Dados sensíveis"], ["alteracoes", "Alterações"], ["acessos", "Acessos"]];
 const ACOES: Record<string, string> = {
-  login: "Entrou", logout: "Saiu", troca_perfil: "Trocou de perfil", acesso_aprovada: "Aprovou acesso", acesso_recusada: "Recusou ou revogou acesso",
+  login: "Entrou", logout: "Saiu", troca_perfil: "Trocou de perfil", acesso_aprovada: "Aprovou acesso", acesso_recusada: "Recusou ou revogou acesso", visitante_ligado: "Ligou o modo de demonstração", visitante_desligado: "Desligou o modo de demonstração", visitante_entrou: "Visitante entrou",
   login_recusado: "Login recusado", acesso_negado: "Acesso negado", dados_consulta: "Consultou tabela", arquivo_visto: "Abriu prévia de arquivo",
   arquivo_baixado: "Baixou arquivo", exportacao: "Exportou dados", enderecos_reais: "Viu endereços reais", cadastro_consulta: "Consultou cadastro",
   ferramenta_aberta: "Abriu ferramenta", dados_criado: "Criou registro", dados_alterado: "Alterou registro", dados_excluido: "Excluiu registro",
