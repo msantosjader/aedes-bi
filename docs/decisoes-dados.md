@@ -436,3 +436,7 @@ A conta administradora, na visão de administrador, pode ligar o **modo de demon
 - O modo **desliga sozinho em 8 horas**. Desligar corta na hora quem já entrou, porque o estado é conferido a cada requisição.
 - O acesso é um cookie assinado, sem usuário nem sessão no banco. Conta com login tem precedência.
 - Ligar, desligar e entradas ficam na auditoria. Entradas repetidas contam uma vez a cada 10 minutos, e não se guarda IP.
+
+## D39. Página da apresentação (30/11/2026)
+
+A apresentação abre em `/apresentacao-ed-2026`, **sem login e sem link no sistema**, com bloqueio a buscadores. A página é pública para quem tem o endereço. Ela mostra os nomes e os e-mails dos integrantes, por decisão do responsável.
