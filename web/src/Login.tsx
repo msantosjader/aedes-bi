@@ -1,7 +1,13 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { entrarComCodigo, entrarComoVisitante, entrarComToken, estadoVisitante, pedirAcesso } from "./acesso";
 
 const Marca = () => <div class="login-marca"><img src="/logo-simbolo.png" alt="" width="34" height="43" /><strong>Aedes <span>BI</span></strong></div>;
+
+/** Fundo das telas de entrada. O mapa é só decorativo: as cores não representam dados. */
+export function LoginMoldura({ children }: { children: ComponentChildren }) {
+  return <main class="login"><div class="login-fundo"><img src="/login-recife.svg" alt="" /><div class="login-texto"><p>Vigilância do Aedes em Recife</p><span>Ovitrampas, clima, abastecimento e casos em um só lugar.</span></div></div><div class="login-lado">{children}</div></main>;
+}
 
 /** Entrada por link ou código enviado ao e-mail institucional. */
 export function Login({ onEntrou }: { onEntrou: () => void }) {
@@ -13,9 +19,9 @@ export function Login({ onEntrou }: { onEntrou: () => void }) {
   useEffect(() => { if (!paraCampo) estadoVisitante().then((x) => setVisitante(x.ativo)).catch(() => setVisitante(false)); }, []);
   const agir = async (f: () => Promise<void>) => { setErro(""); setOcupado(true); try { await f(); } catch (e) { setErro((e as Error).message); } finally { setOcupado(false); } };
   const entrou = () => { history.replaceState(null, "", location.pathname === "/entrar" ? "/" : location.pathname + location.search.replace(/[?&]token=[^&]*/, "")); onEntrou(); };
-  if (token && !usarEmail) return <main class="login"><section class="login-cartao"><Marca /><h1>Confirmar entrada</h1><p>Clique para entrar no Aedes BI neste aparelho.</p>{erro && <p class="alerta" role="alert">{erro}</p>}<button type="button" class="primario" disabled={ocupado} onClick={() => agir(async () => { await entrarComToken(token); entrou(); })}>{ocupado ? "Entrando…" : "Entrar"}</button>{erro && <button type="button" onClick={() => { history.replaceState(null, "", "/"); setUsarEmail(true); setErro(""); }}>Pedir novo acesso</button>}</section></main>;
-  if (aguardando) return <main class="login"><section class="login-cartao"><Marca /><form onSubmit={(e) => e.preventDefault()}><h1>Pedido enviado</h1><p>O acesso de <b>{email}</b> aguarda aprovação. Você receberá um email quando for liberado.</p><button type="button" onClick={() => { setAguardando(false); setErro(""); }}>Usar outro email</button></form></section></main>;
-  return <main class="login"><section class="login-cartao"><Marca />
+  if (token && !usarEmail) return <LoginMoldura><section class="login-cartao"><Marca /><h1>Confirmar entrada</h1><p>Clique para entrar no Aedes BI neste aparelho.</p>{erro && <p class="alerta" role="alert">{erro}</p>}<button type="button" class="primario" disabled={ocupado} onClick={() => agir(async () => { await entrarComToken(token); entrou(); })}>{ocupado ? "Entrando…" : "Entrar"}</button>{erro && <button type="button" onClick={() => { history.replaceState(null, "", "/"); setUsarEmail(true); setErro(""); }}>Pedir novo acesso</button>}</section></LoginMoldura>;
+  if (aguardando) return <LoginMoldura><section class="login-cartao"><Marca /><form onSubmit={(e) => e.preventDefault()}><h1>Pedido enviado</h1><p>O acesso de <b>{email}</b> aguarda aprovação. Você receberá um email quando for liberado.</p><button type="button" onClick={() => { setAguardando(false); setErro(""); }}>Usar outro email</button></form></section></LoginMoldura>;
+  return <LoginMoldura><section class="login-cartao"><Marca />
     {!enviado ? <form onSubmit={(e) => { e.preventDefault(); agir(async () => { const r = await pedirAcesso(email); if (r.aguardando) setAguardando(true); else setEnviado(true); }); }}>
       <span class="login-selo">Demonstração</span><h1>Entrar no Aedes BI</h1><p>Você receberá um link e um código para entrar.</p>
       <label>Email<input type="email" autoComplete="email" inputMode="email" required placeholder="nome@cesar.school" value={email} onInput={(e) => setEmail((e.target as HTMLInputElement).value)} /></label>
@@ -29,5 +35,5 @@ export function Login({ onEntrou }: { onEntrou: () => void }) {
       <button type="submit" class="primario" disabled={ocupado || codigo.length !== 6}>{ocupado ? "Entrando…" : "Entrar"}</button>
       <button type="button" onClick={() => { setEnviado(false); setCodigo(""); setErro(""); }}>Usar outro email</button>
     </form>}
-  </section></main>;
+  </section></LoginMoldura>;
 }
