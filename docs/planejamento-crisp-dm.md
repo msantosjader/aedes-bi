@@ -1,6 +1,6 @@
 # Planejamento CRISP-DM
 
-Organização do Aedes BI nas seis fases do CRISP-DM, em 30/11/2026. O projeto não treina modelo preditivo. A fase de modelagem reúne indicadores, interpolação, critério de prioridade e estudos de relação.
+Organização do Aedes BI nas seis fases do CRISP-DM, em 30/11/2026. Modelo preditivo e estudos de relação não fazem parte do escopo desta entrega.
 
 ## 1. Entendimento do negócio
 
@@ -31,10 +31,8 @@ Organização do Aedes BI nas seis fases do CRISP-DM, em 30/11/2026. O projeto n
 | Indicadores IPO, IDO e IDV | Positividade e densidade de ovos | Diretrizes do Ministério da Saúde |
 | Interpolação por distância (IDW) | Chuva por hexágono | Poucas estações para cobrir a cidade |
 | Critério de prioridade | Bairro 25% acima da própria média em dois ciclos | Reduzir alarme isolado |
-| Correlação de Spearman | Chuva, temperatura e água com ovos | Estudo exploratório |
-| Diferença no mesmo bairro e ciclo | Proximidade de EDL e ovos | Estudo exploratório |
 
-- **Situação:** concluída para os indicadores e o critério. Os estudos de relação são exploratórios. Modelo preditivo não foi feito.
+- **Situação:** concluída.
 
 ## 5. Avaliação
 
@@ -43,13 +41,9 @@ Organização do Aedes BI nas seis fases do CRISP-DM, em 30/11/2026. O projeto n
 | Total de ovos igual ao rodapé das planilhas | 4.049 de 4.059 (99,75%) |
 | Interpolação, ocultando cada estação | Erro absoluto médio de 1,50 mm em 9.446 pares; 6,44 mm nos 1.101 pares com 10 mm ou mais |
 | Critério de prioridade, em 3.179 combinações de bairro e ciclo | Marca 6,7%, e 51,9% seguem altos no ciclo seguinte, contra 29,4% sem filtro |
-| Temperatura, 30 dias antes, com IDO e IDV | r = −0,24 (−0,33 a −0,14) |
-| Chuva, 30 dias antes, com IDO e IDV | r = 0,19 (0,07 a 0,30) |
-| Mesma análise, retirando também o efeito do ciclo | Sem relação relevante (módulo de r até 0,05) |
-| Proximidade de EDL | Intervalos incluem zero; não mede eficácia |
 | Postgres e PySpark | Mesmo resultado em 402.203 linhas |
 
-- **Situação:** parcial. O critério e os prazos precisam ser validados com a GEVACZ. Relação não prova causa, e nenhum aviso do sistema usa esses estudos.
+- **Situação:** avaliação técnica concluída. A validação do critério com a GEVACZ está nas próximas etapas.
 
 ## 6. Implantação
 
@@ -58,10 +52,10 @@ Organização do Aedes BI nas seis fases do CRISP-DM, em 30/11/2026. O projeto n
 - **Monitoramento:** 13 verificações diárias de qualidade.
 - **Situação:** no ar em demonstração. Faltam perfis fixos, revisão de LGPD e publicação da operação nos dados oficiais.
 
-## Próxima volta do ciclo
+## Próximas etapas
 
-1. Validar critério e prazos com a GEVACZ.
+1. Validar o critério de prioridade com a GEVACZ.
 2. Importar os ciclos de 2026 sem contagem.
-3. Repetir os estudos a cada ano novo de dados.
+3. Estudar as relações entre clima, abastecimento e ovos. O estudo exploratório está na [metodologia](metodologia-relacoes.md) e não é usado no sistema.
 4. Avaliar modelo preditivo, com separação temporal entre treino e teste.
 5. Expandir para Pernambuco.

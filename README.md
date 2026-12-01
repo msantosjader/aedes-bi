@@ -22,8 +22,8 @@ Plataforma de vigilância do *Aedes* em Recife. Reúne ovitrampas e EDLs da GEVA
 | **Negócio** | Perguntas, usuários e critérios de sucesso | Concluída |
 | **Dados** | 961 arquivos da GEVACZ e 5 APIs avaliados | Concluída para Recife |
 | **Preparação** | ETL da GEVACZ, Bronze, Silver, Gold e controle de qualidade | Concluída |
-| **Modelagem** | Indicadores, interpolação, critério de prioridade e estudos de relação | Sem modelo preditivo |
-| **Avaliação** | Conferência com as planilhas, erro da interpolação e teste do critério | Parcial, falta validar com a GEVACZ |
+| **Modelagem** | Indicadores, interpolação da chuva e critério de prioridade | Concluída |
+| **Avaliação** | Conferência com as planilhas, erro da interpolação e teste do critério | Técnica concluída |
 | **Implantação** | Painéis, aplicativo de campo e rodada diária | No ar, em demonstração |
 
 O detalhe está em [Planejamento CRISP-DM](docs/planejamento-crisp-dm.md).
