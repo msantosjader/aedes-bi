@@ -4,6 +4,30 @@ Plataforma de vigilância do *Aedes* em Recife. Reúne ovitrampas e EDLs da GEVA
 
 **Repositório privado.** As planilhas da GEVACZ têm nomes e endereços e ficam fora do Git.
 
+## Integrantes
+
+| Nome | E-mail |
+|---|---|
+| Daniel | dvo2@cesar.school |
+| Jader | jms2@cesar.school |
+| Patrick | pjmc@cesar.school |
+| Mariana | ms4@cesar.school |
+| Bruno | bjsm@cesar.school |
+| Diogenes | daa3@cesar.school |
+
+## Planejamento (CRISP-DM)
+
+| Fase | O que foi feito | Situação |
+|---|---|---|
+| **Negócio** | Perguntas, usuários e critérios de sucesso | Concluída |
+| **Dados** | 961 arquivos da GEVACZ e 5 APIs avaliados | Concluída para Recife |
+| **Preparação** | ETL da GEVACZ, Bronze, Silver, Gold e controle de qualidade | Concluída |
+| **Modelagem** | Indicadores, interpolação da chuva e critério de prioridade | Concluída |
+| **Avaliação** | Conferência com as planilhas, erro da interpolação e teste do critério | Técnica concluída |
+| **Implantação** | Painéis, aplicativo de campo e rodada diária | No ar, em demonstração |
+
+O detalhe está em [Planejamento CRISP-DM](docs/planejamento-crisp-dm.md).
+
 ## Pipeline de dados
 
 ```text
@@ -153,6 +177,7 @@ Use HTTPS em um proxy, porque o login e o app de campo dependem dele. Mantenha b
 
 ## Documentação
 
+- [Planejamento CRISP-DM](docs/planejamento-crisp-dm.md)
 - [Guia operacional](docs/guia-operacional.md)
 - [Decisões de dados](docs/decisoes-dados.md)
 - [Racional de engenharia de dados](docs/racional-engenharia-dados.md)
