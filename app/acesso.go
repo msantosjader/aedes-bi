@@ -72,6 +72,7 @@ type sessaoAtual struct {
 	AdminReal        bool // É a conta administradora na visão de administrador.
 	PerfilCadastrado string
 	Local            bool
+	Visitante        bool // Modo de demonstração, sem conta.
 }
 
 type chaveContexto struct{}
@@ -227,6 +228,9 @@ func capacidades(s *sessaoAtual) []string {
 	if s == nil {
 		return nil
 	}
+	if s.Visitante {
+		return slices.Clone(capacidadesVisitante)
+	}
 	l := slices.Clone(capacidadesPerfil[s.Perfil])
 	// O cadastro segue o perfil em uso: quem demonstra outro perfil vê só o que ele pode.
 	if (s.Perfil == "administrador" || s.Perfil == "gestor") && (s.AdminReal || s.PerfilCadastrado == "gestor") {
@@ -256,6 +260,9 @@ func permitido(s *sessaoAtual, regras []string) bool {
 
 // permiteEvento confere o tipo de registro, porque a rota de eventos recebe todos os tipos.
 func permiteEvento(s *sessaoAtual, tipo, etapa string) bool {
+	if s != nil && s.Visitante {
+		return false
+	}
 	switch tipo {
 	case "visita", "edl_visita":
 		return permitido(s, []string{"campo", "pendencias", "digitar"})
@@ -331,10 +338,15 @@ func deslocar(lat, lon float64, chave []byte) (float64, float64) {
 
 // mascarar remove o que identifica um imóvel. Sem endereço, tira também rua e posição.
 func mascarar(v any, semEndereco bool, chave []byte) any {
+	return mascararCom(v, semEndereco, false, chave)
+}
+
+// mascararCom mantém a mudança de endereço informada na visita para quem decide sobre ela: o Gestor.
+func mascararCom(v any, semEndereco, comMudanca bool, chave []byte) any {
 	switch x := v.(type) {
 	case []any:
 		for i := range x {
-			x[i] = mascarar(x[i], semEndereco, chave)
+			x[i] = mascararCom(x[i], semEndereco, comMudanca, chave)
 		}
 	case map[string]any:
 		if x["type"] == "Point" {
@@ -371,7 +383,10 @@ func mascarar(v any, semEndereco bool, chave []byte) any {
 				}
 			}
 		}
-		for _, k := range []string{"endereco_novo", "complemento", "observacao", "nome_local"} {
+		for _, k := range []string{"endereco_novo", "endereco_informado", "complemento", "observacao", "nome_local"} {
+			if comMudanca && (k == "endereco_novo" || k == "endereco_informado") {
+				continue
+			}
 			if _, ok := x[k]; ok {
 				x[k] = nil
 			}
@@ -379,7 +394,7 @@ func mascarar(v any, semEndereco bool, chave []byte) any {
 		for k, y := range x {
 			switch y.(type) {
 			case map[string]any, []any:
-				x[k] = mascarar(y, semEndereco, chave)
+				x[k] = mascararCom(y, semEndereco, comMudanca, chave)
 			}
 		}
 	}
@@ -407,7 +422,11 @@ func (a *App) responderMascarado(w http.ResponseWriter, r *http.Request, prox ht
 			erro(w, 500, "falha ao preparar os dados")
 			return
 		}
-		saida, err := json.Marshal(mascarar(v, !permitido(s, []string{"pontos", "campo", "digitar"}), a.auth.chave))
+		v = mascararCom(v, !permitido(s, []string{"pontos", "campo", "digitar"}), s.Perfil == "gestor" && !s.Visitante, a.auth.chave)
+		if s.Visitante {
+			v = semPessoas(v)
+		}
+		saida, err := json.Marshal(v)
 		if err != nil {
 			erro(w, 500, "falha ao preparar os dados")
 			return
@@ -454,6 +473,10 @@ func (a *App) protegido(prox http.Handler) http.Handler {
 			erro(w, http.StatusUnauthorized, "entre para continuar")
 			return
 		}
+		if s.Visitante && (websocket || (r.Method != http.MethodGet && r.Method != http.MethodHead)) {
+			erro(w, http.StatusForbidden, "visitante só pode visualizar")
+			return
+		}
 		if !permitido(s, regraRota(r.Method, c)) {
 			a.registrarSeguranca(autorAuditoria(s), s.Perfil, "acesso_negado", map[string]any{"metodo": r.Method, "rota": rotaNormalizada(c)}, true)
 			erro(w, http.StatusForbidden, "seu perfil não tem acesso a esta função")
@@ -479,7 +502,19 @@ func (a *App) hashCodigo(email, codigo string) []byte {
 	return m.Sum(nil)
 }
 
+// lerSessao aceita a conta e, com o modo de demonstração ligado, o visitante. A conta tem precedência.
 func (a *App) lerSessao(r *http.Request) (*sessaoAtual, error) {
+	s, err := a.lerConta(r)
+	if err == nil {
+		return s, nil
+	}
+	if v, e := a.lerVisitante(r); e == nil {
+		return v, nil
+	}
+	return nil, err
+}
+
+func (a *App) lerConta(r *http.Request) (*sessaoAtual, error) {
 	k, err := r.Cookie(cookieSessao)
 	if err != nil || len(k.Value) < 32 || len(k.Value) > 128 {
 		return nil, errors.New("sem sessão")
@@ -554,6 +589,9 @@ func (a *App) rotasAcesso(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/auth/entrar", a.authEntrar)
 	m.HandleFunc("PUT /api/v1/auth/perfil", a.authPerfil)
 	m.HandleFunc("POST /api/v1/auth/sair", a.authSair)
+	m.HandleFunc("GET /api/v1/auth/visitante", a.authVisitanteEstado)
+	m.HandleFunc("POST /api/v1/auth/visitante", a.authVisitanteEntrar)
+	m.HandleFunc("PUT /api/v1/auth/visitante", a.authVisitanteDefinir)
 	m.HandleFunc("GET /api/v1/acessos", a.listarAcessos)
 	m.HandleFunc("PUT /api/v1/acessos/{id}", a.decidirAcesso)
 	m.HandleFunc("POST /api/v1/acessos/{id}/aviso", a.reenviarAvisoAcesso)
@@ -604,7 +642,7 @@ func (a *App) authSessao(w http.ResponseWriter, r *http.Request) {
 		}
 		meusDistritos = nomes
 	}
-	responderJSON(w, map[string]any{"distritos_limitados": meusDistritos, "pessoa": pessoa, "agentes": agentes, "usuario_id": s.UsuarioID, "nome": s.Nome, "email": s.Email, "perfil": s.Perfil, "capacidades": caps, "admin_real": s.AdminReal, "alterna_visao": s.AdminConta && !s.Local, "mascarado": !s.AdminReal, "sem_login": s.Local})
+	responderJSON(w, map[string]any{"distritos_limitados": meusDistritos, "pessoa": pessoa, "agentes": agentes, "usuario_id": s.UsuarioID, "nome": s.Nome, "email": s.Email, "perfil": s.Perfil, "capacidades": caps, "admin_real": s.AdminReal, "alterna_visao": s.AdminConta && !s.Local, "visitante": s.Visitante, "mascarado": !s.AdminReal, "sem_login": s.Local})
 }
 
 func (a *App) authPedir(w http.ResponseWriter, r *http.Request) {
@@ -799,6 +837,7 @@ func (a *App) authEntrar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.auditar(ctx, usuario, nil, "login", map[string]any{})
+	a.gravarCookieVisitante(w, "", time.Time{})
 	u, _ := url.Parse(a.auth.urlBase)
 	http.SetCookie(w, &http.Cookie{Name: cookieSessao, Value: valor, Path: "/", Expires: expira, HttpOnly: true, Secure: !hostLocal(u.Hostname()), SameSite: http.SameSiteLaxMode})
 	responderJSON(w, map[string]bool{"ok": true})
@@ -835,7 +874,7 @@ func (a *App) authPerfil(w http.ResponseWriter, r *http.Request) {
 		erro(w, http.StatusConflict, "login desativado neste ambiente")
 		return
 	}
-	s, err := a.lerSessao(r)
+	s, err := a.lerConta(r)
 	if err != nil {
 		erro(w, http.StatusUnauthorized, "entre para continuar")
 		return
@@ -888,7 +927,7 @@ func (a *App) authPerfil(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) authSair(w http.ResponseWriter, r *http.Request) {
 	if a.auth.ativo {
-		if s, err := a.lerSessao(r); err == nil {
+		if s, err := a.lerConta(r); err == nil {
 			ctx, c := ctxCurto(r)
 			defer c()
 			if _, err = a.db.Exec(ctx, `UPDATE acesso.sessao SET revogada_em = now() WHERE id = $1`, s.ID); err != nil {
@@ -897,6 +936,7 @@ func (a *App) authSair(w http.ResponseWriter, r *http.Request) {
 			}
 			a.auditar(ctx, s.UsuarioID, s.Perfil, "logout", map[string]any{})
 		}
+		a.gravarCookieVisitante(w, "", time.Time{})
 		http.SetCookie(w, &http.Cookie{Name: cookieSessao, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 	}
 	w.WriteHeader(204)

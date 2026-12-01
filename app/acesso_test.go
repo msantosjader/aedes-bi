@@ -340,3 +340,24 @@ func TestPerfilEfetivo(t *testing.T) {
 		}
 	}
 }
+
+func TestGestorVeMudancaDeEndereco(t *testing.T) {
+	texto := `[{"logradouro":"RUA A, 10","numero":"10","endereco_novo":"RUA B, 20","registrado_por":"Fulana","dados":{"endereco_informado":"RUA B, 20"}}]`
+	ler := func() (v any) {
+		if err := json.Unmarshal([]byte(texto), &v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	gestor := mascararCom(ler(), false, true, []byte("chave")).([]any)[0].(map[string]any)
+	if gestor["endereco_novo"] != "RUA B, 20" || gestor["dados"].(map[string]any)["endereco_informado"] != "RUA B, 20" || gestor["registrado_por"] != "Fulana" {
+		t.Errorf("gestor sem a mudança de endereço: %v", gestor)
+	}
+	if gestor["numero"] != nil || gestor["logradouro"] != "RUA A" {
+		t.Errorf("número do cadastro deve seguir oculto: %v", gestor)
+	}
+	outro := mascararCom(ler(), false, false, []byte("chave")).([]any)[0].(map[string]any)
+	if outro["endereco_novo"] != nil || outro["dados"].(map[string]any)["endereco_informado"] != nil {
+		t.Errorf("outros perfis não recebem a mudança: %v", outro)
+	}
+}

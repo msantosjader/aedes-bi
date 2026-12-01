@@ -20,7 +20,7 @@ const (
 )
 
 var gruposAuditoria = map[string][]string{
-	"acessos":    {"login", "logout", "troca_perfil", "acesso_aprovada", "acesso_recusada"},
+	"acessos":    {"login", "logout", "troca_perfil", "acesso_aprovada", "acesso_recusada", "visitante_ligado", "visitante_desligado", "visitante_entrou"},
 	"falhas":     {"login_recusado", "acesso_negado"},
 	"sensiveis":  {"dados_consulta", "arquivo_visto", "arquivo_baixado", "exportacao", "enderecos_reais", "cadastro_consulta", "ferramenta_aberta"},
 	"alteracoes": {"dados_criado", "dados_alterado", "dados_excluido", "cadastro_alterado", "prefect_acao", "pessoa_criada", "pessoa_alterada"},
