@@ -5,7 +5,7 @@ import { carregarSessao, pode, sair, sessao, type Sessao } from "./acesso";
 import { api, inicioSemana, type MetaAnalise } from "./api";
 import { definirDia } from "./estado";
 import LinhaTempo from "./LinhaTempo";
-import { Login } from "./Login";
+import { Login, LoginMoldura } from "./Login";
 import SeletorTerritorio from "./SeletorTerritorio";
 import { consultaTerritorio, useMunicipios, useTerritorio, type FonteCobertura } from "./territorio";
 import { alternarTema, useTema } from "./tema";
@@ -275,7 +275,7 @@ function Raiz() {
   };
   useEffect(() => { carregar(); }, []);
   if (estado === "carregando") return <p class="vazio" role="status">Carregando…</p>;
-  if (estado === "erro") return <main class="login"><section class="login-cartao"><p class="alerta" role="alert">Não foi possível verificar o acesso.</p><button type="button" onClick={carregar}>Tentar novamente</button></section></main>;
+  if (estado === "erro") return <LoginMoldura><section class="login-cartao"><p class="alerta" role="alert">Não foi possível verificar o acesso.</p><button type="button" onClick={carregar}>Tentar novamente</button></section></LoginMoldura>;
   if (estado === "login") return <Login onEntrou={carregar} />;
   return <App s={s!} />;
 }
