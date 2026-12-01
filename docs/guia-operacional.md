@@ -1,8 +1,8 @@
 # Decisões e operação do Aedes BI
 
-Referência do código em 22/11/2026. O estado efetivo dos serviços, dos dados e do motor selecionado pode mudar. Consulte também o [planejamento completo](planejamento-pernambuco-fila-redis.md) e o [histórico das decisões de dados](decisoes-dados.md). O porquê das escolhas está nos racionais de [engenharia de dados](racional-engenharia-dados.md) e de [análise e visualização](racional-dashboards.md).
+Referência do código em 30/11/2026. O estado efetivo dos serviços, dos dados e do motor selecionado pode mudar. Consulte também o [planejamento completo](planejamento-pernambuco-fila-redis.md) e o [histórico das decisões de dados](decisoes-dados.md). O porquê das escolhas está nos racionais de [engenharia de dados](racional-engenharia-dados.md) e de [análise e visualização](racional-dashboards.md).
 
-Na Visão geral, a condição diária da previsão vem de `weather_code` da Open-Meteo. Para Recife, usa-se o código mais frequente entre os pontos disponíveis na coleta mais recente de cada ponto; em empate, prevalece o maior código. O código representa a condição mais intensa prevista no dia, não necessariamente o dia inteiro. Condições com mais de 48 horas não são exibidas. A coleta registra os códigos em `silver.clima_previsao_condicao`.
+No Início, a condição diária da previsão vem de `weather_code` da Open-Meteo. Para Recife, usa-se o código mais frequente entre os pontos disponíveis na coleta mais recente de cada ponto; em empate, prevalece o maior código. O código representa a condição mais intensa prevista no dia, não necessariamente o dia inteiro. Condições com mais de 48 horas não são exibidas. A coleta registra os códigos em `silver.clima_previsao_condicao`.
 
 ## Escopo e arquitetura
 
@@ -14,7 +14,7 @@ O Compose define Postgres/PostGIS, RustFS, servidor Prefect, aplicação e worke
 
 ## Processamento e PySpark
 
-O interruptor em Administração → Processamento grava o motor em ops.configuracao, na chave motor_transformacao. O padrão do código é postgres. Em 22/11/2026, o ambiente local está em spark, com o worker ativo. Os indicadores de ovitrampas rodam só em Postgres. A escolha do motor e a disponibilidade da fila Spark são estados distintos. A opção Spark exige o worker do perfil spark.
+O interruptor em Administração → Processamento grava o motor em ops.configuracao, na chave motor_transformacao. O padrão do código é postgres. Em 30/11/2026, produção usa spark, com o worker ativo. Os indicadores de ovitrampas rodam só em Postgres. A escolha do motor e a disponibilidade da fila Spark são estados distintos. A opção Spark exige o worker do perfil spark.
 
 | Etapa | Motor padrão | Alternativa |
 |---|---|---|
@@ -42,7 +42,7 @@ Em Administração → Importar, escolha o território, as fontes e o período. 
 |---|---|
 | Chuva | Blocos anuais entram na fila APAC, do mais recente para o mais antigo. Após cada coleta estadual, QC e superfície recalculam o histórico disponível dos municípios do bloco. |
 | Clima | Histórico Open-Meteo até ontem, em blocos anuais, seguido da previsão de 16 dias. Cada coleta chama a publicação de clima. |
-| Compesa | Atualiza áreas e enfileira calendário por ano com margem de 14 dias e limite de 21 dias à frente, A publicação calcula as horas diárias no motor configurado. O relatório mensal foi descartado em 25/11/2026 (D03). |
+| Compesa | Atualiza áreas e enfileira calendário por ano com margem de 14 dias e limite de 21 dias à frente. A publicação calcula as horas diárias no motor configurado. O relatório mensal foi descartado em 25/11/2026 (D03). |
 | InfoDengue | Histórico enfileirado por município, doença e ano, com publicação por município após cada bloco. Na abrangência estadual, atualiza a referência de municípios de PE. |
 
 O período escolhido controla as coletas, com as exceções de previsão e margens acima. Confira mensagens e contagens por etapa. Coletas sem linhas podem terminar com aviso. Uma coleta InfoDengue pode registrar falhas parciais por município no resultado do adaptador.
@@ -75,7 +75,7 @@ O mapa usa períodos programados de abastecimento e serviços obtidos da Compesa
 
 A classificação em contínuo, regular, pouca água, intermitente ou crítico resume a janela de 7, 15 ou 30 dias encerrada na data escolhida. Ela exige cobertura de pelo menos 70% dos dias. Se a data selecionada não tem calendário publicado, a área aparece em lilás e não entra nas classes do resumo. A faixa lilás no slider indica datas em que pelo menos uma área tem calendário não publicado. A tendência a estocar água é uma hipótese que ainda precisa ser validada com ovitrampas.
 
-O relatório mensal da Compesa não é mais coletado (D03). A coleta programada consulta de 45 dias antes até 21 dias depois da data atual, duas vezes ao dia.
+O relatório mensal da Compesa não é mais coletado (D03). A coleta programada consulta de 45 dias antes até 21 dias depois da data atual, na rodada diária.
 
 ## InfoDengue
 
@@ -85,7 +85,7 @@ O painel destaca as oito semanas mais recentes como em consolidação. Esse cort
 
 O slider avança por semana epidemiológica, de domingo a sábado, e termina na última semana disponível na base. A seleção por data encontra a semana correspondente. O painel permite selecionar município e doença e visualizar incidência, série e ranking.
 
-## Telas da Visão geral
+## Telas de contexto (Clima e água e InfoDengue)
 
 - Chuva mostra a superfície por hexágono, estações, séries e valores acumulados de 7, 15 ou 30 dias. O intervalo inclui a data selecionada e é exibido no painel e no popup.
 - Temperatura usa os mesmos hexágonos e apresenta a média da janela, a série e os valores do ponto Open-Meteo associado.
@@ -98,7 +98,7 @@ Na Administração, Importar inicia e acompanha cargas, Dados oferece acesso às
 
 ## Qualidade operacional
 
-A rodada única começa às 10h30 e tenta APAC, clima, calendário Compesa e InfoDengue, isolando falhas por tarefa. As filas de histórico só avançam depois das tentativas diárias e não rodam em paralelo com a rodada. A verificação de qualidade permanece às 11h e registra resultados em ops.qualidade_resultado. Atualidade passa a alerta depois dos seguintes limites em horas: APAC API 3, APAC diário 30, calendário Compesa 14, relatório Compesa 30, clima observado 30, previsão 30 e InfoDengue 30. Sem sucesso registrado ou com idade superior ao dobro do limite, o resultado é falha.
+A rodada única começa às 10h30 e tenta APAC, clima, calendário Compesa e InfoDengue, isolando falhas por tarefa. As filas de histórico só avançam depois das tentativas diárias e não rodam em paralelo com a rodada. A verificação de qualidade permanece às 11h e registra resultados em ops.qualidade_resultado. Atualidade passa a alerta depois dos seguintes limites em horas: APAC API 3, APAC diário 30, calendário Compesa 14, clima observado 30, previsão 30 e InfoDengue 30. Sem sucesso registrado ou com idade superior ao dobro do limite, o resultado é falha.
 
 As demais verificações contam chuva fora de 0–500 mm, temperatura mínima abaixo de 10 °C, máxima acima de 45 °C ou mínima superior à máxima, horas de água fora de 0–24, dias sem todos os hexágonos, pontos climáticos sem área ou peso, estações com alerta de viés e importações presas. Até um alerta de viés é aceito pela regra atual. O detector de importações presas também altera o status daquelas cujo flow run já terminou. Os limites estão em [../pipelines/aedes/qualidade.py](../pipelines/aedes/qualidade.py).
 
@@ -203,7 +203,7 @@ Datas são sempre dd/mm/aaaa. O app de campo usa campo próprio, porque o seleto
 OPERACAO_DEMO=1 docker compose up -d --no-deps app
 ```
 
-Sem essa variável, a API responde 404 e a seção Operação some do menu. **Fora da máquina local, use sempre `AUTH_ATIVO=1`.** Com ele, o acesso exige login por link e código no domínio autorizado. Na demonstração, cada pessoa escolhe o perfil e a pessoa de exemplo em **Atuando como**. O número do imóvel é removido e a posição é aproximada para quem não é o administrador real.
+Sem essa variável, a API responde 404 e a seção Operação some do menu. **Fora da máquina local, use sempre `AUTH_ATIVO=1`.** Com ele, o acesso exige login por link e código no domínio autorizado. Toda conta aprovada entra como Gestor, e a conta administradora alterna a visão em Configurações. No app de campo, atua-se sempre como Agente (D37). O número do imóvel é removido e a posição é aproximada para quem não é o administrador real.
 
 **Calendário de ciclos:** a tela Ciclos mostra o calendário completo, conferido com o papel da GEVACZ de 2026. **Início e fim são o planejado.** Abrir e Fechar registram as datas reais. Um novo ciclo aceita qualquer número livre, desde que as datas não se sobreponham; o fim pode coincidir com o início do seguinte. Ciclo planejado pode ser editado, aberto ou excluído. Ciclo aberto pode ser editado, fechado ou cancelado. Fechar com pendências exige motivo, e as palhetas pendentes ficam fora dos índices. Cancelar sem registros volta ao planejado, e com registros exige motivo e preserva tudo. Vários ciclos podem ser cadastrados colando as datas em dd/mm/aaaa. Essas edições não alteram `vig.ciclo`.
 

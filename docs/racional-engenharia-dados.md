@@ -1,6 +1,6 @@
 # Racional de engenharia de dados
 
-Situação em 22/11/2026. Este documento explica **por que o Aedes BI foi construído assim**. As regras detalhadas estão em [decisões de dados](decisoes-dados.md), o funcionamento diário no [guia operacional](guia-operacional.md) e a parte visual no [racional de análise e visualização](racional-dashboards.md).
+Situação em 30/11/2026. Este documento explica **por que o Aedes BI foi construído assim**. As regras detalhadas estão em [decisões de dados](decisoes-dados.md), o funcionamento diário no [guia operacional](guia-operacional.md) e a parte visual no [racional de análise e visualização](racional-dashboards.md).
 
 ## 1. Problema
 
@@ -62,7 +62,7 @@ Redis foi avaliado no planejamento, mas **não está em uso**. As filas de hist�
 | `demo` | Operação do ciclo em demonstração | Testa o fluxo real sem tocar em `vig` e `gold` |
 | `acesso` | Usuários, sessões, tokens e auditoria | Autenticação separada dos dados |
 
-**Volume atual:** 152.515 palhetas em 60 ciclos históricos, 143.375 leituras, 490.956 linhas de chuva por célula e dia, 339.526 de abastecimento por área e dia, 238.989 de arboviroses, 2.871 armadilhas no cadastro e 379 pontos de EDL.
+**Volume atual:** 152.515 palhetas em 60 ciclos históricos, 143.375 leituras, 494.868 linhas de chuva por célula e dia, 341.350 de abastecimento por área e dia, 239.544 de arboviroses, 2.871 armadilhas no cadastro e 379 pontos de EDL.
 
 ## 5. Ingestão
 
@@ -86,7 +86,7 @@ Toda etapa segue o mesmo contrato: **recebe um território, calcula em tabela de
 | Consolidado InfoDengue | Sim | Sim |
 | Indicadores de ovitrampas | Sim | **Não** |
 
-**Decisão sobre o PySpark:** o Postgres é o motor padrão do código, e o interruptor escolhe o motor em uso. Em 22/11/2026, o ambiente local está configurado com **PySpark e o worker ativo**. Se ele falhar ou estiver parado, a etapa conclui no Postgres e registra o motivo.
+**Decisão sobre o PySpark:** o Postgres é o motor padrão do código, e o interruptor escolhe o motor em uso. Em 30/11/2026, produção usa **PySpark com o worker ativo**. Se ele falhar ou estiver parado, a etapa conclui no Postgres e registra o motivo.
 
 - Na medição de 402.203 linhas, o Postgres levou 3,9 s e o Spark 9,0 s, com resultado idêntico.
 - Em cerca de 4 milhões de linhas, os dois empataram. Acima disso, o Spark foi mais rápido.
@@ -133,7 +133,8 @@ A operação foi modelada como **registro de eventos**, e não como edição de 
 
 - Login por link e código, restrito ao domínio autorizado. Na demonstração publicada, cada email precisa ser aprovado pelo administrador (D32).
 - **As permissões são aplicadas no servidor.** Esconder um botão não é considerado proteção.
-- Supervisor fica limitado ao próprio distrito também na API (D30).
+- Toda conta aprovada entra como Gestor, e o perfil é decidido no servidor (D37). A matriz de perfis continua no código.
+- Quando o perfil Supervisor está em uso, ele fica limitado ao próprio distrito também na API (D30).
 - Na demonstração, o número do imóvel é removido e a posição é deslocada entre 120 e 250 m para quem não é o administrador real.
 - Pessoas de exemplo substituem nomes reais na operação.
 - Segredos ficam no `.env`, fora do Git.
