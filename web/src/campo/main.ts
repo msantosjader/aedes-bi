@@ -77,6 +77,8 @@ const tirarEvento = (id: string) => banco("fila", "readwrite", (s) => s.delete(i
 
 let rota: Rota | undefined, fila: Evento[] = [], tela: "rota" | "mapa" | "edls" | "envio" | "ajuda" = "rota", enviando = false, avisoEnvio = "", bairros: Bairro[] = [], cicloAberto: Rota["ciclo"] | null = null, minhaPos: [number, number] | null = null, avisoGps = "", vista: { x: number; y: number; z: number } = { x: 0, y: 0, z: 1 }, baixando = false;
 let incluirEdls = false;
+/** Só o que falta: esconde da lista o que já tem registro no ciclo. Recuperação pendente continua aparecendo. */
+let soFalta = (() => { try { return localStorage.getItem("aedes.campo.sofalta") === "1"; } catch { return false; } })();
 let estadoRota: "carregando" | "pronto" | "sem_ciclo" | "sem_sinal" | "falha" | "sem_login" | "sem_perfil" = "carregando";
 let rotuloPosicao = "Posição", pessoaAtual = 0, ehAgente = false;
 
@@ -297,13 +299,14 @@ function pintar() {
     return;
   }
   if (tela === "mapa") { m.innerHTML = `<h1 id="mapa-t">Ciclo ${rota.ciclo.numero}: ${feitas} de ${ovtsVistas().length}</h1>${seletorBairro()}<div class="camadas" role="group" aria-label="Camadas do mapa"><label><input type="checkbox" id="ver-ovt" ${ver.ovt ? "checked" : ""}>Ovitrampas</label><label><input type="checkbox" id="ver-edl" ${ver.edl ? "checked" : ""}>EDLs</label></div><div id="mapa-slot"><div class="gl-box"><div id="mapa-gl"></div><p id="mapa-msg" role="status">Carregando o mapa…</p></div><p class="leg"><span><i class="a"></i>A visitar</span><span><i class="s"></i>Falta enviar</span><span><i class="e"></i>Enviado</span><span><i class="v"></i>Você</span></p>${legendaTipos}</div>${gps}`; montarGl(); return; }
-  const lista = ordenar(ehAgente ? [...ovtsVistas()].sort((a, b) => Number(!a.na_rota) - Number(!b.na_rota)) : ovtsVistas()), aRecuperar = lista.filter((p) => anteriorDe(p) || ["fechado", "recusado"].includes(estado(p).sit)).length;
+  const falta = (p: Palheta) => !estado(p).sit || !!anteriorDe(p), feitasAqui = ovtsVistas().length - ovtsVistas().filter(falta).length;
+  const lista = ordenar((ehAgente ? [...ovtsVistas()].sort((a, b) => Number(!a.na_rota) - Number(!b.na_rota)) : ovtsVistas()).filter((p) => !soFalta || falta(p))), aRecuperar = lista.filter((p) => anteriorDe(p) || ["fechado", "recusado"].includes(estado(p).sit)).length;
   const edls = edlsVistas();
   const itens = incluirEdls && minhaPos ? [
     ...lista.map((p) => ({ distancia: metros(minhaPos!, [p.lat, p.lon]), html: item(p) })),
     ...edls.map((x) => ({ distancia: x.lat !== null && x.lon !== null ? metros(minhaPos!, [x.lat, x.lon]) : Infinity, html: itemEdl(x) })),
   ].sort((a, b) => a.distancia - b.distancia).map((x) => x.html).join("") : (rotaInteira() && !minhaPos ? lista.map((p, i) => `${p.bairro !== lista[i - 1]?.bairro ? `<h2 class="sec-t">${esc(p.bairro)} (${lista.filter((x) => x.bairro === p.bairro).length})</h2>` : ""}${item(p)}`).join("") : lista.map(item).join("")) + (incluirEdls ? `<h2 class="sec-t">EDLs (${edls.length})</h2>${edls.map(itemEdl).join("") || `<p class="sub">Nenhuma EDL ${rotaInteira() ? "na sua rota" : "neste bairro"}.</p>`}` : "");
-  m.innerHTML = `<h1>Ciclo ${rota.ciclo.numero}: ${feitas} de ${ovtsVistas().length}</h1><p class="sub">${minhaPos ? "Locais mais próximos primeiro; os sem posição ficam ao final." : incluirEdls ? "Ovitrampas na ordem da ficha; EDLs ao final. Use a localização para ordenar por distância." : "Toque na armadilha para registrar."}${aRecuperar ? ` ${aRecuperar} com recuperação.` : ""}</p>${caixaFiltros(`<label class="rota-edls"><span><b>Exibir EDLs na rota</b><small>Incluir ${edls.length} locais ${rotaInteira() ? "dos bairros da rota" : "deste bairro"}</small></span><input type="checkbox" role="switch" id="rota-edls" ${incluirEdls ? "checked" : ""}></label>${seletorBairro()}`, `${resumoTerritorio()} · ${incluirEdls ? "com EDLs" : "sem EDLs"}`)}${campoBusca}${gps}${itens}`;
+  m.innerHTML = `<h1>Ciclo ${rota.ciclo.numero}: ${feitas} de ${ovtsVistas().length}</h1><p class="sub">${minhaPos ? "Locais mais próximos primeiro; os sem posição ficam ao final." : incluirEdls ? "Ovitrampas na ordem da ficha; EDLs ao final. Use a localização para ordenar por distância." : "Toque na armadilha para registrar."}${aRecuperar ? ` ${aRecuperar} com recuperação.` : ""}</p>${caixaFiltros(`<label class="rota-edls"><span><b>Exibir EDLs na rota</b><small>Incluir ${edls.length} locais ${rotaInteira() ? "dos bairros da rota" : "deste bairro"}</small></span><input type="checkbox" role="switch" id="rota-edls" ${incluirEdls ? "checked" : ""}></label>${seletorBairro()}`, `${resumoTerritorio()} · ${incluirEdls ? "com EDLs" : "sem EDLs"}`)}<label class="rota-edls"><span><b>Só o que falta</b><small>${soFalta ? `${feitasAqui} já registradas ocultas` : `Ocultar as ${feitasAqui} já registradas`}</small></span><input type="checkbox" role="switch" id="so-falta" ${soFalta ? "checked" : ""}></label>${campoBusca}${gps}${itens || (soFalta ? '<p class="sub">Tudo registrado por aqui.</p>' : "")}`;
   ligarBusca(m, "rota", cursor);
 }
 let gl: Awaited<ReturnType<typeof import("./mapa").criarMapa>> | null = null, glBairro = "", glAbrindo = false, ver = { ovt: true, edl: true };
@@ -476,6 +479,7 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("change", async (e) => {
   const t = e.target as HTMLSelectElement;
+  if (t.id === "so-falta") { soFalta = (t as unknown as HTMLInputElement).checked; try { localStorage.setItem("aedes.campo.sofalta", soFalta ? "1" : "0"); } catch { /* vale só nesta tela */ } pintar(); return; }
   if (t.id === "rota-edls") { incluirEdls = (t as unknown as HTMLInputElement).checked; pintar(); return; }
   if (t.id === "ver-ovt" || t.id === "ver-edl") { ver = { ...ver, [t.id.slice(4)]: (t as unknown as HTMLInputElement).checked }; gl?.filtrar(ver); return; }
   if (t.id === "f-ds") {
