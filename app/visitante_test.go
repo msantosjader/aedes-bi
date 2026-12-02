@@ -70,6 +70,22 @@ func TestVisitanteSoLe(t *testing.T) {
 			}
 		}
 	}
+	// No app de campo o visitante é um agente fictício: registra visitas e baixa a rota, nada além.
+	c := sessaoVisitante()
+	c.Perfil = "agente"
+	if !permiteEvento(c, "visita", "") || !permiteEvento(c, "edl_visita", "") || !permitido(c, regraRota("GET", "/api/v1/demo/ciclos/1/rota")) {
+		t.Error("visitante no app de campo não registra visita")
+	}
+	for _, tipo := range []string{"etapa", "leitura", "devolucao", "conferencia"} {
+		for _, etapa := range []string{"apoio", "laboratorio", ""} {
+			if permiteEvento(c, tipo, etapa) {
+				t.Errorf("visitante no app de campo registra %s %s", tipo, etapa)
+			}
+		}
+	}
+	if permitido(c, regraRota("POST", "/api/v1/demo/ciclos/1/fechar")) || permitido(c, regraRota("GET", "/api/v1/pessoas")) {
+		t.Error("visitante no app de campo com função de gestão")
+	}
 	if visitaDe(httptest.NewRequest("GET", "/", nil)) {
 		t.Error("requisição sem sessão virou visita")
 	}

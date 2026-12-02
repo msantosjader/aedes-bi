@@ -231,6 +231,9 @@ func capacidades(s *sessaoAtual) []string {
 		return nil
 	}
 	if s.Visitante {
+		if s.Perfil == "agente" { // App de campo: registra como Agente, nada além.
+			return slices.Clone(capacidadesPerfil["agente"])
+		}
 		return slices.Clone(capacidadesVisitante)
 	}
 	l := slices.Clone(capacidadesPerfil[s.Perfil])
@@ -262,7 +265,7 @@ func permitido(s *sessaoAtual, regras []string) bool {
 
 // permiteEvento confere o tipo de registro, porque a rota de eventos recebe todos os tipos.
 func permiteEvento(s *sessaoAtual, tipo, etapa string) bool {
-	if s != nil && s.Visitante {
+	if s != nil && s.Visitante && s.Perfil != "agente" {
 		return false
 	}
 	switch tipo {
@@ -284,6 +287,9 @@ func permiteEvento(s *sessaoAtual, tipo, etapa string) bool {
 }
 
 func autorDoEvento(s *sessaoAtual) (any, any) {
+	if s != nil && s.Visitante {
+		return nil, "visitante"
+	}
 	if s == nil || s.Local || s.UsuarioID == 0 {
 		return nil, nil
 	}
@@ -475,7 +481,8 @@ func (a *App) protegido(prox http.Handler) http.Handler {
 			erro(w, http.StatusUnauthorized, "entre para continuar")
 			return
 		}
-		if s.Visitante && (websocket || (r.Method != http.MethodGet && r.Method != http.MethodHead)) {
+		// No app de campo o visitante registra como agente fictício; no painel, só visualiza.
+		if s.Visitante && (websocket || (r.Method != http.MethodGet && r.Method != http.MethodHead && s.Perfil != "agente")) {
 			erro(w, http.StatusForbidden, "visitante só pode visualizar")
 			return
 		}
@@ -894,6 +901,9 @@ func (a *App) authPerfil(w http.ResponseWriter, r *http.Request) {
 	}
 	s, err := a.lerConta(r)
 	if err != nil {
+		s, err = a.lerVisitante(r)
+	}
+	if err != nil {
 		erro(w, http.StatusUnauthorized, "entre para continuar")
 		return
 	}
@@ -903,6 +913,14 @@ func (a *App) authPerfil(w http.ResponseWriter, r *http.Request) {
 	}
 	if err = json.NewDecoder(http.MaxBytesReader(w, r.Body, 256)).Decode(&b); err != nil || (b.Visao == "") == (b.AgenteID == 0) {
 		erro(w, 400, "troca inválida")
+		return
+	}
+	if s.Visitante {
+		if s.Perfil != "agente" || b.AgenteID == 0 {
+			erro(w, http.StatusForbidden, "a troca de agente é feita no app de campo")
+			return
+		}
+		a.visitanteTrocaAgente(w, r, s, b.AgenteID)
 		return
 	}
 	ctx, c := ctxCurto(r)

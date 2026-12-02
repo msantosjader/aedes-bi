@@ -22,9 +22,9 @@ export function Login({ onEntrou }: { onEntrou: () => void }) {
   const token = new URLSearchParams(location.search).get("token");
   const [email, setEmail] = useState(""), [codigo, setCodigo] = useState(""), [enviado, setEnviado] = useState(false), [erro, setErro] = useState(""), [ocupado, setOcupado] = useState(false), [usarEmail, setUsarEmail] = useState(false), [aguardando, setAguardando] = useState(false);
   const [visitante, setVisitante] = useState(false);
-  // O app de campo não aceita visitante, então o botão não aparece no caminho dele.
+  // No app de campo o visitante escolhe um agente fictício e registra; no painel, só visualiza.
   const paraCampo = new URLSearchParams(location.search).get("voltar") === "/campo";
-  useEffect(() => { if (!paraCampo) estadoVisitante().then((x) => setVisitante(x.ativo)).catch(() => setVisitante(false)); }, []);
+  useEffect(() => { estadoVisitante().then((x) => setVisitante(x.ativo)).catch(() => setVisitante(false)); }, []);
   const agir = async (f: () => Promise<void>) => { setErro(""); setOcupado(true); try { await f(); } catch (e) { setErro((e as Error).message); } finally { setOcupado(false); } };
   const entrou = () => { history.replaceState(null, "", location.pathname === "/entrar" ? "/" : location.pathname + location.search.replace(/[?&]token=[^&]*/, "")); onEntrou(); };
   if (token && !usarEmail) return <LoginMoldura><section class="login-cartao"><h1>Confirmar entrada</h1><p>Clique para entrar no Aedes BI neste aparelho.</p>{erro && <p class="alerta" role="alert">{erro}</p>}<button type="button" class="primario" disabled={ocupado} onClick={() => agir(async () => { await entrarComToken(token); entrou(); })}>{ocupado ? "Entrando…" : "Entrar"}</button>{erro && <button type="button" onClick={() => { history.replaceState(null, "", "/"); setUsarEmail(true); setErro(""); }}>Pedir novo acesso</button>}</section></LoginMoldura>;
@@ -35,7 +35,7 @@ export function Login({ onEntrou }: { onEntrou: () => void }) {
       <label>Email institucional<input type="email" autoComplete="email" inputMode="email" required placeholder="nome@cesar.school" value={email} onInput={(e) => setEmail((e.target as HTMLInputElement).value)} /></label>
       {erro && <p class="alerta" role="alert">{erro}</p>}
       <button type="submit" class="primario" disabled={ocupado}>{ocupado ? "Enviando…" : "Receber link de acesso"}</button>
-      {visitante && <><p class="login-ou"><span>ou</span></p><button type="button" disabled={ocupado} onClick={() => agir(async () => { await entrarComoVisitante(); onEntrou(); })}>Acessar como visitante</button><small class="login-nota">Só visualização, sem login. Disponível durante a demonstração.</small></>}
+      {visitante && <><p class="login-ou"><span>ou</span></p><button type="button" disabled={ocupado} onClick={() => agir(async () => { await entrarComoVisitante(); onEntrou(); })}>Acessar como visitante</button><small class="login-nota">{paraCampo ? "Sem login. Escolha um agente fictício e registre as visitas: o painel mostra em tempo real." : "Sem login. No painel, só visualização; no app de campo, dá para registrar como um agente fictício."}</small></>}
     </form> : <form onSubmit={(e) => { e.preventDefault(); agir(async () => { await entrarComCodigo(email, codigo); entrou(); }); }}>
       <h1>Confira seu email</h1><p>Enviamos o acesso para <b>{email}</b>. Abra o link ou digite o código. Ele vale por 15 minutos.</p>
       <label>Código de 6 dígitos<input class="login-codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" required value={codigo} onInput={(e) => setCodigo((e.target as HTMLInputElement).value.replace(/\D/g, ""))} /></label>

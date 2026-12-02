@@ -215,7 +215,7 @@ function App({ s }: { s: Sessao }) {
             {telaRecebimento && item("recebimento", "Recebimento", "", SECOES_RECEBIMENTO.includes(aba), telaRecebimento)}
             {telaLab && item("laboratorio", "Laboratório", "", SECOES_LAB.includes(aba), telaLab, contadores.conferencia)}
             {podeTela("manutencao") && item("manutencao", "Manutenção de EDLs")}
-            {pode("campo") && <a href="/campo" title={recolhido ? "App de campo" : undefined}><Icone d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2" /><span class="rotulo">App de campo</span></a>}
+            {(pode("campo") || s.visitante) && <a href="/campo" title={recolhido ? "App de campo" : undefined}><Icone d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2" /><span class="rotulo">App de campo</span></a>}
           </div>}
           {GRUPOS_MENU.map(([nome, itens]) => { const visiveis = itens.filter(([k]) => podeTela(k)); return visiveis.length ? <div class="menu-secao" role="group" aria-label={nome} key={nome}><p class="lateral-secao rotulo">{nome}</p>{visiveis.map(([k, n]) => item(k, n, "", k === "clima" ? emClima : k === aba))}</div> : null; })}
         </nav>
