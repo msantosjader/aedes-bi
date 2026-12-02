@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"math"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -359,5 +360,40 @@ func TestGestorVeMudancaDeEndereco(t *testing.T) {
 	outro := mascararCom(ler(), false, false, []byte("chave")).([]any)[0].(map[string]any)
 	if outro["endereco_novo"] != nil || outro["dados"].(map[string]any)["endereco_informado"] != nil {
 		t.Errorf("outros perfis não recebem a mudança: %v", outro)
+	}
+}
+
+func TestPainelSoLeitura(t *testing.T) {
+	t.Setenv("OPERACAO_DEMO", "1")
+	req := func(metodo, caminho, app string) *http.Request {
+		r := httptest.NewRequest(metodo, caminho, nil)
+		if app != "" {
+			r.Header.Set(cabecalhoApp, app)
+		}
+		return r
+	}
+	gestor := &sessaoAtual{Perfil: "gestor"}
+	casos := []struct {
+		nome string
+		s    *sessaoAtual
+		r    *http.Request
+		quer bool
+	}{
+		{"gestor lê", gestor, req("GET", "/api/v1/demo/estado", ""), false},
+		{"gestor grava pelo painel", gestor, req("POST", "/api/v1/demo/eventos", ""), true},
+		{"gestor encerra ciclo", gestor, req("POST", "/api/v1/demo/ciclos/2/fechar", ""), true},
+		{"app de campo grava", &sessaoAtual{Perfil: "agente"}, req("POST", "/api/v1/demo/eventos", "campo"), false},
+		{"registro de exportação", gestor, req("POST", "/api/v1/auditoria/exportacao", ""), false},
+		{"conta administradora na visão de gestor", &sessaoAtual{Perfil: "gestor", AdminConta: true}, req("POST", "/api/v1/demo/eventos", ""), false},
+		{"uso local", &sessaoAtual{Perfil: "administrador", Local: true}, req("POST", "/api/v1/demo/eventos", ""), false},
+	}
+	for _, c := range casos {
+		if got := painelSoLeitura(c.s, c.r); got != c.quer {
+			t.Errorf("%s: %v, esperado %v", c.nome, got, c.quer)
+		}
+	}
+	t.Setenv("OPERACAO_DEMO", "")
+	if painelSoLeitura(gestor, req("POST", "/api/v1/demo/eventos", "")) {
+		t.Error("fora da demonstração o painel deve gravar")
 	}
 }

@@ -64,6 +64,7 @@ func main() {
 	a.rotasCadastroPontos(m)
 	a.rotasAgentes(m)
 	a.rotasDemo(m)
+	a.rotasExportar(m)
 	m.HandleFunc("GET /api/v1/meta", a.meta)
 	m.HandleFunc("GET /api/v1/mapa/{camada}/{data}", a.mapa)
 	m.HandleFunc("GET /api/v1/unidades/{camada}/{data}", a.unidades)

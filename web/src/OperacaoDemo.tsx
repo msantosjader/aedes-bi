@@ -9,6 +9,7 @@ import { NOME_EDL } from "./categoriasEdl";
 import { SimboloEdl } from "./LegendaEdl";
 import Dica, { AjudaLink } from "./Dica";
 import BarraProgresso from "./BarraProgresso";
+import ExportarPlanilha from "./ExportarPlanilha";
 import { lazy, Suspense } from "preact/compat";
 
 const Fluxo = lazy(() => import("./Operacao"));
@@ -20,6 +21,7 @@ function Historico({ ciclos }: { ciclos: Ciclo[] }) {
   const linhas = todos ? encerrados : encerrados.slice(0, 12);
   const pct = (v: number, t: number) => (t ? (v * 100) / t : 0);
   return <>
+    {pode("exportar_planilha") && <ExportarPlanilha />}
     <section class="cartao"><div class="op-cab"><div><h2>{num(encerrados.length, 0)} ciclos encerrados</h2><small>Contadas são as palhetas examinadas. Sem contagem reúne fechado, recusado, seca, extravio e recuperadas, que ficam fora dos índices</small></div></div>
       {!encerrados.length ? <p class="vazio">Nenhum ciclo encerrado ainda.</p> : <div class="rolavel" tabIndex={0} role="region" aria-label="Ciclos encerrados"><table class="hist-ciclos"><caption class="sr-only">Resultado dos ciclos encerrados</caption>
         <thead><tr><th scope="col">Ciclo</th><th scope="col">Coleta</th><th scope="col" class="n">Palhetas</th><th scope="col">Contadas</th><th scope="col" class="n">Sem contagem</th><th scope="col" class="n">IPO</th><th scope="col" class="n">IDO</th><th scope="col">Origem</th></tr></thead>
@@ -132,7 +134,7 @@ function Ciclos({ ciclos, palhetas, onMudou, setErro, onImprimir }: { ciclos: Ci
       </div>
       <form class="op-encerrar" id="encerrar" onSubmit={(e) => e.preventDefault()}>
         <h3>Encerrar o ciclo {aberto.numero}</h3>
-        <small>Ao fechar, o ciclo é processado e os índices passam a valer. Antes, confira:</small>
+        <small>Ao fechar, as contagens entram na base oficial: indicadores, mapas, histórico do app de campo e planilha exportada. Se precisar reabrir, o que mudar entra como correção, sem apagar o anterior. Antes, confira:</small>
         <ul class="op-checklist">
           <li class={faltam ? "falta" : "ok"}><i aria-hidden="true">{faltam ? "!" : "✓"}</i>{faltam ? <>Faltam <b>{num(faltam, 0)}</b> de {num(aberto.palhetas, 0)} palhetas{aberto.conflitos ? `, ${aberto.conflitos} em conflito` : ""}. Se fechar assim, elas ficam fora dos índices. <a href="#painel">Ver andamento</a></> : "Todas as palhetas têm registro completo"}</li>
           <li class={semConferir ? "falta" : "ok"}><i aria-hidden="true">{semConferir ? "!" : "✓"}</i>{semConferir ? <><b>{num(semConferir, 0)}</b> {semConferir === 1 ? "contagem atípica não foi conferida" : "contagens atípicas não foram conferidas"}. <a href="#conferencia">Ir para Conferência</a></> : "Contagens atípicas conferidas"}</li>
@@ -433,7 +435,7 @@ export default function OperacaoDemo({ tela }: { tela: TelaOperacao }) {
     <header><p class="vig-sobre">Operação do ciclo</p><h1>{TITULOS[tela]}<AjudaLink /></h1></header>
     {abasArea && <nav class="clima-abas lab-abas" aria-label="Etapas da área">{abasArea.filter(([, , c]) => pode(...c)).map(([k, n]) => <a key={k} href={`#${k}`} class={tela === k ? "ativa" : ""} aria-current={tela === k ? "page" : undefined}>{n}{k === "pendencias" && qtdPendencias ? ` (${num(qtdPendencias, 0)})` : ""}</a>)}</nav>}
     {sessao()?.distritos_limitados && <p class="op-distrito" role="status">Você está vendo só <b>{sessao()!.distritos_limitados!.join(", ") || "nenhum distrito"}</b>.</p>}
-    <p class="op-demo-aviso" role="note">{visitante ? <><b>Visitante.</b> Só visualização, com número do imóvel oculto e posição aproximada.</> : sessao()?.mascarado ? <><b>Demonstração.</b> Número do imóvel oculto e posição aproximada.</> : sessao()?.sem_login ? <><b>Uso local, sem login.</b> Mostra endereços reais.</> : <><b>Demonstração, conta administradora.</b> Mostra endereços reais.</>} Os registros ficam à parte e não alteram o cadastro, os indicadores oficiais nem os painéis.</p>
+    <p class="op-demo-aviso" role="note">{visitante ? <><b>Visitante.</b> Só visualização, com número do imóvel oculto e posição aproximada.</> : sessao()?.painel_so_leitura ? <><b>Demonstração.</b> Navegue e clique à vontade: o painel não grava nada. Só o app de campo registra, em tempo real. Número do imóvel oculto e posição aproximada.</> : sessao()?.mascarado ? <><b>Conta administradora, visão de Gestor.</b> Grava de verdade. Número do imóvel oculto e posição aproximada.</> : sessao()?.sem_login ? <><b>Uso local, sem login.</b> Mostra endereços reais. Encerrar um ciclo publica as contagens nos indicadores oficiais.</> : <><b>Conta administradora.</b> Mostra endereços reais. Encerrar um ciclo publica as contagens nos indicadores oficiais.</>}</p>
     {erro && <p class="alerta" role="alert">{erro}</p>}
     {tela === "painel" && conflitos > 0 && pode("pendencias", "pendencias_ver") && <p class="op-alerta" role="status"><i aria-hidden="true">!</i><span>{num(conflitos, 0)} {conflitos === 1 ? "palheta tem registros divergentes" : "palhetas têm registros divergentes"}. <a href="#pendencias">Ver pendências</a></span></p>}
     {tela === "painel" && cicloAberto && atualizadoEm && <div class="op-atualizacao"><span class={semConexao ? "falha" : ""} role={semConexao ? "alert" : undefined}>{semConexao ? `Sem conexão. Mostrando os dados de ${atualizadoEm.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.` : `Atualizado às ${atualizadoEm.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} · atualiza a cada 30 segundos`}</span><button type="button" disabled={buscando} onClick={() => carregar(false)}>{buscando ? "Atualizando…" : "Atualizar agora"}</button>{pode("ciclos") && !visitante && <a class="botao op-encerrar-botao" href="#ciclos/encerrar">Encerrar ciclo {cicloAberto.numero}</a>}</div>}

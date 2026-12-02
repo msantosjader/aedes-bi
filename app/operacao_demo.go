@@ -662,11 +662,23 @@ func (a *App) demoFechar(w http.ResponseWriter, r *http.Request) {
 		erroDB(w, err)
 		return
 	}
+	// Encerrar publica: as contagens entram na base oficial e, em seguida, nos indicadores e no histórico do app.
+	s := sessaoDe(r)
+	resumo, err := publicarCicloApp(ctx, tx, id, s.UsuarioID, s.Email)
+	if errors.Is(err, errCicloComPlanilha) {
+		erro(w, 409, err.Error()+". Para usar o app neste ciclo, faça antes a nova carga com o ponto de corte")
+		return
+	}
+	if err != nil {
+		erroDB(w, err)
+		return
+	}
 	if err = tx.Commit(ctx); err != nil {
 		erroDB(w, err)
 		return
 	}
-	responderJSON(w, map[string]string{"status": "fechado"})
+	a.republicarOvitrampas()
+	responderJSON(w, map[string]any{"status": "fechado", "publicacao": resumo})
 }
 
 func (a *App) demoReabrir(w http.ResponseWriter, r *http.Request) {
@@ -685,7 +697,7 @@ func (a *App) demoReabrir(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, c := ctxCurto(r)
 	defer c()
-	t, err := a.db.Exec(ctx, `UPDATE demo.ciclo SET status = 'aberto', versao = versao + 1, fechado_em = NULL, observacao = $2 WHERE id = $1 AND status = 'fechado'`, id, strings.TrimSpace(corpo.Motivo))
+	t, err := a.db.Exec(ctx, `UPDATE demo.ciclo SET status = 'aberto', versao = versao + 1, fechado_em = NULL, publicado_em = NULL, publicado_por = NULL, observacao = $2 WHERE id = $1 AND status = 'fechado'`, id, strings.TrimSpace(corpo.Motivo))
 	if err != nil {
 		erroDB(w, err)
 		return

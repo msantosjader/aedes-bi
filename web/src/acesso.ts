@@ -1,4 +1,4 @@
-export type Sessao = { distritos_limitados: string[] | null; pessoa: { id: number; nome: string } | null; usuario_id: number; nome: string; email: string; perfil: string; capacidades: string[]; admin_real: boolean; alterna_visao: boolean; visitante: boolean; mascarado: boolean; sem_login: boolean };
+export type Sessao = { distritos_limitados: string[] | null; pessoa: { id: number; nome: string } | null; usuario_id: number; nome: string; email: string; perfil: string; capacidades: string[]; admin_real: boolean; alterna_visao: boolean; visitante: boolean; painel_so_leitura?: boolean; mascarado: boolean; sem_login: boolean };
 
 let atual: Sessao | null = null;
 

@@ -42,8 +42,8 @@ const (
 
 // capacidadesPerfil é a matriz de docs/proposta-login-perfis.md. Quem não está aqui não acessa.
 var capacidadesPerfil = map[string][]string{
-	"administrador": {"paineis", "pontos", "ocorrencias", "operacao_ver", "ciclos", "laboratorio", "conferencia", "conferencia_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "config", "sistema_ver", "digitar", "apoio", "rotas", "rotas_ver"},
-	"gestor":        {"paineis", "pontos", "ocorrencias", "operacao_ver", "ciclos", "laboratorio", "conferencia", "conferencia_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "config", "digitar", "apoio", "rotas", "rotas_ver"},
+	"administrador": {"paineis", "pontos", "ocorrencias", "operacao_ver", "ciclos", "laboratorio", "conferencia", "conferencia_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "config", "sistema_ver", "digitar", "apoio", "rotas", "rotas_ver", "exportar_planilha"},
+	"gestor":        {"paineis", "pontos", "ocorrencias", "operacao_ver", "ciclos", "laboratorio", "conferencia", "conferencia_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "config", "digitar", "apoio", "rotas", "rotas_ver", "exportar_planilha"},
 	"analista":      {"paineis", "pontos", "ocorrencias", "operacao_ver", "conferencia_ver", "pendencias_ver", "edl_ver", "digitar", "rotas_ver"},
 	"supervisor":    {"paineis", "pontos", "ocorrencias", "operacao_ver", "pendencias", "pendencias_ver", "edl", "edl_ver", "campo", "digitar", "apoio", "rotas", "rotas_ver"},
 	"apoio":         {"paineis", "operacao_ver", "digitar", "apoio", "edl_ver"},
@@ -140,6 +140,8 @@ func regraRota(metodo, caminho string) []string {
 		return []string{"sistema_real"}
 	case caminho == "/api/v1/auditoria/exportacao" && metodo == http.MethodPost:
 		return []string{"exportar"}
+	case strings.HasPrefix(caminho, "/api/v1/exportar/") && leitura:
+		return []string{"exportar_planilha"}
 	case caminho == "/api/v1/auditoria":
 		return []string{"sistema_real"}
 	case caminho == "/geo/ovitrampas.json" || caminho == "/geo/edls.json" || strings.HasPrefix(caminho, "/api/v1/ovitrampas/ponto/"):
@@ -341,7 +343,7 @@ func mascarar(v any, semEndereco bool, chave []byte) any {
 	return mascararCom(v, semEndereco, false, chave)
 }
 
-// mascararCom mantém a mudança de endereço informada na visita para quem decide sobre ela: o Gestor.
+// mascararCom mantém a mudança de endereço e a observação da visita para quem decide sobre elas: o Gestor.
 func mascararCom(v any, semEndereco, comMudanca bool, chave []byte) any {
 	switch x := v.(type) {
 	case []any:
@@ -384,7 +386,7 @@ func mascararCom(v any, semEndereco, comMudanca bool, chave []byte) any {
 			}
 		}
 		for _, k := range []string{"endereco_novo", "endereco_informado", "complemento", "observacao", "nome_local"} {
-			if comMudanca && (k == "endereco_novo" || k == "endereco_informado") {
+			if comMudanca && (k == "endereco_novo" || k == "endereco_informado" || k == "observacao") {
 				continue
 			}
 			if _, ok := x[k]; ok {
@@ -422,7 +424,7 @@ func (a *App) responderMascarado(w http.ResponseWriter, r *http.Request, prox ht
 			erro(w, 500, "falha ao preparar os dados")
 			return
 		}
-		v = mascararCom(v, !permitido(s, []string{"pontos", "campo", "digitar"}), s.Perfil == "gestor" && !s.Visitante, a.auth.chave)
+		v = mascararCom(v, !permitido(s, []string{"pontos", "campo", "digitar"}), (s.Perfil == "gestor" || s.Perfil == "supervisor" || s.Perfil == "analista") && !s.Visitante, a.auth.chave)
 		if s.Visitante {
 			v = semPessoas(v)
 		}
@@ -482,6 +484,10 @@ func (a *App) protegido(prox http.Handler) http.Handler {
 			erro(w, http.StatusForbidden, "seu perfil não tem acesso a esta função")
 			return
 		}
+		if painelSoLeitura(s, r) {
+			erro(w, http.StatusForbidden, "Demonstração: nada foi gravado. No painel dá para navegar e clicar em tudo; só o app de campo registra.")
+			return
+		}
 		r = r.WithContext(context.WithValue(r.Context(), chaveContexto{}, s))
 		if rotaComEnderecos(c) && !s.AdminReal {
 			a.responderMascarado(w, r, prox, s)
@@ -489,6 +495,18 @@ func (a *App) protegido(prox http.Handler) http.Handler {
 		}
 		a.servirAuditado(w, r, prox, s)
 	})
+}
+
+// painelSoLeitura: na demonstração, quem não é a conta administradora navega pelo painel sem gravar.
+// O app de campo continua registrando em tempo real. Registrar uma exportação não altera dados.
+func painelSoLeitura(s *sessaoAtual, r *http.Request) bool {
+	if os.Getenv("OPERACAO_DEMO") != "1" || s.Local || s.AdminConta || r.Method == http.MethodGet || r.Method == http.MethodHead {
+		return false
+	}
+	if r.Header.Get(cabecalhoApp) == "campo" || r.URL.Path == "/api/v1/auditoria/exportacao" {
+		return false
+	}
+	return true
 }
 
 func hashToken(t string) []byte {
@@ -642,7 +660,7 @@ func (a *App) authSessao(w http.ResponseWriter, r *http.Request) {
 		}
 		meusDistritos = nomes
 	}
-	responderJSON(w, map[string]any{"distritos_limitados": meusDistritos, "pessoa": pessoa, "agentes": agentes, "usuario_id": s.UsuarioID, "nome": s.Nome, "email": s.Email, "perfil": s.Perfil, "capacidades": caps, "admin_real": s.AdminReal, "alterna_visao": s.AdminConta && !s.Local, "visitante": s.Visitante, "mascarado": !s.AdminReal, "sem_login": s.Local})
+	responderJSON(w, map[string]any{"distritos_limitados": meusDistritos, "pessoa": pessoa, "agentes": agentes, "usuario_id": s.UsuarioID, "nome": s.Nome, "email": s.Email, "perfil": s.Perfil, "capacidades": caps, "admin_real": s.AdminReal, "alterna_visao": s.AdminConta && !s.Local, "visitante": s.Visitante, "painel_so_leitura": os.Getenv("OPERACAO_DEMO") == "1" && !s.Local && !s.AdminConta && !s.Visitante, "mascarado": !s.AdminReal, "sem_login": s.Local})
 }
 
 func (a *App) authPedir(w http.ResponseWriter, r *http.Request) {
