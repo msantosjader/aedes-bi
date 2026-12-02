@@ -17,7 +17,7 @@ const NOME_PERFIL: Record<string, string> = { administrador: "Administrador", ge
 
 const NOME = Object.fromEntries(FASES.map((f) => [f[0], f[1]])), COR = Object.fromEntries(FASES.map((f) => [f[0], f[2]]));
 const dsNum = (s: string) => ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"].indexOf(s.replace("DS ", ""));
-const textoEvento = (e: Evento, n: number) => e.tipo === "visita" ? `Visita: ${e.dados.situacao === "recuperada" ? (e.dados.contar ? "recuperada, enviada para contagem" : "recuperada e substituída, sem contagem") : NOME[e.dados.situacao] ?? e.dados.situacao}${e.dados.ciclo_recuperacao ? ` no ciclo ${e.dados.ciclo_recuperacao}` : ""}${e.dados.resolucao ? " (decisão de conflito)" : ""}${e.dados.endereco_novo ? `. Novo endereço: ${e.dados.endereco_novo}` : ""}`
+const textoEvento = (e: Evento, n: number) => e.tipo === "visita" ? `Visita: ${e.dados.situacao === "recuperada" ? (e.dados.contar ? "recuperada, enviada para contagem" : "recuperada e substituída, sem contagem") : NOME[e.dados.situacao] ?? e.dados.situacao}${e.dados.ciclo_recuperacao ? ` no ciclo ${e.dados.ciclo_recuperacao}` : ""}${e.dados.resolucao ? " (decisão de conflito)" : ""}${e.dados.endereco_novo ? `. Novo endereço: ${e.dados.endereco_novo}` : ""}${e.dados.observacao ? `. Observação: ${e.dados.observacao}` : ""}`
   : e.tipo === "etapa" ? `Chegou ${e.dados.etapa === "apoio" ? "ao ponto de apoio" : "ao laboratório"}${e.dados.responsavel ?? e.registrado_por ? `. Recebido por: ${e.dados.responsavel ?? e.registrado_por}` : ""}`
   : e.tipo === "conferencia" ? "Contagem conferida"
   : e.tipo === "leitura" ? `${n}ª contagem: ${num(e.dados.ovos, 0)} ovos${e.dados.tecnico ? `. Técnico: ${e.dados.tecnico}` : ""}` : `Devolvida ao laboratório: ${e.dados.motivo}`;

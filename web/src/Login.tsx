@@ -11,7 +11,6 @@ export function LoginMoldura({ children }: { children: ComponentChildren }) {
       <Marca />
       <h1>Inteligência de dados para a vigilância do <em>Aedes aegypti</em>.</h1>
       <p>Monitoramento, análise e decisão, ciclo a ciclo.</p>
-      <ul class="login-fontes" aria-label="Fontes de dados"><li><i style={{ background: "#055cb8" }} />Ovitrampas</li><li><i style={{ background: "#059141" }} />EDLs</li><li><i style={{ background: "#0587ff" }} />Clima e água</li><li><i style={{ background: "#ffc20e" }} />InfoDengue</li></ul>
     </section>
     <div class="login-lado">{children}</div>
     <p class="login-rodape">CESAR School · validado com dados da GEVACZ/Recife</p>
