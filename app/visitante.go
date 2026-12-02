@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"github.com/jackc/pgx/v5"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -61,11 +62,16 @@ func prazoVisitante(valor string, agora time.Time) time.Time {
 	return t
 }
 
-// capacidadesVisitante abre as telas para leitura. Toda gravação é recusada à parte, em protegido.
+// capacidadesVisitante abre as telas do painel para leitura. Toda gravação do painel é recusada à parte, em protegido.
 // Ficam fora o cadastro, as tabelas, os arquivos, o Prefect, os acessos e a auditoria (sistema_real e pessoas),
-// que têm dados pessoais ou executam ações, e o app de campo, que guarda registros no aparelho.
+// que têm dados pessoais ou executam ações. No app de campo o visitante vira um agente fictício e registra
+// como ele, com as permissões de Agente: a demonstração mostra o mapa sendo pintado em tempo real.
 var capacidadesVisitante = []string{"paineis", "pontos", "ocorrencias", "operacao_ver", "conferencia_ver", "pendencias_ver", "edl_ver", "rotas_ver",
 	"ciclos", "digitar", "apoio", "laboratorio", "sistema_ver"}
+
+// cookieVisitanteAgente guarda o agente fictício escolhido pelo visitante no app de campo. Não precisa de
+// assinatura: qualquer visitante pode escolher qualquer agente fictício, e o servidor confere que ele existe.
+const cookieVisitanteAgente = "aedes_visitante_agente"
 
 // camposPessoais identificam quem registrou ou atendeu. O visitante não os recebe.
 var camposPessoais = []string{"registrado_por", "conferida_por", "matricula", "supervisor_matricula", "email", "tecnico", "responsavel", "agente", "supervisor"}
@@ -106,7 +112,40 @@ func (a *App) lerVisitante(r *http.Request) (*sessaoAtual, error) {
 	if ate, err := a.visitanteAte(ctx); err != nil || ate.IsZero() {
 		return nil, errors.New("modo de demonstração desligado")
 	}
-	return sessaoVisitante(), nil
+	s := sessaoVisitante()
+	if r.Header.Get(cabecalhoApp) == "campo" {
+		s.Perfil = "agente"
+		var escolhido int64
+		if k, e := r.Cookie(cookieVisitanteAgente); e == nil {
+			escolhido, _ = strconv.ParseInt(k.Value, 10, 64)
+		}
+		// Sem escolha válida, entra como o primeiro agente fictício, como na conta.
+		if err := a.db.QueryRow(ctx, `SELECT id, nome, distritos FROM acesso.usuario WHERE ficticio AND ativo AND nome IS NOT NULL AND perfil = 'agente'
+		  ORDER BY id = $1 DESC, nome LIMIT 1`, escolhido).Scan(&s.PessoaID, &s.PessoaNome, &s.PessoaDistritos); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+	}
+	return s, nil
+}
+
+// visitanteTrocaAgente grava o agente fictício escolhido pelo visitante no app de campo.
+func (a *App) visitanteTrocaAgente(w http.ResponseWriter, r *http.Request, s *sessaoAtual, agente int64) {
+	ctx, c := ctxCurto(r)
+	defer c()
+	var ok bool
+	if err := a.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM acesso.usuario WHERE id = $1 AND ficticio AND ativo AND nome IS NOT NULL AND perfil = 'agente')`, agente).Scan(&ok); err != nil {
+		erroDB(w, err)
+		return
+	}
+	if !ok {
+		erro(w, 400, "agente inválido")
+		return
+	}
+	u, _ := url.Parse(a.auth.urlBase)
+	http.SetCookie(w, &http.Cookie{Name: cookieVisitanteAgente, Value: strconv.FormatInt(agente, 10), Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode,
+		Secure: u != nil && !hostLocal(u.Hostname()), Expires: time.Now().Add(validadeVisitante)})
+	a.registrarSeguranca(nil, "visitante", "troca_perfil", map[string]any{"anterior": s.PessoaID, "pessoa": agente}, true)
+	w.WriteHeader(204)
 }
 
 func (a *App) gravarCookieVisitante(w http.ResponseWriter, valor string, expira time.Time) {
