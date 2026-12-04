@@ -21,9 +21,6 @@ import (
 	"github.com/minio/minio-go/v7/pkg/credentials"
 )
 
-// rotaApresentacao é pública e sem link no sistema: só abre quem tem o endereço (D39).
-const rotaApresentacao = "/apresentacao-ed-2026"
-
 //go:embed all:static
 var estaticos embed.FS
 
@@ -138,22 +135,6 @@ func main() {
 				w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 			}
 			arquivos.ServeHTTP(w, r)
-			return
-		}
-		if r.URL.Path == rotaApresentacao || r.URL.Path == rotaApresentacao+"/" {
-			conteudo, err := fs.ReadFile(sub, "apresentacao.html")
-			if err != nil {
-				http.NotFound(w, r)
-				return
-			}
-			w.Header().Set("Cache-Control", "no-cache")
-			w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive")
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			w.Write(conteudo)
-			return
-		}
-		if r.URL.Path == "/apresentacao.html" {
-			http.NotFound(w, r)
 			return
 		}
 		if _, err := fs.Stat(sub, strings.TrimPrefix(r.URL.Path, "/")); err != nil || r.URL.Path == "/" {
