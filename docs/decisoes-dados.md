@@ -443,4 +443,4 @@ A apresentação abre em `/apresentacao-ed-2026`, **sem login e sem link no sist
 
 ## D40. Página de telas e decisões para AVD (04/12/2026)
 
-As telas do sistema e as decisões de visualização (V01 a V64) ficam numa página única em `apresentacao/aedes-bi-avd.html`, servida **sem login e sem link no sistema**, com bloqueio a buscadores, como a D39. O endereço é um caminho difícil de adivinhar, definido em `app/main.go`; como o repositório é público, ele não é secreto, apenas não é divulgado. Os prints são do modo visitante, com dados fictícios.
+As telas do sistema e as decisões de visualização (V01 a V64) ficam numa página única em `apresentacao/aedes-bi-analise-visualizacao-dados.html`, servida **sem login e sem link no sistema**, com bloqueio a buscadores, como a D39. O endereço é um caminho difícil de adivinhar, definido em `app/main.go`; como o repositório é público, ele não é secreto, apenas não é divulgado. Os prints são do modo visitante, com dados fictícios.
