@@ -2,7 +2,6 @@ import { useEffect, useState } from "preact/hooks";
 import { entrarComoVisitante, estadoVisitante } from "./acesso";
 
 const CONTATO = "jms2@cesar.school";
-const SITE = "https://sites.google.com/cesar.school/aedes-bi";
 
 const PASSOS = [
   { img: "cel-rota", t: "Campo", x: "O agente registra a visita no celular, mesmo sem internet.", cel: true },
@@ -77,9 +76,7 @@ export function Inicio({ onEntrou }: { onEntrou: () => void }) {
       </div>
     </section>
     <footer class="inicio-rodape" id="contato">
-      <div><b>Aedes BI</b><span>Projeto do Grupo 2, CESAR School, validado com dados da GEVACZ, Prefeitura do Recife.</span></div>
       <div><b>Contato</b><a href={`mailto:${CONTATO}`}>{CONTATO}</a></div>
-      <div><b>Site do projeto</b><a href={SITE} target="_blank" rel="noopener">sites.google.com/cesar.school/aedes-bi</a></div>
     </footer>
   </div>;
 }

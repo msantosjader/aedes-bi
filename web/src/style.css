@@ -871,7 +871,7 @@ button.dica-botao { flex: none; display: inline-flex; width: 24px; min-width: 24
 .inicio-passos b { font-size: 17px; } .inicio-passos span { color: var(--texto2); }
 .inicio-visoes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } .inicio-visoes figure { margin: 0; } .inicio-visoes img { width: 100%; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--borda); border-radius: 10px; background: #fff; } .inicio-visoes figcaption { margin-top: 8px; color: var(--texto2); } .inicio-visoes figcaption b { color: var(--texto); }
 .inicio-dupla { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: clamp(24px, 4vw, 56px); } .inicio-dupla > img:first-child { order: 0; }
-.inicio-rodape { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 20px; padding: 32px clamp(16px, 5vw, 72px); border-top: 1px solid var(--borda); background: var(--superficie); color: var(--texto2); }
+.inicio-rodape { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 32px clamp(16px, 5vw, 72px); border-top: 1px solid var(--borda); background: var(--superficie); color: var(--texto2); }
 .inicio-rodape div { display: grid; gap: 4px; align-content: start; } .inicio-rodape b { color: var(--texto); } .inicio-rodape a { color: var(--destaque); font-weight: 600; overflow-wrap: anywhere; }
 @media (max-width: 960px) { .inicio-passos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .inicio-hero, .inicio-dupla, .inicio-rodape { grid-template-columns: minmax(0, 1fr); } .inicio-dupla > img:first-child { order: 2; } .inicio-topo nav a:not(.botao) { display: none; } }
