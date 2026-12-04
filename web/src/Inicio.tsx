@@ -1,5 +1,6 @@
+import { Rodape } from "./Rodape";
+import { BotaoTema } from "./BotaoTema";
 
-const CONTATO = "jms2@cesar.school";
 
 const PASSOS = [
   { img: "cel-rota", t: "Campo", x: "O agente registra a visita no celular, mesmo sem internet.", cel: true },
@@ -26,17 +27,19 @@ const Img = ({ n, alt, cls }: { n: string; alt: string; cls?: string }) => <img 
 /** Página de quem chega sem login: o que é o Aedes BI e como entrar. Quem já tem sessão vai direto ao sistema. */
 export function Inicio() {
   const botoes = <div class="inicio-botoes">
-    <a class="botao primario" href="/entrar">Conhecer a plataforma</a>
+    <a class="botao primario" href="/entrar">Acessar a plataforma</a>
+    <a class="botao" href="#como-funciona">Como funciona</a>
   </div>;
   return <div class="inicio">
     <header class="inicio-topo">
       <div class="login-marca"><img src="/logo-simbolo.png" alt="" width="34" height="43" /><strong>Aedes <span>BI</span></strong></div>
-      <nav aria-label="Seções"><a href="#como-funciona">Como funciona</a><a href="#visoes">Visões</a><a href="#contato">Contato</a><a class="botao primario" href="/entrar">Entrar</a></nav>
+      <nav aria-label="Seções"><a href="#como-funciona">Como funciona</a><a href="#visoes">Visões</a><a href="#contato">Contato</a><a class="botao primario" href="/entrar">Entrar</a><BotaoTema /></nav>
     </header>
     <section class="inicio-hero">
       <div>
+        <p class="fase">MVP em validação · Recife</p>
         <h1>Inteligência de dados para a vigilância do <em>Aedes aegypti</em>.</h1>
-        <p>Da coleta das ovitrampas à decisão de onde agir, em um só sistema: campo, laboratório, painel do ciclo e resultado oficial, sem planilhas soltas.</p>
+        <p>Do campo à decisão de onde agir, em um só sistema. Cada registro aparece na hora, e cada número leva até a origem.</p>
         {botoes}
       </div>
       <Img n="inicio-topo" alt="Tela inicial do Aedes BI: ciclo em andamento, IDO do último ciclo e bairros onde agir primeiro." cls="inicio-print" />
@@ -66,8 +69,6 @@ export function Inicio() {
         {botoes}
       </div>
     </section>
-    <footer class="inicio-rodape" id="contato">
-      <div><b>Contato</b><a href={`mailto:${CONTATO}`}>{CONTATO}</a></div>
-    </footer>
+    <Rodape />
   </div>;
 }

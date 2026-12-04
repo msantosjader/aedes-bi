@@ -1,5 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { BotaoTema } from "./BotaoTema";
+import { Rodape } from "./Rodape";
 import { entrarComCodigo, entrarComoVisitante, entrarComToken, estadoVisitante, pedirAcesso } from "./acesso";
 
 const Marca = () => <div class="login-marca"><img src="/logo-simbolo.png" alt="" width="34" height="43" /><strong>Aedes <span>BI</span></strong></div>;
@@ -9,11 +11,13 @@ export function LoginMoldura({ children }: { children: ComponentChildren }) {
   return <main class="login">
     <section class="login-intro">
       <Marca />
+      <p class="fase">MVP em validação · Recife</p>
       <h1>Inteligência de dados para a vigilância do <em>Aedes aegypti</em>.</h1>
       <p>Monitoramento, análise e decisão, ciclo a ciclo.</p>
     </section>
     <div class="login-lado">{children}</div>
-    <p class="login-rodape">Feito na CESAR School com a Vigilância Ambiental do Recife · Contato: <a href="mailto:jms2@cesar.school">jms2@cesar.school</a></p>
+    <div class="login-tema"><a href="/">Sobre o Aedes BI</a><BotaoTema /></div>
+    <div class="login-pe"><Rodape /></div>
   </main>;
 }
 

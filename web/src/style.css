@@ -878,3 +878,19 @@ button.dica-botao { flex: none; display: inline-flex; width: 24px; min-width: 24
 @media (max-width: 520px) { .inicio-passos, .inicio-visoes { grid-template-columns: minmax(0, 1fr); } }
 .inicio .login-fontes { display: flex; }
 .login-rodape a { color: var(--destaque); font-weight: 600; }
+.fase { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 14px !important; padding: 5px 12px; border: 1px solid var(--borda); border-radius: 99px; background: var(--superficie); color: var(--texto) !important; font-size: 13.5px !important; font-weight: 600; } .fase::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #e0a100; }
+.login-intro .fase { margin-top: 24px !important; } .login-intro .fase + h1 { margin-top: 0; }
+.login-tema { position: absolute; top: 16px; right: clamp(16px, 4vw, 48px); z-index: 2; display: flex; align-items: center; gap: 12px; } .login-tema a { color: var(--destaque); font-weight: 600; font-size: 14px; }
+.inicio-hero h1 { font-size: clamp(32px, 3.6vw, 46px); }
+.inicio-topo .botao-tema { width: 44px; height: 44px; }
+.inicio-hero { min-height: calc(100svh - 70px); align-content: center; padding-block: clamp(24px, 4vh, 56px); } .inicio-hero .inicio-print { max-height: calc(100svh - 150px); object-fit: contain; object-position: top; }
+@media (max-width: 760px) { .inicio-hero { min-height: 0; } .inicio-hero .inicio-print { max-height: none; } }
+@media (max-width: 860px) { .login-tema { position: static; order: -1; justify-self: end; } }
+.inicio-hero { max-width: 1680px; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); } .inicio-hero h1 { font-size: clamp(32px, 3.4vw, 64px); } .inicio-hero p:not(.fase) { font-size: clamp(17px, 1.15vw, 21px); }
+.inicio-secao { max-width: 1680px; }
+.rodape-pub { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px 32px; padding: 28px clamp(16px, 5vw, 72px) 20px; border-top: 1px solid var(--borda); background: var(--superficie); color: var(--texto2); font-size: 14.5px; }
+.rodape-pub div { display: grid; gap: 4px; align-content: start; justify-items: start; } .rodape-pub b { color: var(--texto); font-size: 15px; } .rodape-pub a { color: var(--destaque); font-weight: 600; overflow-wrap: anywhere; } .rodape-pub .fase { margin: 6px 0 0 !important; font-size: 12.5px !important; }
+.rodape-pub small { grid-column: 1 / -1; padding-top: 12px; border-top: 1px solid var(--borda); font-size: 13px; }
+.login-pe { position: relative; grid-column: 1 / -1; margin: 8px calc(-1 * clamp(24px, 6vw, 96px)) -48px; } .login-pe .rodape-pub { background: color-mix(in srgb, var(--superficie) 85%, transparent); }
+@media (max-width: 760px) { .rodape-pub { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) { .login-pe { margin: 8px -20px -72px; } }
