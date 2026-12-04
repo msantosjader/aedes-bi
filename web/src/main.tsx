@@ -280,7 +280,7 @@ function Raiz() {
   if (estado === "login") {
     // Sem sessão, a raiz mostra a página inicial. A tela de entrada fica em /entrar e nos links de acesso.
     const q = new URLSearchParams(location.search);
-    if (location.pathname === "/" && !q.has("token") && !q.has("voltar")) return <Inicio onEntrou={carregar} />;
+    if (location.pathname === "/" && !q.has("token") && !q.has("voltar")) return <Inicio />;
     return <Login onEntrou={carregar} />;
   }
   return <App s={s!} />;

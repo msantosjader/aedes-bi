@@ -1,5 +1,3 @@
-import { useEffect, useState } from "preact/hooks";
-import { entrarComoVisitante, estadoVisitante } from "./acesso";
 
 const CONTATO = "jms2@cesar.school";
 
@@ -27,14 +25,9 @@ const FONTES = [
 const Img = ({ n, alt, cls }: { n: string; alt: string; cls?: string }) => <img class={cls} src={`/inicio/${n}.webp`} alt={alt} loading="lazy" />;
 
 /** Página de quem chega sem login: o que é o Aedes BI e como entrar. Quem já tem sessão vai direto ao sistema. */
-export function Inicio({ onEntrou }: { onEntrou: () => void }) {
-  const [visitante, setVisitante] = useState(false), [ocupado, setOcupado] = useState(false), [erro, setErro] = useState("");
-  useEffect(() => { estadoVisitante().then((x) => setVisitante(x.ativo)).catch(() => setVisitante(false)); }, []);
-  const visitar = async () => { setErro(""); setOcupado(true); try { await entrarComoVisitante(); onEntrou(); } catch (e) { setErro((e as Error).message); } finally { setOcupado(false); } };
+export function Inicio() {
   const botoes = <div class="inicio-botoes">
-    <a class="botao primario" href="/entrar">Entrar</a>
-    {visitante && <button type="button" disabled={ocupado} onClick={visitar}>{ocupado ? "Abrindo…" : "Acessar como visitante"}</button>}
-    {erro && <p class="alerta" role="alert">{erro}</p>}
+    <a class="botao primario" href="/entrar">Entrar ou pedir acesso</a>
   </div>;
   return <div class="inicio">
     <header class="inicio-topo">
@@ -46,7 +39,6 @@ export function Inicio({ onEntrou }: { onEntrou: () => void }) {
         <h1>Inteligência de dados para a vigilância do <em>Aedes aegypti</em>.</h1>
         <p>Da coleta das ovitrampas à decisão de onde agir, em um só sistema: campo, laboratório, painel do ciclo e resultado oficial, sem planilhas soltas.</p>
         {botoes}
-        {visitante && <small class="inicio-nota">Visitante: dados fictícios no ciclo em andamento, só para visualização no painel.</small>}
       </div>
       <Img n="inicio-topo" alt="Tela inicial do Aedes BI: ciclo em andamento, IDO do último ciclo e bairros onde agir primeiro." cls="inicio-print" />
     </section>
