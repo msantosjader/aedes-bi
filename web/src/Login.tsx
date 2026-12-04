@@ -1,20 +1,22 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { Rodape, TopoPublico } from "./Rodape";
 import { entrarComCodigo, entrarComoVisitante, entrarComToken, estadoVisitante, pedirAcesso } from "./acesso";
-
-const Marca = () => <div class="login-marca"><img src="/logo-simbolo.png" alt="" width="34" height="43" /><strong>Aedes <span>BI</span></strong></div>;
 
 /** Moldura das telas de entrada: apresentação à esquerda, cartão à direita. O mapa é só decorativo. */
 export function LoginMoldura({ children }: { children: ComponentChildren }) {
-  return <main class="login">
-    <section class="login-intro">
-      <Marca />
-      <h1>Inteligência de dados para a vigilância do <em>Aedes aegypti</em>.</h1>
-      <p>Monitoramento, análise e decisão, ciclo a ciclo.</p>
-    </section>
-    <div class="login-lado">{children}</div>
-    <p class="login-rodape">CESAR School · validado com dados da GEVACZ/Recife</p>
-  </main>;
+  return <div class="login-pagina">
+    <TopoPublico><a href="/">Início</a><a href="#contato">Contato</a></TopoPublico>
+    <main class="login">
+      <section class="login-intro">
+        <p class="fase">MVP em validação · Recife</p>
+        <h1>Inteligência de dados para a vigilância do <em>Aedes aegypti</em>.</h1>
+        <p>Monitoramento, análise e decisão, ciclo a ciclo.</p>
+      </section>
+      <div class="login-lado">{children}</div>
+    </main>
+    <Rodape />
+  </div>;
 }
 
 /** Entrada por link ou código enviado ao e-mail institucional. */
@@ -35,7 +37,7 @@ export function Login({ onEntrou }: { onEntrou: () => void }) {
       <label>Email institucional<input type="email" autoComplete="email" inputMode="email" required placeholder="nome@cesar.school" value={email} onInput={(e) => setEmail((e.target as HTMLInputElement).value)} /></label>
       {erro && <p class="alerta" role="alert">{erro}</p>}
       <button type="submit" class="primario" disabled={ocupado}>{ocupado ? "Enviando…" : "Receber link de acesso"}</button>
-      {visitante && <><p class="login-ou"><span>ou</span></p><button type="button" disabled={ocupado} onClick={() => agir(async () => { await entrarComoVisitante(); onEntrou(); })}>Acessar como visitante</button><small class="login-nota">{paraCampo ? "Sem login. Escolha um agente fictício e registre as visitas: o painel mostra em tempo real." : "Sem login. No painel, só visualização; no app de campo, dá para registrar como um agente fictício."}</small></>}
+      {visitante && <><p class="login-ou"><span>ou</span></p><button type="button" disabled={ocupado} onClick={() => agir(async () => { await entrarComoVisitante(); onEntrou(); })}>Acessar como visitante</button><small class="login-nota">{paraCampo ? "Sem login, com um agente de exemplo." : "Sem login, com dados de exemplo."}</small></>}
     </form> : <form onSubmit={(e) => { e.preventDefault(); agir(async () => { await entrarComCodigo(email, codigo); entrou(); }); }}>
       <h1>Confira seu email</h1><p>Enviamos o acesso para <b>{email}</b>. Abra o link ou digite o código. Ele vale por 15 minutos.</p>
       <label>Código de 6 dígitos<input class="login-codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" required value={codigo} onInput={(e) => setCodigo((e.target as HTMLInputElement).value.replace(/\D/g, ""))} /></label>

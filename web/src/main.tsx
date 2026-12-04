@@ -6,9 +6,11 @@ import { api, inicioSemana, type MetaAnalise } from "./api";
 import { definirDia } from "./estado";
 import LinhaTempo from "./LinhaTempo";
 import { Login, LoginMoldura } from "./Login";
+import { Inicio } from "./Inicio";
+import { BotaoTema } from "./BotaoTema";
 import SeletorTerritorio from "./SeletorTerritorio";
 import { consultaTerritorio, useMunicipios, useTerritorio, type FonteCobertura } from "./territorio";
-import { alternarTema, useTema } from "./tema";
+import "./tema";
 import "./style.css";
 
 const Mapa = lazy(() => import("./Mapa"));
@@ -59,17 +61,6 @@ const podeTela = (k: string) => k === "ajuda" || (k === "configuracoes" ? !!sess
 const INICIO_PERFIL: Record<string, string[]> = { supervisor: ["painel"], apoio: ["digitar", "apoio"], laboratorio: ["recebimento", "laboratorio"], agente: ["painel"] };
 const primeiraTela = (perfil?: string) => [...(INICIO_PERFIL[perfil ?? ""] ?? []), ...VALIDAS].find(podeTela) ?? "visao";
 
-function BotaoTema() {
-  const tema = useTema();
-  const proximo = tema === "escuro" ? "claro" : "escuro";
-  return (
-    <button class="botao-tema" aria-label={`Ativar modo ${proximo}`} title={`Ativar modo ${proximo}`} onClick={alternarTema}>
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        {tema === "escuro" ? <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></> : <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />}
-      </svg>
-    </button>
-  );
-}
 
 const ICONES: Record<string, string> = {
   relacoes: "M5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM19 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6.5 15.5l4-2.5M13.5 11l4-3.5",
@@ -276,7 +267,12 @@ function Raiz() {
   useEffect(() => { carregar(); }, []);
   if (estado === "carregando") return <p class="vazio" role="status">Carregando…</p>;
   if (estado === "erro") return <LoginMoldura><section class="login-cartao"><p class="alerta" role="alert">Não foi possível verificar o acesso.</p><button type="button" onClick={carregar}>Tentar novamente</button></section></LoginMoldura>;
-  if (estado === "login") return <Login onEntrou={carregar} />;
+  if (estado === "login") {
+    // Sem sessão, a raiz mostra a página inicial. A tela de entrada fica em /entrar e nos links de acesso.
+    const q = new URLSearchParams(location.search);
+    if (location.pathname === "/" && !q.has("token") && !q.has("voltar")) return <Inicio />;
+    return <Login onEntrou={carregar} />;
+  }
   return <App s={s!} />;
 }
 

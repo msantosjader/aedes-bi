@@ -1,0 +1,70 @@
+import { Rodape, TopoPublico } from "./Rodape";
+
+
+const PASSOS = [
+  { img: "cel-rota", t: "Campo", x: "O agente registra a visita no celular, mesmo sem internet.", cel: true },
+  { img: "laboratorio", t: "Laboratório", x: "O técnico lança a contagem de ovos direto na fila de palhetas." },
+  { img: "barra", t: "Painel do ciclo", x: "O gestor acompanha cada registro na hora, por distrito ou por agente." },
+  { img: "ficha", t: "Decisão", x: "Ao encerrar o ciclo, indicadores e mapas mostram onde agir primeiro." },
+];
+
+const VISOES = [
+  { img: "malha", t: "Malha de 500 m", x: "Onde está o foco." },
+  { img: "distritos", t: "Distritos sanitários", x: "Qual gestão responde." },
+  { img: "bairros", t: "Bairros", x: "Os 94 bairros da cidade." },
+];
+
+const FONTES = [
+  { t: "Chuva e temperatura", c: "#2f7fd6" },
+  { t: "Previsão do tempo", c: "#7a5bd6" },
+  { t: "Abastecimento de água", c: "#e08a1e" },
+  { t: "Casos notificados", c: "#c8433c" },
+];
+
+const Img = ({ n, alt, cls }: { n: string; alt: string; cls?: string }) => <img class={cls} src={`/inicio/${n}.webp`} alt={alt} loading="lazy" />;
+
+/** Página de quem chega sem login: o que é o Aedes BI e como entrar. Quem já tem sessão vai direto ao sistema. */
+export function Inicio() {
+  const botoes = <div class="inicio-botoes">
+    <a class="botao primario" href="/entrar">Acessar a plataforma</a>
+    <a class="botao" href="#como-funciona">Como funciona</a>
+  </div>;
+  return <div class="inicio">
+    <TopoPublico><a href="#como-funciona">Como funciona</a><a href="#visoes">Visões</a><a href="#contato">Contato</a><a class="botao primario" href="/entrar">Entrar</a></TopoPublico>
+    <section class="inicio-hero">
+      <div>
+        <p class="fase">MVP em validação · Recife</p>
+        <h1>Inteligência de dados para a vigilância do <em>Aedes aegypti</em>.</h1>
+        <p>Do campo à decisão de onde agir, em um só sistema. Cada registro aparece na hora, e cada número leva até a origem.</p>
+        {botoes}
+      </div>
+      <Img n="inicio-topo" alt="Tela inicial do Aedes BI: ciclo em andamento, IDO do último ciclo e bairros onde agir primeiro." cls="inicio-print" />
+    </section>
+    <section class="inicio-secao" id="como-funciona">
+      <h2>Do campo à decisão</h2>
+      <ol class="inicio-passos">{PASSOS.map((p, i) => <li key={p.t}><Img n={p.img} alt={`${p.t}: ${p.x}`} cls={p.cel ? "cel" : ""} /><b>{i + 1}. {p.t}</b><span>{p.x}</span></li>)}</ol>
+    </section>
+    <section class="inicio-secao" id="visoes">
+      <h2>O mesmo índice em três recortes</h2>
+      <p class="inicio-sub">IDO, ovos por armadilha positiva, com classes fixas entre ciclos para comparar com segurança.</p>
+      <div class="inicio-visoes">{VISOES.map((v) => <figure key={v.t}><Img n={v.img} alt={`Mapa de IDO por ${v.t.toLowerCase()}.`} /><figcaption><b>{v.t}</b> {v.x}</figcaption></figure>)}</div>
+    </section>
+    <section class="inicio-secao inicio-dupla">
+      <div>
+        <h2>Contexto que entra sozinho</h2>
+        <p class="inicio-sub">Todo dia o sistema atualiza o contexto e o coloca no mesmo mapa das armadilhas.</p>
+        <ul class="login-fontes">{FONTES.map((f) => <li key={f.t}><i style={{ background: f.c }} />{f.t}</li>)}</ul>
+      </div>
+      <Img n="clima" alt="Clima e água no período: chuva acumulada, temperatura média e água programada." cls="inicio-print" />
+    </section>
+    <section class="inicio-secao inicio-dupla">
+      <Img n="painel-mapa" alt="Painel do ciclo: mapa com a fase de cada palheta e andamento por distrito sanitário." cls="inicio-print" />
+      <div>
+        <h2>O ciclo acontecendo, não só o resultado</h2>
+        <p class="inicio-sub">Cada palheta aparece no mapa pela fase em que está. Ao encerrar o ciclo, o resultado oficial é publicado e pode ser exportado no modelo de planilha que a equipe já usa.</p>
+        {botoes}
+      </div>
+    </section>
+    <Rodape />
+  </div>;
+}
