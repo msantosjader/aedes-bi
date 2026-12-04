@@ -21,6 +21,9 @@ import (
 	"github.com/minio/minio-go/v7/pkg/credentials"
 )
 
+// rotaAVD é a página de telas e decisões para o professor de AVD: sem login e sem link no sistema (D40).
+const rotaAVD = "/avd-3b8635a9d1"
+
 //go:embed all:static
 var estaticos embed.FS
 
@@ -135,6 +138,22 @@ func main() {
 				w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 			}
 			arquivos.ServeHTTP(w, r)
+			return
+		}
+		if r.URL.Path == rotaAVD || r.URL.Path == rotaAVD+"/" {
+			conteudo, err := fs.ReadFile(sub, "avd.html")
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Cache-Control", "no-cache")
+			w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive")
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Write(conteudo)
+			return
+		}
+		if r.URL.Path == "/avd.html" {
+			http.NotFound(w, r)
 			return
 		}
 		if _, err := fs.Stat(sub, strings.TrimPrefix(r.URL.Path, "/")); err != nil || r.URL.Path == "/" {
