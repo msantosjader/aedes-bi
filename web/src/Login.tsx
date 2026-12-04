@@ -13,7 +13,7 @@ export function LoginMoldura({ children }: { children: ComponentChildren }) {
       <p>Monitoramento, análise e decisão, ciclo a ciclo.</p>
     </section>
     <div class="login-lado">{children}</div>
-    <p class="login-rodape">CESAR School · validado com dados da GEVACZ/Recife</p>
+    <p class="login-rodape">Feito na CESAR School com a Vigilância Ambiental do Recife · Contato: <a href="mailto:jms2@cesar.school">jms2@cesar.school</a></p>
   </main>;
 }
 
@@ -35,7 +35,7 @@ export function Login({ onEntrou }: { onEntrou: () => void }) {
       <label>Email institucional<input type="email" autoComplete="email" inputMode="email" required placeholder="nome@cesar.school" value={email} onInput={(e) => setEmail((e.target as HTMLInputElement).value)} /></label>
       {erro && <p class="alerta" role="alert">{erro}</p>}
       <button type="submit" class="primario" disabled={ocupado}>{ocupado ? "Enviando…" : "Receber link de acesso"}</button>
-      {visitante && <><p class="login-ou"><span>ou</span></p><button type="button" disabled={ocupado} onClick={() => agir(async () => { await entrarComoVisitante(); onEntrou(); })}>Acessar como visitante</button><small class="login-nota">{paraCampo ? "Sem login. Escolha um agente fictício e registre as visitas: o painel mostra em tempo real." : "Sem login. No painel, só visualização; no app de campo, dá para registrar como um agente fictício."}</small></>}
+      {visitante && <><p class="login-ou"><span>ou</span></p><button type="button" disabled={ocupado} onClick={() => agir(async () => { await entrarComoVisitante(); onEntrou(); })}>Acessar como visitante</button><small class="login-nota">{paraCampo ? "Sem login, com um agente de exemplo." : "Sem login, com dados de exemplo."}</small></>}
     </form> : <form onSubmit={(e) => { e.preventDefault(); agir(async () => { await entrarComCodigo(email, codigo); entrou(); }); }}>
       <h1>Confira seu email</h1><p>Enviamos o acesso para <b>{email}</b>. Abra o link ou digite o código. Ele vale por 15 minutos.</p>
       <label>Código de 6 dígitos<input class="login-codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" required value={codigo} onInput={(e) => setCodigo((e.target as HTMLInputElement).value.replace(/\D/g, ""))} /></label>

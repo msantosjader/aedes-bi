@@ -877,3 +877,4 @@ button.dica-botao { flex: none; display: inline-flex; width: 24px; min-width: 24
 @media (max-width: 760px) { .inicio-hero, .inicio-dupla, .inicio-rodape { grid-template-columns: minmax(0, 1fr); } .inicio-dupla > img:first-child { order: 2; } .inicio-topo nav a:not(.botao) { display: none; } }
 @media (max-width: 520px) { .inicio-passos, .inicio-visoes { grid-template-columns: minmax(0, 1fr); } }
 .inicio .login-fontes { display: flex; }
+.login-rodape a { color: var(--destaque); font-weight: 600; }

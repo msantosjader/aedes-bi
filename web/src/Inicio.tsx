@@ -15,11 +15,10 @@ const VISOES = [
 ];
 
 const FONTES = [
-  { t: "Ovitrampas e EDLs da GEVACZ", c: "#0f8a6a" },
-  { t: "Chuva da APAC", c: "#2f7fd6" },
+  { t: "Chuva e temperatura", c: "#2f7fd6" },
   { t: "Previsão do tempo", c: "#7a5bd6" },
-  { t: "Calendário de abastecimento da Compesa", c: "#e08a1e" },
-  { t: "Casos do InfoDengue", c: "#c8433c" },
+  { t: "Abastecimento de água", c: "#e08a1e" },
+  { t: "Casos notificados", c: "#c8433c" },
 ];
 
 const Img = ({ n, alt, cls }: { n: string; alt: string; cls?: string }) => <img class={cls} src={`/inicio/${n}.webp`} alt={alt} loading="lazy" />;
@@ -27,7 +26,7 @@ const Img = ({ n, alt, cls }: { n: string; alt: string; cls?: string }) => <img 
 /** Página de quem chega sem login: o que é o Aedes BI e como entrar. Quem já tem sessão vai direto ao sistema. */
 export function Inicio() {
   const botoes = <div class="inicio-botoes">
-    <a class="botao primario" href="/entrar">Entrar ou pedir acesso</a>
+    <a class="botao primario" href="/entrar">Conhecer a plataforma</a>
   </div>;
   return <div class="inicio">
     <header class="inicio-topo">
@@ -54,7 +53,7 @@ export function Inicio() {
     <section class="inicio-secao inicio-dupla">
       <div>
         <h2>Contexto que entra sozinho</h2>
-        <p class="inicio-sub">Todo dia o sistema busca as fontes externas e as coloca no mesmo mapa das armadilhas.</p>
+        <p class="inicio-sub">Todo dia o sistema atualiza o contexto e o coloca no mesmo mapa das armadilhas.</p>
         <ul class="login-fontes">{FONTES.map((f) => <li key={f.t}><i style={{ background: f.c }} />{f.t}</li>)}</ul>
       </div>
       <Img n="clima" alt="Clima e água no período: chuva acumulada, temperatura média e água programada." cls="inicio-print" />
