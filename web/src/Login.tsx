@@ -6,7 +6,7 @@ import { entrarComCodigo, entrarComoVisitante, entrarComToken, estadoVisitante, 
 /** Moldura das telas de entrada: apresentação à esquerda, cartão à direita. O mapa é só decorativo. */
 export function LoginMoldura({ children }: { children: ComponentChildren }) {
   return <div class="login-pagina">
-    <TopoPublico><a href="/">Início</a><a href="#contato">Contato</a></TopoPublico>
+    <TopoPublico><a href="/">Início</a><a href="mailto:jms2@cesar.school">Contato</a></TopoPublico>
     <main class="login">
       <section class="login-intro">
         <p class="fase">MVP em validação · Recife</p>

@@ -30,7 +30,7 @@ export function Inicio() {
     <a class="botao" href="#como-funciona">Como funciona</a>
   </div>;
   return <div class="inicio">
-    <TopoPublico><a href="#como-funciona">Como funciona</a><a href="#visoes">Visões</a><a href="#contato">Contato</a><a class="botao primario" href="/entrar">Entrar</a></TopoPublico>
+    <TopoPublico><a href="#como-funciona">Como funciona</a><a href="#visoes">Visões</a><a href="mailto:jms2@cesar.school">Contato</a><a class="botao primario" href="/entrar">Entrar</a></TopoPublico>
     <section class="inicio-hero">
       <div>
         <p class="fase">MVP em validação · Recife</p>
