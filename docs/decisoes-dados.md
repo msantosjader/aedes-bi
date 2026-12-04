@@ -433,7 +433,7 @@ A conta administradora, na visão de administrador, pode ligar o **modo de demon
 - Nomes de quem registrou, conferiu ou atendeu são removidos, e as listas de pessoas trazem só as de exemplo.
 - Ficam fechados cadastros, tabelas, arquivos, Prefect, Spark, acessos, auditoria e o app de campo, porque têm dados pessoais, executam ações ou guardam registros no aparelho.
 - O **Gestor** vê quem registrou, quem conferiu e a mudança de endereço informada, porque decide sobre ela. O visitante não.
-- O modo **desliga sozinho em 8 horas**. Desligar corta na hora quem já entrou, porque o estado é conferido a cada requisição.
+- O modo **desliga sozinho em 7 dias** (eram 8 horas até 04/12/2026). Desligar corta na hora quem já entrou, porque o estado é conferido a cada requisição.
 - O acesso é um cookie assinado, sem usuário nem sessão no banco. Conta com login tem precedência.
 - Ligar, desligar e entradas ficam na auditoria. Entradas repetidas contam uma vez a cada 10 minutos, e não se guarda IP.
 

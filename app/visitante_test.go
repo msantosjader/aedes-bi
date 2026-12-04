@@ -35,7 +35,7 @@ func TestPrazoVisitante(t *testing.T) {
 	if prazoVisitante(f(time.Hour), agora).IsZero() {
 		t.Error("prazo válido ficou desligado")
 	}
-	for _, v := range []string{"desligado", "", "1", f(-time.Second), f(72 * time.Hour)} {
+	for _, v := range []string{"desligado", "", "1", f(-time.Second), f(validadeVisitante + time.Hour)} {
 		if !prazoVisitante(v, agora).IsZero() {
 			t.Errorf("%q ficou ligado", v)
 		}

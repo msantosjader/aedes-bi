@@ -20,7 +20,7 @@ import (
 const (
 	cookieVisitante   = "aedes_visitante"
 	chaveVisitante    = "acesso_visitante_ate"
-	validadeVisitante = 8 * time.Hour
+	validadeVisitante = 7 * 24 * time.Hour
 )
 
 func (a *App) assinaturaVisitante(expira string) string {
