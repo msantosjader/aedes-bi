@@ -6,6 +6,7 @@ import { api, inicioSemana, type MetaAnalise } from "./api";
 import { definirDia } from "./estado";
 import LinhaTempo from "./LinhaTempo";
 import { Login, LoginMoldura } from "./Login";
+import { Inicio } from "./Inicio";
 import SeletorTerritorio from "./SeletorTerritorio";
 import { consultaTerritorio, useMunicipios, useTerritorio, type FonteCobertura } from "./territorio";
 import { alternarTema, useTema } from "./tema";
@@ -276,7 +277,12 @@ function Raiz() {
   useEffect(() => { carregar(); }, []);
   if (estado === "carregando") return <p class="vazio" role="status">Carregando…</p>;
   if (estado === "erro") return <LoginMoldura><section class="login-cartao"><p class="alerta" role="alert">Não foi possível verificar o acesso.</p><button type="button" onClick={carregar}>Tentar novamente</button></section></LoginMoldura>;
-  if (estado === "login") return <Login onEntrou={carregar} />;
+  if (estado === "login") {
+    // Sem sessão, a raiz mostra a página inicial. A tela de entrada fica em /entrar e nos links de acesso.
+    const q = new URLSearchParams(location.search);
+    if (location.pathname === "/" && !q.has("token") && !q.has("voltar")) return <Inicio onEntrou={carregar} />;
+    return <Login onEntrou={carregar} />;
+  }
   return <App s={s!} />;
 }
 
