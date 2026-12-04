@@ -35,7 +35,7 @@ export function Inicio() {
       <div>
         <p class="fase">MVP em validação · Recife</p>
         <h1>Inteligência de dados para a vigilância do <em>Aedes aegypti</em>.</h1>
-        <p>Do campo à decisão de onde agir, em um só sistema. Cada registro aparece na hora, e cada número leva até a origem.</p>
+        <p>Acompanhe a vigilância do mosquito do campo à decisão, em um só lugar.</p>
         {botoes}
       </div>
       <Img n="inicio-topo" alt="Tela inicial do Aedes BI: ciclo em andamento, IDO do último ciclo e bairros onde agir primeiro." cls="inicio-print" />
