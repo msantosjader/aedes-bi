@@ -1,24 +1,22 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { BotaoTema } from "./BotaoTema";
-import { Rodape } from "./Rodape";
+import { Rodape, TopoPublico } from "./Rodape";
 import { entrarComCodigo, entrarComoVisitante, entrarComToken, estadoVisitante, pedirAcesso } from "./acesso";
-
-const Marca = () => <div class="login-marca"><img src="/logo-simbolo.png" alt="" width="34" height="43" /><strong>Aedes <span>BI</span></strong></div>;
 
 /** Moldura das telas de entrada: apresentação à esquerda, cartão à direita. O mapa é só decorativo. */
 export function LoginMoldura({ children }: { children: ComponentChildren }) {
-  return <main class="login">
-    <section class="login-intro">
-      <Marca />
-      <p class="fase">MVP em validação · Recife</p>
-      <h1>Inteligência de dados para a vigilância do <em>Aedes aegypti</em>.</h1>
-      <p>Monitoramento, análise e decisão, ciclo a ciclo.</p>
-    </section>
-    <div class="login-lado">{children}</div>
-    <div class="login-tema"><a href="/">Sobre o Aedes BI</a><BotaoTema /></div>
-    <div class="login-pe"><Rodape /></div>
-  </main>;
+  return <div class="login-pagina">
+    <TopoPublico><a href="/">Início</a><a href="#contato">Contato</a></TopoPublico>
+    <main class="login">
+      <section class="login-intro">
+        <p class="fase">MVP em validação · Recife</p>
+        <h1>Inteligência de dados para a vigilância do <em>Aedes aegypti</em>.</h1>
+        <p>Monitoramento, análise e decisão, ciclo a ciclo.</p>
+      </section>
+      <div class="login-lado">{children}</div>
+    </main>
+    <Rodape />
+  </div>;
 }
 
 /** Entrada por link ou código enviado ao e-mail institucional. */

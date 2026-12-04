@@ -1,5 +1,4 @@
-import { Rodape } from "./Rodape";
-import { BotaoTema } from "./BotaoTema";
+import { Rodape, TopoPublico } from "./Rodape";
 
 
 const PASSOS = [
@@ -31,10 +30,7 @@ export function Inicio() {
     <a class="botao" href="#como-funciona">Como funciona</a>
   </div>;
   return <div class="inicio">
-    <header class="inicio-topo">
-      <div class="login-marca"><img src="/logo-simbolo.png" alt="" width="34" height="43" /><strong>Aedes <span>BI</span></strong></div>
-      <nav aria-label="Seções"><a href="#como-funciona">Como funciona</a><a href="#visoes">Visões</a><a href="#contato">Contato</a><a class="botao primario" href="/entrar">Entrar</a><BotaoTema /></nav>
-    </header>
+    <TopoPublico><a href="#como-funciona">Como funciona</a><a href="#visoes">Visões</a><a href="#contato">Contato</a><a class="botao primario" href="/entrar">Entrar</a></TopoPublico>
     <section class="inicio-hero">
       <div>
         <p class="fase">MVP em validação · Recife</p>
