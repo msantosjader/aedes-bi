@@ -16,7 +16,7 @@ function ModoDemonstracao() {
   return <section class="cartao config-visao" aria-labelledby="config-demo"><h2 id="config-demo">Modo de demonstração</h2>
     <small>Mostra o botão “Acessar como visitante” na tela de login. O visitante entra sem login e vê os painéis e a operação, só para leitura. Nomes de rua aparecem; número do imóvel, posição exata e nomes de pessoas, não. Cadastro, app de campo, dados, acessos e auditoria ficam fechados.</small>
     {erro && <p class="alerta" role="alert">{erro}</p>}
-    {v && <div class="config-demo"><p role="status"><b>{v.ativo ? "Ligado" : "Desligado"}</b>{v.ativo ? prazo && ` · desliga sozinho em ${prazo}` : " · ao ligar, vale por 8 horas"}</p>
+    {v && <div class="config-demo"><p role="status"><b>{v.ativo ? "Ligado" : "Desligado"}</b>{v.ativo ? prazo && ` · desliga sozinho em ${prazo}` : " · ao ligar, vale por 7 dias"}</p>
       <button type="button" class={v.ativo ? "" : "primario"} disabled={ocupado} onClick={() => mudar(!v.ativo)}>{v.ativo ? "Desligar agora" : "Ligar"}</button></div>}
     {v?.ativo && <small>Ao desligar, quem entrou como visitante perde o acesso na hora.</small>}
   </section>;
