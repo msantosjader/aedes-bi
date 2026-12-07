@@ -184,3 +184,7 @@ Use HTTPS em um proxy, porque o login e o app de campo dependem dele. Mantenha b
 - [Racional de análise e visualização](docs/racional-dashboards.md)
 - [Metodologia do QC da chuva](docs/metodologia-qc-chuva.md)
 - [Metodologia das relações](docs/metodologia-relacoes.md)
+
+## Licença
+
+Copyright (c) 2026 Jader Santos. Todos os direitos reservados. O código está público apenas para leitura e avaliação; uso, cópia, modificação ou distribuição exigem autorização por escrito. Para licenciar, escreva para msantos.jader@gmail.com. Veja [LICENSE](LICENSE).
