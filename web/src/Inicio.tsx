@@ -3,9 +3,9 @@ import { Rodape, TopoPublico } from "./Rodape";
 const CONTATO = "mailto:jms2@cesar.school";
 
 const PROBLEMAS = [
-  { t: "Planilhas por ciclo", x: "A contagem era consolidada à mão, ciclo a ciclo, e um erro de digitação podia entrar na soma." },
-  { t: "Andamento invisível", x: "Durante as semanas de campo e laboratório, a gestão não via o que já tinha sido feito, nem onde." },
-  { t: "Contexto espalhado", x: "Chuva, falta de água e casos ficavam em outros sistemas, fora do mapa das armadilhas." },
+  { t: "Planilhas por ciclo", x: "A contagem é consolidada em planilhas, ciclo a ciclo, e um erro de digitação pode entrar na soma." },
+  { t: "Andamento difícil de ver", x: "Durante as semanas de campo e laboratório, é difícil saber o que já foi feito, e onde." },
+  { t: "Contexto espalhado", x: "Chuva, falta de água e casos ficam em outros sistemas, fora do mapa das armadilhas." },
 ];
 
 const CELULAR = [
@@ -37,7 +37,7 @@ const MUDA = [
   ["O resultado aparece quando o ciclo termina.", "O andamento aparece durante o ciclo, a cada registro."],
   ["A planilha é montada à mão depois do campo.", "O campo e o laboratório registram direto no sistema."],
   ["Chuva, água e casos ficam em outros lugares.", "O contexto entra sozinho, no mesmo mapa."],
-  ["O Excel é o único formato.", "O Excel continua: a exportação segue o modelo da equipe."],
+  ["O resultado fica em planilhas.", "A planilha continua: a exportação segue o modelo da equipe."],
 ];
 
 const Img = ({ n, alt, cls }: { n: string; alt: string; cls?: string }) => <img class={cls} src={`/inicio/${n}.webp`} alt={alt} loading="lazy" />;
@@ -49,7 +49,7 @@ export function Inicio() {
     <a class="botao" href="#como-funciona">Como funciona</a>
   </div>;
   return <div class="inicio">
-    <TopoPublico><a href="#problema">O problema</a><a href="#como-funciona">Como funciona</a><a href="#o-que-muda">O que muda</a><a href={CONTATO}>Contato</a><a class="botao primario" href="/entrar">Entrar</a></TopoPublico>
+    <TopoPublico><a href="#problema">O problema</a><a href="#como-funciona">Como funciona</a><a href="#o-que-muda">A proposta</a><a href={CONTATO}>Contato</a><a class="botao primario" href="/entrar">Entrar</a></TopoPublico>
     <section class="inicio-hero">
       <div>
         <p class="fase">MVP em validação · Recife</p>
@@ -62,8 +62,8 @@ export function Inicio() {
 
     <section class="inicio-secao" id="problema">
       <p class="inicio-kicker">O problema</p>
-      <h2>O resultado chegava depois que o ciclo já tinha passado.</h2>
-      <p class="inicio-sub">Cada ciclo de ovitrampas passa pelo campo, pelo laboratório e pela gestão. Antes, cada etapa ficava num lugar diferente.</p>
+      <h2>O resultado do ciclo só fica claro depois que ele termina.</h2>
+      <p class="inicio-sub">Cada ciclo de ovitrampas passa pelo campo, pelo laboratório e pela gestão, e cada etapa fica num lugar diferente.</p>
       <div class="inicio-cartoes">{PROBLEMAS.map((p) => <div key={p.t}><b>{p.t}</b><span>{p.x}</span></div>)}</div>
     </section>
 
@@ -117,10 +117,10 @@ export function Inicio() {
     </section>
 
     <section class="inicio-secao" id="o-que-muda">
-      <p class="inicio-kicker">O que muda</p>
+      <p class="inicio-kicker">A proposta</p>
       <h2>Da planilha no fim do ciclo para uma visão única, durante ele.</h2>
-      <div class="inicio-muda" role="table" aria-label="Antes e com o Aedes BI">
-        <div role="row" class="cab"><span role="columnheader">Antes</span><span role="columnheader">Com o Aedes BI</span></div>
+      <div class="inicio-muda" role="table" aria-label="Hoje e com o Aedes BI">
+        <div role="row" class="muda-cab"><span role="columnheader">Hoje</span><span role="columnheader">Com o Aedes BI</span></div>
         {MUDA.map(([a, d]) => <div role="row" key={a}><span role="cell">{a}</span><span role="cell">{d}</span></div>)}
       </div>
       <div class="inicio-botoes inicio-fim">
