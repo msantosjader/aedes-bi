@@ -397,3 +397,35 @@ func TestPainelSoLeitura(t *testing.T) {
 		t.Error("fora da demonstração o painel deve gravar")
 	}
 }
+
+func TestUrlsExtras(t *testing.T) {
+	urls, ok := lerUrlsExtras(" https://b.exemplo.com.br/ , ,https://c.exemplo.com.br")
+	if !ok || len(urls) != 2 || urls[0] != "https://b.exemplo.com.br" || urls[1] != "https://c.exemplo.com.br" {
+		t.Fatalf("lista lida errado: %v %v", urls, ok)
+	}
+	for _, s := range []string{"http://b.exemplo.com.br", "https://b.exemplo.com.br/caminho", "b.exemplo.com.br", "https://b.exemplo.com.br?x=1"} {
+		if _, ok := lerUrlsExtras(s); ok {
+			t.Errorf("aceitou %q", s)
+		}
+	}
+	c := configAuth{urlBase: "https://a.exemplo.com.br", urlsExtras: urls}
+	for _, o := range []string{"https://a.exemplo.com.br", "https://b.exemplo.com.br"} {
+		if !c.origemPermitida(o) {
+			t.Errorf("recusou %s", o)
+		}
+	}
+	for _, o := range []string{"", "null", "https://evil.com", "https://b.exemplo.com.br.evil.com", "http://b.exemplo.com.br"} {
+		if c.origemPermitida(o) {
+			t.Errorf("aceitou %s", o)
+		}
+	}
+	r := httptest.NewRequest(http.MethodPost, "/api/v1/auth/pedir", nil)
+	r.Header.Set("Origin", "https://b.exemplo.com.br")
+	if c.baseDe(r) != "https://b.exemplo.com.br" {
+		t.Error("link não usou o endereço de origem")
+	}
+	r.Header.Set("Origin", "https://evil.com")
+	if c.baseDe(r) != "https://a.exemplo.com.br" {
+		t.Error("origem desconhecida não caiu no endereço principal")
+	}
+}

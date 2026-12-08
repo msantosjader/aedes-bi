@@ -156,6 +156,7 @@ Preencher no `.env` do ambiente, sem levar esse arquivo ao Git:
 | `OPERACAO_DEMO` | `1` |
 | `AUTH_ADMIN_INICIAL` | E-mail do administrador |
 | `AUTH_URL_BASE` | Endereço público com `https`, sem barra no final |
+| `AUTH_URLS_EXTRAS` | Opcional. Outros endereços do mesmo app, separados por vírgula. O link do e-mail de login abre no endereço por onde a pessoa pediu |
 | `AUTH_SEGREDO` | Resultado de `openssl rand -hex 32` |
 | `AUTH_CONFIA_PROXY` | `1`, somente atrás de um proxy que controle `X-Forwarded-For` |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | Dados do SMTP |

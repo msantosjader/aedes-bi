@@ -55,6 +55,7 @@ var capacidadesPerfil = map[string][]string{
 type configAuth struct {
 	ativo                               bool
 	dominio, admin, urlBase             string
+	urlsExtras                          []string // Outros endereços públicos aceitos, além do principal.
 	chave                               []byte
 	emailHost, emailPorta, emailUsuario string
 	emailSenha, emailRemetente          string
@@ -102,10 +103,14 @@ func carregarAuth() configAuth {
 	if !c.ativo {
 		return c
 	}
-	u, err := url.Parse(c.urlBase)
-	if err != nil || u.Host == "" || (u.Scheme != "https" && !hostLocal(u.Hostname())) || u.Path != "" {
+	if !urlPublicaValida(c.urlBase) {
 		log.Fatal("AUTH_URL_BASE deve ser uma URL https sem caminho")
 	}
+	extras, ok := lerUrlsExtras(os.Getenv("AUTH_URLS_EXTRAS"))
+	if !ok {
+		log.Fatal("AUTH_URLS_EXTRAS deve ter URLs https sem caminho, separadas por vírgula")
+	}
+	c.urlsExtras = extras
 	if !emailPermitido(c.admin, c.dominio) || c.emailHost == "" || c.emailRemetente == "" || (c.emailSenha == "" && !hostLocal(c.emailHost)) {
 		log.Fatal("login ativo exige AUTH_ADMIN_INICIAL do domínio e EMAIL_HOST, EMAIL_HOST_USER e EMAIL_HOST_PASSWORD")
 	}
@@ -118,6 +123,48 @@ func normalizarEmail(s string) string { return strings.ToLower(strings.TrimSpace
 
 func emailPermitido(email, dominio string) bool {
 	return len(email) <= 254 && formatoEmail.MatchString(email) && strings.HasSuffix(email, "@"+dominio)
+}
+
+func urlPublicaValida(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && u.Host != "" && (u.Scheme == "https" || hostLocal(u.Hostname())) && u.Path == "" && u.RawQuery == "" && u.Fragment == ""
+}
+
+// lerUrlsExtras lê a lista de endereços adicionais, separados por vírgula.
+func lerUrlsExtras(s string) ([]string, bool) {
+	var urls []string
+	for _, p := range strings.Split(s, ",") {
+		p = strings.TrimRight(strings.TrimSpace(p), "/")
+		if p == "" {
+			continue
+		}
+		if !urlPublicaValida(p) {
+			return nil, false
+		}
+		urls = append(urls, p)
+	}
+	return urls, true
+}
+
+// origemPermitida aceita o endereço principal e os adicionais.
+func (c configAuth) origemPermitida(o string) bool {
+	if o == c.urlBase {
+		return true
+	}
+	for _, u := range c.urlsExtras {
+		if o == u {
+			return true
+		}
+	}
+	return false
+}
+
+// baseDe devolve o endereço por onde a pessoa entrou, para o link do e-mail abrir no mesmo site.
+func (c configAuth) baseDe(r *http.Request) string {
+	if o := r.Header.Get("Origin"); o != "" && c.origemPermitida(o) {
+		return o
+	}
+	return c.urlBase
 }
 
 func hostLocal(h string) bool { return h == "localhost" || h == "127.0.0.1" || h == "::1" }
@@ -468,7 +515,7 @@ func (a *App) protegido(prox http.Handler) http.Handler {
 			return
 		}
 		websocket := strings.EqualFold(r.Header.Get("Upgrade"), "websocket")
-		if (websocket || (r.Method != http.MethodGet && r.Method != http.MethodHead)) && r.Header.Get("Origin") != a.auth.urlBase {
+		if (websocket || (r.Method != http.MethodGet && r.Method != http.MethodHead)) && !a.auth.origemPermitida(r.Header.Get("Origin")) {
 			erro(w, http.StatusForbidden, "origem não permitida")
 			return
 		}
@@ -741,16 +788,17 @@ func (a *App) authPedir(w http.ResponseWriter, r *http.Request) {
 		erroDB(w, err)
 		return
 	}
+	base := a.auth.baseDe(r)
 	go func() {
-		if err := a.enviarEmailLogin(email, token, codigo); err != nil {
+		if err := a.enviarEmailLogin(email, token, codigo, base); err != nil {
 			log.Println("falha ao enviar e-mail de acesso")
 		}
 	}()
 	responderJSON(w, map[string]bool{"ok": true})
 }
 
-func (a *App) enviarEmailLogin(email, token, codigo string) error {
-	link := a.auth.urlBase + "/entrar?token=" + url.QueryEscape(token)
+func (a *App) enviarEmailLogin(email, token, codigo, base string) error {
+	link := base + "/entrar?token=" + url.QueryEscape(token)
 	texto := fmt.Sprintf("Olá,\r\n\r\nUse este link para entrar no Aedes BI:\r\n%s\r\n\r\nOu digite o código: %s\r\n\r\nO acesso vale por 15 minutos e só pode ser usado uma vez.\r\nSe você não pediu, ignore este e-mail.\r\n", link, codigo)
 	return a.enviarEmail(email, "Seu acesso ao Aedes BI", texto)
 }
