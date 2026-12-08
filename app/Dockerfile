@@ -12,6 +12,8 @@ RUN go mod download
 COPY app/ ./
 RUN rm -rf static && mkdir static
 COPY --from=web /web/dist/ ./static/
+COPY apresentacao/aedes-bi-engenharia-de-dados.html ./static/apresentacoes/engenharia.html
+COPY apresentacao/aedes-bi-analise-visualizacao-dados.html ./static/apresentacoes/visualizacao.html
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /aedes .
 
 FROM scratch

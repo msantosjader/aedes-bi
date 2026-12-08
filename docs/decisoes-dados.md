@@ -446,3 +446,9 @@ A apresentação abre em `/apresentacao-ed-2026`, **sem login e sem link no sist
 As telas do sistema e as decisões de visualização (V01 a V64) ficam numa página única em `apresentacao/aedes-bi-analise-visualizacao-dados.html`, servida **sem login e sem link no sistema**, com bloqueio a buscadores, como a D39. O endereço é um caminho difícil de adivinhar, definido em `app/main.go`; como o repositório é público, ele não é secreto, apenas não é divulgado. Os prints são do modo visitante, com dados fictícios.
 
 Em 04/12/2026 a página saiu do site. O arquivo continua em `apresentacao/` e é enviado diretamente ao professor; o endereço passa a cair na página inicial.
+
+## D41. Apresentações internas no site (08/12/2026)
+
+As apresentações de Engenharia de Dados e de Análise e Visualização voltam ao site em `/apresentacoes/engenharia-5f20606c` e `/apresentacoes/visualizacao-f1a5653f`, **sem login e sem link público**, com bloqueio a buscadores. O único lugar que lista os endereços é a Administração, no grupo Apresentações. Como o repositório é público, os endereços não são secretos, apenas não são divulgados. Os arquivos continuam em `apresentacao/` e entram na imagem pelo `app/Dockerfile`; pelo nome do arquivo eles não abrem.
+
+As duas seguem o padrão de `docs/padrao-apresentacoes.md`: visual do sistema e botão claro/escuro que guarda a escolha como o sistema. Cada uma mantém o seu formato: Engenharia em slides, para apresentar, e Visualização em rolagem, para ler sozinho. A D39 e a D40 ficam substituídas por esta.

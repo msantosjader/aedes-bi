@@ -9,7 +9,7 @@ export function Rodape() {
     <div><b>Aedes BI</b><span>Dados para combater o <em>Aedes aegypti</em>.</span><span class="fase">MVP em validação · Recife</span></div>
     <div><b>Projeto</b><span>Projeto acadêmico da CESAR School, desenvolvido com a Vigilância Ambiental do Recife.</span></div>
     <div><b>Contato</b><a href={`mailto:${CONTATO}`}>{CONTATO}</a></div>
-    <small>© 2026 Aedes BI · Grupo 2, Projetos 2, CESAR School</small>
+    <small>© 2026 Aedes BI · Jader Santos</small>
   </footer>;
 }
 

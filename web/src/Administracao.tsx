@@ -19,6 +19,11 @@ const GRUPOS_ADMIN = [
     { href: "#acessos", nome: "Acessos", texto: "Aprove quem pediu para entrar. A pessoa é avisada por email." },
     { href: "#auditoria", nome: "Auditoria", texto: "Veja logins, bloqueios, uso de dados sensíveis e alterações." },
   ] },
+  // Endereços sem link público: só aparecem aqui (D41).
+  { nome: "Apresentações", texto: "Internas, para as disciplinas. Abrem sem login para quem tiver o endereço.", itens: [
+    { href: "/apresentacoes/engenharia-5f20606c", nome: "Engenharia de Dados", texto: "Slides da apresentação final: dados da GEVACZ, APIs, medalhão, processamento e entrega.", externo: true },
+    { href: "/apresentacoes/visualizacao-f1a5653f", nome: "Análise e Visualização de Dados", texto: "Cada tela do sistema e as decisões de visualização que a explicam (V01 a V64).", externo: true },
+  ] },
 ];
 const SO_ADMIN_REAL = ["#dados", "#arquivos", "#prefect", "#pyspark", "#acessos", "#auditoria"];
 
@@ -31,10 +36,10 @@ export default function Administracao() {
       <header class="visao-topo"><div><h1>Administração<AjudaLink /></h1><p class="sub">Gerencie os dados e o funcionamento do Aedes BI.</p></div></header>
       {GRUPOS_ADMIN.map((g) => { const itens = g.itens.filter((s) => pode(SO_ADMIN_REAL.includes(s.href) ? "sistema_real" : "sistema_ver")); return itens.length ? <section class="admin-grupo" key={g.nome} aria-labelledby={`admin-${g.nome}`}>
         <h2 id={`admin-${g.nome}`}>{g.nome} <small>{g.texto}</small></h2>
-        <div class="central tres">{itens.map((s) => <a key={s.href} class="cartao" href={s.href}>
+        <div class="central tres">{itens.map((s) => <a key={s.href} class="cartao" href={s.href} {...("externo" in s ? { target: "_blank", rel: "noopener" } : {})}>
           <h3>{s.nome}{s.href === "#acessos" && pendentes > 0 ? ` (${pendentes} ${pendentes === 1 ? "pendente" : "pendentes"})` : ""}</h3>
           <p>{s.texto}</p>
-          <span>Abrir <i aria-hidden="true">→</i></span>
+          <span>{"externo" in s ? "Abrir em nova aba" : "Abrir"} <i aria-hidden="true">{"externo" in s ? "↗" : "→"}</i></span>
         </a>)}</div>
       </section> : null; })}
     </div>

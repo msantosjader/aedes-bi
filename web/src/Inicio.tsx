@@ -1,11 +1,23 @@
 import { Rodape, TopoPublico } from "./Rodape";
 
+const CONTATO = "mailto:jms2@cesar.school";
 
-const PASSOS = [
-  { img: "cel-rota", t: "Campo", x: "O agente registra a visita no celular, mesmo sem internet.", cel: true },
-  { img: "laboratorio", t: "Laboratório", x: "O técnico lança a contagem de ovos direto na fila de palhetas." },
-  { img: "barra", t: "Painel do ciclo", x: "O gestor acompanha cada registro na hora, por distrito ou por agente." },
-  { img: "ficha", t: "Decisão", x: "Ao encerrar o ciclo, indicadores e mapas mostram onde agir primeiro." },
+const PROBLEMAS = [
+  { t: "Planilhas por ciclo", x: "A contagem era consolidada à mão, ciclo a ciclo, e um erro de digitação podia entrar na soma." },
+  { t: "Andamento invisível", x: "Durante as semanas de campo e laboratório, a gestão não via o que já tinha sido feito, nem onde." },
+  { t: "Contexto espalhado", x: "Chuva, falta de água e casos ficavam em outros sistemas, fora do mapa das armadilhas." },
+];
+
+const CELULAR = [
+  { img: "cel-rota", t: "A rota do dia", x: "O que falta visitar, com a distância de onde o agente está." },
+  { img: "cel-ovt", t: "O registro", x: "Histórico de ovos da armadilha e a situação da visita na mesma tela." },
+  { img: "cel-mapa", t: "O mapa", x: "Os pontos da rota no mapa, com o que já foi feito." },
+];
+
+const LABORATORIO = [
+  { img: "lab-recebimento", t: "Recebe", x: "A palheta chega do campo e entra na fila do laboratório." },
+  { img: "laboratorio", t: "Conta", x: "O técnico lança a contagem de ovos direto na fila." },
+  { img: "lab-conferencia", t: "Confere", x: "A contagem é revisada. Devolver exige motivo." },
 ];
 
 const VISOES = [
@@ -21,48 +33,99 @@ const FONTES = [
   { t: "Casos notificados", c: "#c8433c" },
 ];
 
+const MUDA = [
+  ["O resultado aparece quando o ciclo termina.", "O andamento aparece durante o ciclo, a cada registro."],
+  ["A planilha é montada à mão depois do campo.", "O campo e o laboratório registram direto no sistema."],
+  ["Chuva, água e casos ficam em outros lugares.", "O contexto entra sozinho, no mesmo mapa."],
+  ["O Excel é o único formato.", "O Excel continua: a exportação segue o modelo da equipe."],
+];
+
 const Img = ({ n, alt, cls }: { n: string; alt: string; cls?: string }) => <img class={cls} src={`/inicio/${n}.webp`} alt={alt} loading="lazy" />;
 
-/** Página de quem chega sem login: o que é o Aedes BI e como entrar. Quem já tem sessão vai direto ao sistema. */
+/** Página de quem chega sem login: o pitch do Aedes BI para a vigilância do Recife e o caminho para entrar. */
 export function Inicio() {
   const botoes = <div class="inicio-botoes">
     <a class="botao primario" href="/entrar">Acessar a plataforma</a>
     <a class="botao" href="#como-funciona">Como funciona</a>
   </div>;
   return <div class="inicio">
-    <TopoPublico><a href="#como-funciona">Como funciona</a><a href="#visoes">Visões</a><a href="mailto:jms2@cesar.school">Contato</a><a class="botao primario" href="/entrar">Entrar</a></TopoPublico>
+    <TopoPublico><a href="#problema">O problema</a><a href="#como-funciona">Como funciona</a><a href="#o-que-muda">O que muda</a><a href={CONTATO}>Contato</a><a class="botao primario" href="/entrar">Entrar</a></TopoPublico>
     <section class="inicio-hero">
       <div>
         <p class="fase">MVP em validação · Recife</p>
         <h1>Inteligência de dados para a vigilância do <em>Aedes aegypti</em>.</h1>
-        <p>Acompanhe a vigilância do mosquito do campo à decisão, em um só lugar.</p>
+        <p>Do celular do agente ao mapa do gestor: a vigilância do mosquito acompanhada durante o ciclo, e não só depois dele.</p>
         {botoes}
       </div>
       <Img n="inicio-topo" alt="Tela inicial do Aedes BI: ciclo em andamento, IDO do último ciclo e bairros onde agir primeiro." cls="inicio-print" />
     </section>
-    <section class="inicio-secao" id="como-funciona">
-      <h2>Do campo à decisão</h2>
-      <ol class="inicio-passos">{PASSOS.map((p, i) => <li key={p.t}><Img n={p.img} alt={`${p.t}: ${p.x}`} cls={p.cel ? "cel" : ""} /><b>{i + 1}. {p.t}</b><span>{p.x}</span></li>)}</ol>
+
+    <section class="inicio-secao" id="problema">
+      <p class="inicio-kicker">O problema</p>
+      <h2>O resultado chegava depois que o ciclo já tinha passado.</h2>
+      <p class="inicio-sub">Cada ciclo de ovitrampas passa pelo campo, pelo laboratório e pela gestão. Antes, cada etapa ficava num lugar diferente.</p>
+      <div class="inicio-cartoes">{PROBLEMAS.map((p) => <div key={p.t}><b>{p.t}</b><span>{p.x}</span></div>)}</div>
     </section>
+
+    <section class="inicio-secao" id="como-funciona">
+      <div class="inicio-dupla">
+        <div>
+          <p class="inicio-kicker">1 · No campo</p>
+          <h2>O agente registra a visita no celular, mesmo sem internet.</h2>
+          <p class="inicio-sub">O app de campo abre na rota do agente. Sem sinal, o registro fica guardado no aparelho e é enviado sozinho quando a conexão volta.</p>
+          <ul class="inicio-lista">
+            <li>Selos para a palheta a recuperar e para o ponto reincidente.</li>
+            <li>Visita fora da rota permitida, com aviso.</li>
+            <li>Estações disseminadoras na mesma rota.</li>
+          </ul>
+        </div>
+        <div class="inicio-cels">{CELULAR.map((c) => <figure key={c.img}><Img n={c.img} alt={`${c.t}: ${c.x}`} /><figcaption><b>{c.t}.</b> {c.x}</figcaption></figure>)}</div>
+      </div>
+    </section>
+
+    <section class="inicio-secao">
+      <p class="inicio-kicker">2 · No laboratório</p>
+      <h2>Cada palheta é recebida, contada e conferida.</h2>
+      <p class="inicio-sub">Cada etapa fica registrada: quem recebeu, quem contou, quem conferiu e quando.</p>
+      <ol class="inicio-lab">{LABORATORIO.map((l, i) => <li key={l.img}><Img n={l.img} alt={`${l.t}: ${l.x}`} /><b>{i + 1}. {l.t}</b><span>{l.x}</span></li>)}</ol>
+    </section>
+
+    <section class="inicio-secao inicio-dupla">
+      <Img n="painel-mapa" alt="Painel do ciclo: mapa com a fase de cada palheta e andamento por distrito sanitário." cls="inicio-print" />
+      <div>
+        <p class="inicio-kicker">3 · Na gestão</p>
+        <h2>O gestor vê o ciclo acontecendo.</h2>
+        <p class="inicio-sub">Cada palheta aparece no mapa pela fase em que está, por distrito ou por agente. O painel atualiza a cada registro do campo e do laboratório.</p>
+      </div>
+    </section>
+
     <section class="inicio-secao" id="visoes">
-      <h2>O mesmo índice em três recortes</h2>
-      <p class="inicio-sub">IDO, ovos por armadilha positiva, com classes fixas entre ciclos para comparar com segurança.</p>
+      <p class="inicio-kicker">4 · Na decisão</p>
+      <h2>Ao fechar o ciclo, onde agir primeiro.</h2>
+      <p class="inicio-sub">O IDO, ovos por armadilha positiva, em três recortes e com classes fixas entre ciclos para comparar com segurança.</p>
       <div class="inicio-visoes">{VISOES.map((v) => <figure key={v.t}><Img n={v.img} alt={`Mapa de IDO por ${v.t.toLowerCase()}.`} /><figcaption><b>{v.t}</b> {v.x}</figcaption></figure>)}</div>
     </section>
+
     <section class="inicio-secao inicio-dupla">
       <div>
-        <h2>Contexto que entra sozinho</h2>
-        <p class="inicio-sub">Todo dia o sistema atualiza o contexto e o coloca no mesmo mapa das armadilhas.</p>
+        <p class="inicio-kicker">Contexto</p>
+        <h2>Chuva, água e casos no mesmo mapa.</h2>
+        <p class="inicio-sub">Todo dia o sistema atualiza o contexto e o coloca ao lado das armadilhas.</p>
         <ul class="login-fontes">{FONTES.map((f) => <li key={f.t}><i style={{ background: f.c }} />{f.t}</li>)}</ul>
       </div>
       <Img n="clima" alt="Clima e água no período: chuva acumulada, temperatura média e água programada." cls="inicio-print" />
     </section>
-    <section class="inicio-secao inicio-dupla">
-      <Img n="painel-mapa" alt="Painel do ciclo: mapa com a fase de cada palheta e andamento por distrito sanitário." cls="inicio-print" />
-      <div>
-        <h2>O ciclo acontecendo, não só o resultado</h2>
-        <p class="inicio-sub">Cada palheta aparece no mapa pela fase em que está. Ao encerrar o ciclo, o resultado oficial é publicado e pode ser exportado no modelo de planilha que a equipe já usa.</p>
-        {botoes}
+
+    <section class="inicio-secao" id="o-que-muda">
+      <p class="inicio-kicker">O que muda</p>
+      <h2>Da planilha no fim do ciclo para uma visão única, durante ele.</h2>
+      <div class="inicio-muda" role="table" aria-label="Antes e com o Aedes BI">
+        <div role="row" class="cab"><span role="columnheader">Antes</span><span role="columnheader">Com o Aedes BI</span></div>
+        {MUDA.map(([a, d]) => <div role="row" key={a}><span role="cell">{a}</span><span role="cell">{d}</span></div>)}
+      </div>
+      <div class="inicio-botoes inicio-fim">
+        <a class="botao primario" href="/entrar">Acessar a plataforma</a>
+        <a class="botao" href={CONTATO}>Falar com o projeto</a>
       </div>
     </section>
     <Rodape />

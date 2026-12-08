@@ -24,6 +24,13 @@ import (
 //go:embed all:static
 var estaticos embed.FS
 
+// apresentacoes são as páginas internas de Engenharia de Dados e de Análise e Visualização:
+// abrem sem login, não têm link público e só a Administração lista os endereços (D41).
+var apresentacoes = map[string]string{
+	"/apresentacoes/engenharia-5f20606c":   "apresentacoes/engenharia.html",
+	"/apresentacoes/visualizacao-f1a5653f": "apresentacoes/visualizacao.html",
+}
+
 type App struct {
 	db      *pgxpool.Pool
 	s3      *minio.Client
@@ -136,6 +143,22 @@ func main() {
 			}
 			arquivos.ServeHTTP(w, r)
 			return
+		}
+		if arq, ok := apresentacoes[strings.TrimSuffix(r.URL.Path, "/")]; ok {
+			conteudo, err := fs.ReadFile(sub, arq)
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Cache-Control", "no-cache")
+			w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive")
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Write(conteudo)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/apresentacoes/") {
+			// Os arquivos não abrem pelo nome, só pelos endereços acima.
+			r.URL.Path = "/"
 		}
 		if _, err := fs.Stat(sub, strings.TrimPrefix(r.URL.Path, "/")); err != nil || r.URL.Path == "/" {
 			r.URL.Path = "/"
